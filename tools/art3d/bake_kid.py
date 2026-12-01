@@ -1,10 +1,12 @@
 """Bakes our own toon kid to pixel-art source passes (the bake-player proof; .claude/skills/bake-player).
 
-Usage: /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/art3d/bake_kid.py -- <out-dir> [what] [ss] [cap] [nohead]
+Usage: /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/art3d/bake_kid.py -- <out-dir> [what] [ss] [cap] [nohead] [kid=<id>]
   what: rigtest (the four test poses), moves (every move, 8 directions), heads (his head from 8 sides,
         standing: two seconds, for working on his face and hair), all. Default all.
   ss:   render size multiplier (1 = game size; 4 for a close look at the model).
   cap:  wear the cap. nohead: the body alone.
+  kid:  whose numbers to build from: tools/art3d/kids/<id>.py (default baked). The rig, the moves, the cap and the
+        ball here are shared by every kid.
 tools/art3d/bake.sh runs the whole thing; .claude/skills/bake-player has how to make a new kid with it.
 Also writes <out-dir>/kid.blend (the model, rig and keyed moves, to open and look at).
 
@@ -20,7 +22,7 @@ pixels (one art pixel = 0.01 Blender units); the kid faces -Y and his feet are o
   frames.json has where the feet, hands and ball are in each frame.
 tools/art3d/bake_toon.py turns the passes into shaded, outlined pixel art and the game's sheet.
 """
-import json, math, os, sys
+import json, math, os, runpy, sys
 import bpy
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
@@ -31,11 +33,13 @@ WHAT = ARGS[1] if len(ARGS) > 1 else "all"
 SS = int(ARGS[2]) if len(ARGS) > 2 else 1
 HEAD3D = "nohead" not in ARGS  # (nohead: the body alone)
 CAP = "cap" in ARGS  # wear the cap (with flat hat hair under it)
+KID_ID = next((a[4:] for a in ARGS if a.startswith("kid=")), "baked")
+KID = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "kids", KID_ID + ".py"))  # what makes this kid this kid
 os.makedirs(OUT, exist_ok=True)
 
 U = 0.01  # one art pixel, in Blender units
 FW, FH, FOOT = 128, 152, (64, 132)  # the frame in art pixels, and where the root (between his feet) sits in it
-SIZE = 0.94  # the whole kid, against the numbers he's built from: he stands as tall as Orson's sprite on the court
+SIZE = KID["SIZE"]
 ELEVATION = 12  # degrees the camera looks down, as Orson's sheets (tools/art3d/render_body.py)
 CAM_DIST = 10
 DEPTH = (CAM_DIST - 0.6, CAM_DIST + 0.6)  # the depth pass maps this range to 0..1
@@ -46,11 +50,12 @@ SUN = Vector((0.55, 0.5, -0.67))  # the way the light travels: from the upper le
 
 # Materials: name -> (the game's colour region, a colour to look at in Blender). Region 0 is kept as drawn.
 MATS = {
-    "skin": (1, "#e8ad8a"), "hair": (2, "#af8958"), "hairdark": (2, "#734c35"), "hairlight": (2, "#cfa466"), "hairshade": (2, "#946a44"), "jersey": (3, "#d6e3e4"), "team": (4, "#48839b"),
-    "shorts": (4, "#48839b"),  # the team colour too, but marked as shorts in the region map: a player can give them a colour of their own
-    "shoes": (5, "#3b3d4a"), "sock": (0, "#f0f0ea"), "eye": (0, "#4a2f26"), "sole": (0, "#ece6dc"),
-    "ball": (0, "#d9692b"), "line": (0, "#3a2420"), "gear1": (0, "#3157b5"), "gear2": (0, "#22408f"), "white": (0, "#f4f1ea"), "mouth": (0, "#8a4a3c"),
+    "skin": (1, None), "hair": (2, None), "hairdark": (2, None), "hairlight": (2, None), "hairshade": (2, None), "jersey": (3, None), "team": (4, None),
+    "shorts": (4, None),  # the team colour too, but marked as shorts in the region map: a player can give them a colour of their own
+    "shoes": (5, None), "sock": (0, None), "eye": (0, None), "sole": (0, None),
+    "ball": (0, "#d9692b"), "line": (0, "#3a2420"), "gear1": (0, "#3157b5"), "gear2": (0, "#22408f"), "white": (0, "#f4f1ea"), "mouth": (0, None),
 }
+MATS = {n: (region, colour or KID["COLOURS"][n]) for n, (region, colour) in MATS.items()}  # (the kid's own colours come from his file)
 MAT_ID = {n: i + 1 for i, n in enumerate(MATS)}
 PARTS = {"torso": 1, "head": 2, "armR": 3, "armL": 4, "legR": 5, "legL": 6, "ball": 7, "cap": 9, "hair": 8, "brim": 10}
 
@@ -201,7 +206,8 @@ def torso_weights(v, _i):
     return {"pelvis": 1 - t[0], "spine_01": t[0] * (1 - t[1]), "spine_02": t[0] * t[1] * (1 - t[2]), "spine_03": t[0] * t[1] * t[2]}
 
 
-NECK_W, NECK_D = 5.4, 3.9  # the front neckline: half its width at the shoulders, and how far it dips
+NECK_W, NECK_D = KID["NECKLINE"]
+LIMBS = KID["LIMBS"]
 
 
 def scoop(p, grow=0.0):
@@ -225,43 +231,37 @@ def torso_paint(p):
 
 
 kid = Build()
-kid.add(loft([(24.5, 6.6, 5.0, 0.3), (27, 9.8, 6.6, 0.3), (30, 10.3, 6.9, 0.3), (33, 9.9, 6.7, 0.2), (34.5, 10.0, 6.6, 0.1), (37, 9.2, 6.1, 0), (41, 9.3, 6.1, 0),
-                (45, 10.0, 6.3, 0), (49, 10.6, 6.3, 0), (52, 10.3, 5.9, 0), (54.3, 7.6, 4.9, 0), (56, 3.8, 3.4, 0)]), torso_paint, "torso", torso_weights)
-kid.add(capsule((0, 1.4, 54), (0, 3.2, 63), 3.0, 3.0), "skin", "torso", "neck")  # set back under his head, so his chin and jaw stand clear of it
-# The head: a kid's. A big round skull over a small jaw and chin, with ears. The face itself (eyes, brows,
+kid.add(loft(KID["TORSO"]), torso_paint, "torso", torso_weights)
+kid.add(capsule((0, 1.4, 54), (0, 3.2, 63), LIMBS["neck"], LIMBS["neck"]), "skin", "torso", "neck")  # set back under his head, so his chin and jaw stand clear of it
+# The head, from the kid's file: a skull, a face of stacked ovals, ears and a nose. The face itself (eyes, brows,
 # mouth) is too small to model: bake_toon.py stamps a drawn one at FACE, a point between his eyes.
 if HEAD3D:
-    kid.add(ellipsoid((0, 0.3, 72.6), (8.7, 11.2, 10.0), seg=24, rings=13), "skin", "head", "head")  # skull: deeper than it is wide, most of it behind his ears
+    kid.add(ellipsoid(*KID["SKULL"], seg=24, rings=13), "skin", "head", "head")
 if HEAD3D:
-    # His face, as his first drawing has it: flat sides straight down from the temples to his mouth, then a
-    # strong jaw angling in to a small square chin (no puffed cheeks). Stacked ovals: (height, half-width, half-depth, middle).
-    kid.add(loft([(58.4, 4.8, 3.4, -6.6), (59.3, 6.2, 4.9, -5.3), (60.4, 7.5, 6.4, -4.0), (61.8, 8.3, 8.1, -2.5), (63.4, 8.6, 9.6, -1.1), (65.4, 8.7, 10.5, -0.3), (68.0, 8.7, 11.0, 0.3), (72.0, 8.7, 11.1, 0.3)], seg=32),
-            "skin", "head", "head")
+    kid.add(loft(KID["FACE_ROWS"], seg=32), "skin", "head", "head")
 for s in ((-1, 1) if HEAD3D else ()):
-    kid.add(ellipsoid((9.5 * s, 2.6, 66.2), (1.9, 2.6, 3.4)), "skin", "head", "head")  # ear
+    kid.add(ellipsoid(mx(Vector(KID["EAR"][0]), s), KID["EAR"][1]), "skin", "head", "head")
 if HEAD3D:
-    kid.add(ellipsoid((0, -10.7, 65.0), (1.2, 1.6, 1.3), seg=10, rings=5), "skin", "head", "head")  # a small nose, for his profile
-FACE = Vector((0, -10.3, 67.6))
-# Where his features sit on his head (so they turn with it; bake_toon.py draws each one where it lands):
-# eyes halfway up his head and a little apart, brows on the brow ridge, the mouth a third of the way from nose to chin.
-SKULL_C, SKULL_R = Vector((0, 0.3, 72.6)), Vector((8.9, 11.2, 10.6))
-FEATURES = {"eyeL": (3.9, -9.4, 67.6), "eyeR": (-3.9, -9.4, 67.6), "browL": (3.5, -8.5, 71.0), "browR": (-3.5, -8.5, 71.0),
-            "nose": (0, -11.5, 64.2), "mouth": (0, -9.8, 61.2), "earL": (10.9, 2.6, 66.4), "earR": (-10.9, 2.6, 66.4)}
+    kid.add(ellipsoid(*KID["NOSE"], seg=10, rings=5), "skin", "head", "head")
+FACE = Vector(KID["FACE"])
+# Where his features sit on his head (so they turn with it; bake_toon.py draws each one where it lands).
+SKULL_C, SKULL_R = (Vector(v) for v in KID["FEATURE_SKULL"])
+FEATURES = KID["FEATURES"]
 
 
-# Hair like Orson's first drawing: a big thatch, wider and taller than his head, that grows out from a crown
-# high at the back. It reads as clumps, not strands (flow first, then clumps, then the outline): a smooth
+# Hair that grows out from a crown (where, how big and how it swirls are in the kid's file). It reads as clumps, not strands (flow first, then clumps, then the outline): a smooth
 # shell painted in strands along the flow, and on it rings of locks that lie along the same flow, thick at
 # the root and pointed, their tips lifting off his head so the outline is soft spikes all pointing the way
 # the hair grows. Low at the back and under the locks it's the dark tone. (Under a cap: the same hair, only what shows below its rim.)
-HAIR_C = Vector((0, 1.3, 73.4))
-HAIR_R = Vector((10.0, 12.4, 12.4)) if CAP else Vector((12.2, 13.2, 12.4))  # (a cap presses his hair close)
+HAIR = KID["HAIR"]
+HAIR_C = Vector(HAIR["middle"])
+HAIR_R = Vector(HAIR["half_under_cap"] if CAP else HAIR["half"])
 under_cap = lambda p: p.z < 74.8  # below the cap's rim: the little of his hair a deep cap leaves showing, at the back and behind his ears
-CROWN = Vector((0.2, 0.5, 0.84)).normalized()
+CROWN = Vector(HAIR["crown"]).normalized()
 CROWN_U = CROWN.orthogonal().normalized()
 CROWN_V = CROWN.cross(CROWN_U)
-SWIRL = 0.55  # how far the hair turns as it runs out from the crown
-STRANDS = "0210120021022010020120210120012021002102"  # round the crown: 1 a darker strand, 2 a lighter one
+SWIRL, STRANDS, PART_X, REACH = HAIR["swirl"], HAIR["strands"], HAIR["part"], HAIR["reach"]
+LINE = HAIR["line"]
 
 
 def strand(d):
@@ -295,7 +295,7 @@ def hairline(p):
     if CAP and not under_cap(p):
         return False
     back = smooth((p.y - 5.5) / 5)
-    return p.z > 64.5 + (9.9 - 0.08 * p.x + 0.9 * math.sin(p.x * 1.25 + 0.8)) * front + 8.5 * ear - 3.5 * back  # (and well down the back of his head)
+    return p.z > LINE["base"] + (LINE["forehead"] - LINE["slant"] * p.x + 0.9 * math.sin(p.x * 1.25 + 0.8)) * front + LINE["ears"] * ear - LINE["nape"] * back  # (and well down the back of his head)
 
 
 def hair_tone(p, tone):
@@ -304,7 +304,7 @@ def hair_tone(p, tone):
 
 
 def hair_paint(p):
-    if abs(p.x - 3.5) < 1.0 and p.y < 3.5 and p.z > 71:
+    if abs(p.x - PART_X) < 1.0 and p.y < 3.5 and p.z > 71:
         return "hairdark"  # the part
     s, far = strand(hair_dir(p))
     return hair_tone(p, ("hair", "hairshade", "hairlight")[int(STRANDS[int(s / (2 * math.pi) * len(STRANDS)) % len(STRANDS)])] if far > 0.2 else "hair")
@@ -321,9 +321,7 @@ def hair_shell(seg=64, rings=34):
 if HEAD3D:
     kid.add(hair_shell(), hair_paint, "hair", "head")
 if HEAD3D:
-    LOCKS = [(0.15, 5), (0.5, 9), (0.88, 12), (1.26, 14), (1.64, 14), (2.0, 11)]  # rings out from the crown: (how far, how many)
-    PART_X = 3.5  # the part: this far to his left of the middle
-    REACH = 0.66  # how far along the flow a lock runs, in radians (about 6 art pixels)
+    LOCKS = HAIR["locks"]
     i = 0
     for r, (far, n) in enumerate(LOCKS):
         for k in range(n):
@@ -365,10 +363,8 @@ if HEAD3D:
                 around = (math.atan2((p - a).dot(sy), (p - a).dot(sx)) + t0) % (2 * math.pi)
                 return hair_tone(p, streak if around % (math.pi) < 1.0 else tone)
             kid.add(capsule(a, b, 2.5, 0.4, seg=12, hemi=3), lock_paint, "hair", "head")
-    # The spikes that stand up along the top of his head, as his drawing has them: thin, pointed, each a
-    # different length, all leaning a little back and out from the middle. (across, front to back, how long)
-    SPIKES = [(-0.78, -0.05, 3.6), (-0.55, -0.3, 5.0), (-0.3, 0.1, 4.2), (-0.05, -0.28, 5.6), (0.18, 0.12, 3.8), (0.42, -0.22, 4.8), (0.66, 0.05, 3.4),
-              (-0.45, 0.5, 4.4), (0.0, 0.55, 5.0), (0.4, 0.5, 3.8), (-0.2, 0.82, 3.6), (0.25, 0.8, 3.2)]
+    # The spikes that stand up along the top of his head, all leaning a little back and out from the middle.
+    SPIKES = HAIR["spikes"]
     for i, (sx, sy, long) in enumerate(() if CAP else SPIKES):
         if abs(sx * HAIR_R.x - PART_X) < 1.8 and sy < 0.3:
             continue  # (none standing in the part)
@@ -382,21 +378,21 @@ for side, s in (("L", 1), ("R", -1)):
     leg, arm = "leg" + side, "arm" + side
     twist = lambda bone: (lambda along: (lambda v, i: {bone: 1.0} if along[i] < 0.5 else {bone.replace(".", "_twist."): 1.0}))
     # Shorts legs: part of the same skin, painted the team colour, a little wider than the thigh.
-    kid.add(capsule(hip, hip.lerp(knee, 0.86), 5.5, 5.1, flat_b=True), lambda p: "jersey" if abs(p.y) < 2.2 and p.x * s > hip.x * s + 3 else "shorts", leg, f"upper_leg.{side}")
-    c = capsule(hip, knee, 4.0, 3.3)
+    kid.add(capsule(hip, hip.lerp(knee, 0.86), *LIMBS["shorts_leg"], flat_b=True), lambda p: "jersey" if abs(p.y) < 2.2 and p.x * s > hip.x * s + 3 else "shorts", leg, f"upper_leg.{side}")
+    c = capsule(hip, knee, *LIMBS["upper_leg"])
     kid.add(c, "skin", leg, twist(f"upper_leg.{side}")(c[2]))
-    kid.add(capsule(knee, ankle, 3.3, 2.6), "skin", leg, f"lower_leg.{side}")
-    kid.add(capsule(knee.lerp(ankle, 0.6), ankle, 3.1, 3.0, flat_a=True), "sock", leg, f"lower_leg.{side}")
+    kid.add(capsule(knee, ankle, *LIMBS["lower_leg"]), "skin", leg, f"lower_leg.{side}")
+    kid.add(capsule(knee.lerp(ankle, 0.6), ankle, *LIMBS["sock"], flat_a=True), "sock", leg, f"lower_leg.{side}")
     # Sneakers: an upper, a collar round the ankle and a pale sole.
     kid.add(ellipsoid((ankle.x, -3.4, 3.6), (4.3, 7.6, 3.5)), "shoes", leg, f"foot.{side}")
     kid.add(ellipsoid((ankle.x, 0.6, 5.2), (3.9, 4.0, 3.5)), "shoes", leg, f"foot.{side}")
     kid.add(ellipsoid((ankle.x, -3.4, 1.2), (4.5, 7.9, 1.2)), "sole", leg, f"foot.{side}")
     # Arms: bare (a singlet), a round shoulder, and a mitten hand with a thumb.
     sh, el, wr = mx(SHOULDER, s), mx(ELBOW, s), mx(WRIST, s)
-    kid.add(ellipsoid(sh, (3.5, 3.4, 3.5)), "skin", arm, f"upper_arm.{side}")
-    c = capsule(sh, el, 3.0, 2.7)
+    kid.add(ellipsoid(sh, LIMBS["shoulder"]), "skin", arm, f"upper_arm.{side}")
+    c = capsule(sh, el, *LIMBS["upper_arm"])
     kid.add(c, "skin", arm, twist(f"upper_arm.{side}")(c[2]))
-    kid.add(capsule(el, wr, 2.7, 2.3), "skin", arm, f"lower_arm.{side}")
+    kid.add(capsule(el, wr, *LIMBS["lower_arm"]), "skin", arm, f"lower_arm.{side}")
     # A flat hand (thin from back to palm; the palm faces down in the T): palm, fingers held together and
     # curling a little towards the palm, and a thumb in front.
     kid.add(ellipsoid(wr + Vector((2.7 * s, 0, 0)), (3.2, 3.0, 1.7)), "skin", arm, f"hand.{side}")
@@ -961,7 +957,7 @@ def shoot(name, pose, facing):
 
 
 rig.scale = (SIZE, SIZE, SIZE)
-meta = {"frame": [FW, FH], "foot": list(FOOT), "ss": SS, "mats": {n: [MAT_ID[n], MATS[n][0], MATS[n][1]] for n in MATS}, "parts": PARTS,
+meta = {"kid": KID_ID, "frame": [FW, FH], "foot": list(FOOT), "ss": SS, "mats": {n: [MAT_ID[n], MATS[n][0], MATS[n][1]] for n in MATS}, "parts": PARTS,
         "depth_px": [(d - CAM_DIST) / U for d in DEPTH], "dirs": DIRS, "frames": {}, "moves": {}}
 if WHAT in ("rigtest", "all"):
     for name, pose in TESTS.items():

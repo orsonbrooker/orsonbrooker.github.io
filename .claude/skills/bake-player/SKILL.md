@@ -159,17 +159,19 @@ asking Luke. The character needs an entry in `assets/characters/index.json` firs
 
 ## Making a new kid
 
-`bake_kid.py` holds one kid. What makes him him is in a few places; change these and leave the rig, moves,
-camera and passes alone:
+Each kid is one file of plain numbers, `tools/art3d/kids/<id>.py`; `bake_kid.py` builds whoever `kid=<id>` names
+(`bake.sh all` and `gear` take the character id; for `head` and `capcheck` put `KID=<id>` in front). Copy
+`kids/baked.py`, change its numbers, give the kid his own work dir, and leave the script alone:
 
-- **Colours:** `MATS` (skin, the four hair tones, jersey, team, shoes), sampled from the reference.
-- **Size and build:** `SIZE`, the torso's loft rows, the limb radii.
-- **Head:** the face's loft rows, the skull, the ears, `FEATURES` (eyes, nose, mouth, ears), `FACE`.
-- **Hair:** `HAIR_C`, `HAIR_R`, `CROWN`, `SWIRL`, `hairline`, `hair_tone`, `PART_X`, `LOCKS`, `SPIKES`.
-- **How his face is drawn:** in `bake_toon.py`, `stamp_face` (eye shapes, brows, mouth) and `FACE_INK`.
+- **Colours:** `COLOURS` (skin, the four hair tones, jersey, team, shorts, shoes, eyes), sampled from the reference.
+- **Size and build:** `SIZE`, `TORSO` (the loft rows), `NECKLINE`, `LIMBS` (radii).
+- **Head:** `SKULL`, `FACE_ROWS`, `EAR`, `NOSE`, `FACE`, `FEATURES` and the round they lie on.
+- **Hair:** `HAIR`: where and how big, the crown and swirl, the part, the hairline's heights, the locks and spikes.
 
-Not done yet: pulling those into one file per kid, so two kids can share the script. Do that before the
-second kid, not by copying the script.
+Shared by every kid, in the scripts: the joints, rig and moves (so kids are the same height and reach until
+that changes), hands and shoes, the cap, the ball, and how a face is drawn (`stamp_face` and `FACE_INK` in
+`bake_toon.py`). A different kind of hair (a ponytail, buns) is new code in `bake_kid.py`, not numbers.
+After changing the script, re-bake `baked` (`all`, then `gear`): `git status` must show no changed assets.
 
 ## Checking it
 
