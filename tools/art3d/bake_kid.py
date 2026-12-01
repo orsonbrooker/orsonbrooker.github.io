@@ -47,6 +47,7 @@ SUN = Vector((0.55, 0.5, -0.67))  # the way the light travels: from the upper le
 # Materials: name -> (the game's colour region, a colour to look at in Blender). Region 0 is kept as drawn.
 MATS = {
     "skin": (1, "#e8ad8a"), "hair": (2, "#af8958"), "hairdark": (2, "#734c35"), "hairlight": (2, "#cfa466"), "hairshade": (2, "#946a44"), "jersey": (3, "#d6e3e4"), "team": (4, "#48839b"),
+    "shorts": (4, "#48839b"),  # the team colour too, but marked as shorts in the region map: a player can give them a colour of their own
     "shoes": (5, "#3b3d4a"), "sock": (0, "#f0f0ea"), "eye": (0, "#4a2f26"), "sole": (0, "#ece6dc"),
     "ball": (0, "#d9692b"), "line": (0, "#3a2420"), "gear1": (0, "#3157b5"), "gear2": (0, "#22408f"), "white": (0, "#f4f1ea"), "mouth": (0, "#8a4a3c"),
 }
@@ -200,14 +201,22 @@ def torso_weights(v, _i):
     return {"pelvis": 1 - t[0], "spine_01": t[0] * (1 - t[1]), "spine_02": t[0] * t[1] * (1 - t[2]), "spine_03": t[0] * t[1] * t[2]}
 
 
+NECK_W, NECK_D = 5.4, 3.9  # the front neckline: half its width at the shoulders, and how far it dips
+
+
 def scoop(p, grow=0.0):
-    """Bare skin above the singlet: his neck, a shallow scoop at the back and a deeper one at the front."""
-    return p.z > 55.3 - grow or (p.z > (53.4 if p.y >= 0 else 52.4) - grow and abs(p.x) < (3.8 if p.y >= 0 else 4.2) + grow)
+    """Bare skin above the singlet: his neck, a shallow scoop at the back and a deeper, round one at the front
+    (half an oval: a straight-bottomed one read as a square neck)."""
+    if p.z > 55.3 - grow:
+        return True
+    if p.y >= 0:
+        return p.z > 53.4 - grow and abs(p.x) < 3.8 + grow
+    return (p.x / (NECK_W + grow)) ** 2 + ((55.3 - p.z) / (NECK_D + grow)) ** 2 < 1
 
 
 def torso_paint(p):
     if p.z < 33.6:
-        return "jersey" if abs(p.y) < 2.2 and abs(p.x) > 6 else "team"  # shorts, a pale stripe down each side
+        return "jersey" if abs(p.y) < 2.2 and abs(p.x) > 6 else "shorts"  # a pale stripe down each side
     if scoop(p):
         return "skin"
     if scoop(p, 1.3) or (p.z > 50.5 and abs(p.x) > 9.8):
@@ -373,7 +382,7 @@ for side, s in (("L", 1), ("R", -1)):
     leg, arm = "leg" + side, "arm" + side
     twist = lambda bone: (lambda along: (lambda v, i: {bone: 1.0} if along[i] < 0.5 else {bone.replace(".", "_twist."): 1.0}))
     # Shorts legs: part of the same skin, painted the team colour, a little wider than the thigh.
-    kid.add(capsule(hip, hip.lerp(knee, 0.86), 5.5, 5.1, flat_b=True), lambda p: "jersey" if abs(p.y) < 2.2 and p.x * s > hip.x * s + 3 else "team", leg, f"upper_leg.{side}")
+    kid.add(capsule(hip, hip.lerp(knee, 0.86), 5.5, 5.1, flat_b=True), lambda p: "jersey" if abs(p.y) < 2.2 and p.x * s > hip.x * s + 3 else "shorts", leg, f"upper_leg.{side}")
     c = capsule(hip, knee, 4.0, 3.3)
     kid.add(c, "skin", leg, twist(f"upper_leg.{side}")(c[2]))
     kid.add(capsule(knee, ankle, 3.3, 2.6), "skin", leg, f"lower_leg.{side}")
@@ -910,6 +919,23 @@ def FACE_YAW():
     return round(math.degrees(math.atan2(f.x, -f.y)), 1)
 
 
+# Where his number and team name are printed: a flat patch on his chest and one on his back, as corners
+# (top left, top right, bottom right, bottom left, as you read it) in the T-pose. They ride on spine_02.
+CHEST = {2: [(-6.6, -6.4, 50.2), (6.6, -6.4, 50.2), (6.6, -6.4, 37.0), (-6.6, -6.4, 37.0)],  # front: the name and the number
+         1: [(6.6, 6.4, 51.5), (-6.6, 6.4, 51.5), (-6.6, 6.4, 38.0), (6.6, 6.4, 38.0)]}  # back: the number
+
+
+def chest_face():
+    """[rows, x, y, ...] for whichever patch faces the camera, in art pixels of the frame, or None side on."""
+    m = rig.matrix_world @ PB["spine_02"].matrix @ PB["spine_02"].bone.matrix_local.inverted()
+    look = cam.matrix_world.to_3x3() @ Vector((0, 0, -1))
+    for rows, corners in CHEST.items():
+        out = (m.to_3x3() @ Vector((0, -1 if rows == 2 else 1, 0))).normalized()
+        if -out.dot(look) > 0.3:
+            return [rows, *(c for at in corners for c in screen(m @ (Vector(at) * U)))]
+    return None
+
+
 def shoot(name, pose, facing):
     lift = apply(pose, facing)
     bpy.context.view_layer.update()
@@ -930,7 +956,7 @@ def shoot(name, pose, facing):
     fwd = head_m.to_3x3() @ Vector((0, -1, 0))
     drawn = {"head_at": screen(crown), "head_depth": round((world_to_camera_view(scene, cam, crown).z - CAM_DIST) / U, 2), "head_up": round(math.degrees(math.asin(max(-1, min(1, fwd.normalized().z)))), 1)}
     info = {**drawn, "lift": lift, "face": screen(face), "face_yaw": FACE_YAW(), "features": feats, "root": screen(rig.matrix_world @ PB["root"].head), "handR": w("hand.R", True), "handL": w("hand.L", True),
-            "head": w("head", True), "ball": None if ball.hide_render else screen(ball.matrix_world.translation), "ball_r": BALL_R}
+            "head": w("head", True), "chest": chest_face(), "ball": None if ball.hide_render else screen(ball.matrix_world.translation), "ball_r": BALL_R}
     return info
 
 

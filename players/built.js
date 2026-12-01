@@ -9,7 +9,7 @@ import { regionFeet } from "../engine/draw.js";
 import { Progress, loadImage } from "../engine/download.js";
 import { isKept, keepPlayer, keptPlayer } from "../play/kept.js";
 import { gearParam, gearStamps, loadGear, readyGear, wearGearSliced } from "./gear.js";
-import { paletteSwapSliced } from "./pixelkit.js";
+import { paletteSwapSliced, regionFaceLayersSteps } from "./pixelkit.js";
 import { DEFAULT_TEAM, gameScale, loadBase, loadBases, pickSize, recolorSliced, sized } from "./recolor.js";
 import { stretchSheetSliced } from "./stretch.js";
 import { runSliced } from "./slices.js";
@@ -83,6 +83,8 @@ export async function loadBuilt(entry, size, progress, { keepNow = false } = {})
   performance.mark(kept ? "player-kept" : "player-built"); // (verify perf reports which)
   if (kept) return kept;
   const built = await build(base, entry, gear, size, progress);
+  // (a pixel sheet's number is a layer finer than its art: drawn into a kept sheet it would blur, so it's built each time)
+  if (built.meta.pixel && built.img.prints?.size) return built;
   const keeping = keepPlayer(key, built, { now: keepNow });
   if (keepNow) await keeping;
   return built;
@@ -96,6 +98,8 @@ async function build(base, entry, gear, size, progress) {
     // (with where the shoes are, from the region map: a kept copy has no region map, and guessing from the
     // pixels puts the shoe fire in the wrong place)
     const img = await recolorSliced(loaded, entry.colours);
+    // (a kid baked from 3D says where his chest is in each frame: his number and name go on a layer over it)
+    if (loaded.meta.faces) img.prints = await runSliced(regionFaceLayersSteps(loaded.meta, img.pixels, loaded.regionsData, { ...base.colours, ...entry.colours }, kitOf(entry.colours, loaded.meta)));
     return { meta: { ...loaded.meta, feet: await runSliced(feetFromSteps(loaded.regionsData, loaded.meta.frames)) }, img };
   }
   const [prints, worn] = await Promise.all([twinPrints(loaded.meta, entry.colours), loadGear(base.id, gear, "/", loaded.size).catch(() => [])]);

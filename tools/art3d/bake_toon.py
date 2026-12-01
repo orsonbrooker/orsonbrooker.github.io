@@ -428,7 +428,8 @@ def pack(src, out, cid="baked"):
     os.makedirs(out, exist_ok=True)
     kid = Kid(src)
     fx, fy = kid.meta["foot"]
-    frames, cells, x, y, rowh, wide = {}, [], 0, 0, 0, 0
+    frames, cells, faces, x, y, rowh, wide = {}, [], {}, 0, 0, 0, 0
+    shorts_id = next((i for i, (n, _r, _c) in kid.mats.items() if n == "shorts"), -1)
     MAX_W = 2040  # (under 2048 with room for padding) rows no wider than this, so the sheet suits every phone
     for move, info in kid.meta["moves"].items():
         for d in kid.meta["dirs"]:
@@ -436,23 +437,30 @@ def pack(src, out, cid="baked"):
                 continue  # (a move made for one direction only, like the idle)
             frames[f"{move}-{d}"] = []
             for f in range(info["n"]):
-                rgba, region, _ = kid.frame(f"{move}-{d}-{f}")
+                rgba, region, owner = kid.frame(f"{move}-{d}-{f}")
                 l, t, r, b = Image.fromarray(rgba).getbbox()
                 if x + r - l > MAX_W:
                     x, y, rowh = 0, y + rowh + 1, 0
                 frames[f"{move}-{d}"].append([x, y, r - l, b - t, l - fx, t - fy])
-                cells.append((x, y, rgba[t:b, l:r], region[t:b, l:r]))
+                cells.append((x, y, rgba[t:b, l:r], region[t:b, l:r], (owner[t:b, l:r] == shorts_id)))
+                chest = kid.meta["frames"][f"{move}-{d}-{f}"].get("chest")
+                if chest:  # where his number goes, in the sheet's pixels (players/pixelkit.js, "faces")
+                    faces[f"{x},{y}"] = [chest[0], *(round(c + (x - l if i % 2 == 0 else y - t), 2) for i, c in enumerate(chest[1:]))]
                 x += r - l + 1
                 rowh, wide = max(rowh, b - t), max(wide, x)
     sheet = np.zeros((y + rowh, wide, 4), np.uint8)
     regions = np.zeros((y + rowh, wide), np.uint8)
-    for cx, cy, rgba, region in cells:
+    shorts = np.zeros((y + rowh, wide), np.uint8)
+    for cx, cy, rgba, region, short in cells:
         sheet[cy:cy + rgba.shape[0], cx:cx + rgba.shape[1]] = rgba
         regions[cy:cy + region.shape[0], cx:cx + region.shape[1]] = region
+        shorts[cy:cy + region.shape[0], cx:cx + region.shape[1]] = short
     Image.fromarray(sheet).save(os.path.join(out, "sprites.webp"), lossless=True)
-    # the colour map: red is the region (players/recolor.js), see-through where the sheet is
+    # the colour map: red is the region (players/recolor.js), see-through where the sheet is; green is 1 on his
+    # shorts (`shortsMap` in sprites.json), which the game would otherwise have to guess from the trim's width
     rmap = np.zeros((*regions.shape, 4), np.uint8)
     rmap[..., 0] = regions
+    rmap[..., 1] = shorts
     rmap[..., 3] = sheet[..., 3]
     Image.fromarray(rmap).save(os.path.join(out, "regions.png"), optimize=True)
     # Every file gets a ?v= stamp of its contents: browsers and the service worker keep unstamped art,
@@ -481,7 +489,7 @@ def pack(src, out, cid="baked"):
         "res": res, "pixel": True, "frames": frames,
         "fps": {"idle": 4, "dribble": 24, "run": 12, "jog": 12, **{f"dribble-{d}": 24 for d in kid.meta["dirs"]}, **{f"{m}-{d}": 12 for d in kid.meta["dirs"] for m in ("jog", "run", "start")}, "start": 12},
         "releaseOffset": offsets["fl"], "releaseOffsets": offsets,
-        "regions": {n: hexrgb(colours[n]) for n in names.values()}, "colours": colours,
+        "regions": {n: hexrgb(colours[n]) for n in names.values()}, "colours": colours, "shortsMap": True, "faces": faces,
         "regionsFile": f"assets/characters/{cid}/regions.png?v={stamp('regions.png')}",
     }
     json.dump(meta, open(os.path.join(out, "sprites.json"), "w"), separators=(",", ":"))

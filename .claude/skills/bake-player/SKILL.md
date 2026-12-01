@@ -68,6 +68,13 @@ asking Luke. The character needs an entry in `assets/characters/index.json` firs
   the back, where light doesn't reach.
 - **Hair is placed in the same numbers as the face, so move them together.** Moving the face forward
   without the hair put the hairline inside his forehead.
+- **The singlet's front neckline is round** (half an oval, `NECK_W` and `NECK_D`): a straight-bottomed scoop read
+  as a square neck. Shorts are their own material (`shorts`, team colour): `pack` marks them in the region map's
+  green channel (`shortsMap`), so a player's own shorts colour fills all of them and the collar and armhole
+  trim stay the team colour.
+- **His number and team name go on patches the bake lays on his chest and back** (`CHEST`, riding on
+  `spine_02`), written per frame as `faces` in `sprites.json`; the game prints onto them
+  (`regionFaceLayersSteps` in `players/pixelkit.js`). Move the patches if the torso changes.
 - **Hands are flat** (palm, fingers together, a thumb) and the wrist bends. A round mitt on a stiff wrist
   looks like punching the ball.
 - **The held ball is 16 art pixels across with its outline** (measure it in a baked frame). The game draws
@@ -172,7 +179,10 @@ second kid, not by copying the script.
 - A faster run (it uses the jog) and a spin (one standing frame).
 - Gear as its own layer per body in the format `players/gear.js` reads: the cap is baked into a second
   sheet (`baked-cap`).
-- Smaller copies for phones (`tools/pixelart/sheet_sizes.py`), a recolour test in the game, `verify art`.
+- Smaller copies for phones (`tools/pixelart/sheet_sizes.py`).
+- A place in the builder's bodies list (`assets/characters/bases/index.json`), behind a flag: the recolour test
+  (1 Dec) added him only inside a test browser. As a builder body he recolours, takes a shorts colour and gets
+  his number; a pixel sheet with a number isn't kept on the device (`players/built.js`), so it's built each time.
 - Twist bones are in the skeleton but nothing drives them. No lag on head or hair.
 - A kid per file (above).
 

@@ -318,9 +318,37 @@ function homography(from, to) {
 // the face looks up its spot on the card through the face's perspective. Ink lands only on the
 // main patch of jersey, one shade darker than the jersey under it.
 function* faceLayersSteps(meta, slots, sheetW, pal, kit) {
-  const fine = kit.fine ?? FINE;
   const jerseyTone = new Map(meta.palette.jersey.map((s, t) => [s, t]));
-  const ink = inkFor(meta, pal);
+  return yield* faceLayersOnSteps(meta, kit, inkFor(meta, pal), (fx, fy, fw, fh) => jerseyPatches(slots, sheetW, jerseyTone, fx, fy, fw, fh, 15), (x, y) => jerseyTone.get(slots[y * sheetW + x]));
+}
+
+/**
+ * The same for a sheet coloured from a region map (players/recolor.js) whose sprites.json has `faces`: a kid
+ * baked from 3D (tools/art3d/). `pixels`: the recoloured sheet's ImageData; `regions`: its region map's.
+ */
+export function* regionFaceLayersSteps(meta, pixels, regions, colours, kit) {
+  const lum = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
+  const jersey = hex(colours.jersey), W = regions.width;
+  let ink = ramp(colours.team);
+  if (Math.abs(lum(ink[3]) - lum(jersey)) < 60) ink = ramp(lum(jersey) > 128 ? "#26222a" : "#f2f2ef");
+  const mainOf = (fx, fy, fw, fh) => {
+    const main = new Uint8Array(fw * fh);
+    for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) main[y * fw + x] = regions.data[((fy + y) * W + fx + x) * 4] === 3 ? 1 : 0;
+    return main;
+  };
+  // the jersey's tone under each pixel, from how light it is against the jersey's colour
+  const toneAt = (x, y) => {
+    const i = (y * W + x) * 4;
+    const k = lum([pixels.data[i], pixels.data[i + 1], pixels.data[i + 2]]) / Math.max(1, lum(jersey));
+    return k < 0.72 ? 2 : k < 0.93 ? 3 : 4;
+  };
+  return yield* faceLayersOnSteps(meta, kit, ink, mainOf, toneAt);
+}
+
+// `ink`: five tones; `mainOf(fx, fy, fw, fh)`: the frame's jersey pixels (1), frame-relative; `toneAt(x, y)`:
+// the jersey's tone (0 to 4) at a pixel of the sheet.
+function* faceLayersOnSteps(meta, kit, ink, mainOf, toneAt) {
+  const fine = kit.fine ?? FINE;
   const number = String(kit.number ?? "").replace(/\D/g, "").slice(0, 2);
   const team = String(kit.team ?? "").toUpperCase().replace(/[^A-Z0-9 ]/g, "").slice(0, 10);
   const frames = new Map();
@@ -365,7 +393,7 @@ function* faceLayersSteps(meta, slots, sheetW, pal, kit) {
     const card = cards[rows];
     const quad = [0, 1, 2, 3].map((i) => [(corners[2 * i] - fx) * fine, (corners[2 * i + 1] - fy) * fine]);
     const toCard = homography(quad, [[0, 0], [card.w, 0], [card.w, card.h], [0, card.h]]);
-    const main = jerseyPatches(slots, sheetW, jerseyTone, fx, fy, fw, fh, 15);
+    const main = mainOf(fx, fy, fw, fh);
     const layer = Object.assign(document.createElement("canvas"), { width: fw * fine, height: fh * fine });
     // kept on the CPU: gear reads it back into its frames (players/gear.js)
     const lg = layer.getContext("2d", { willReadFrequently: true });
@@ -380,7 +408,7 @@ function* faceLayersSteps(meta, slots, sheetW, pal, kit) {
         if (card.data[(Math.floor(v) * card.w + Math.floor(u)) * 4 + 3] < 128) continue;
         const ax = Math.floor(qx / fine), ay = Math.floor(qy / fine);
         if (!main[ay * fw + ax]) continue; // arms and the ball stay in front
-        const t = jerseyTone.get(slots[(fy + ay) * sheetW + fx + ax]);
+        const t = toneAt(fx + ax, fy + ay);
         const i = (qy * layer.width + qx) * 4;
         [p[i], p[i + 1], p[i + 2]] = ink[Math.max(1, Math.min(3, t - 1))];
         p[i + 3] = 255;

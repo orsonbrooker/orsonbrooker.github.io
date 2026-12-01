@@ -2,6 +2,7 @@
 //
 // Each base body (assets/characters/bases/) has a regions.png whose red channel marks every
 // pixel as skin (1), hair (2), jersey (3), team colour (4), shoes (5) or "leave as drawn" (0).
+// (Where the sheet's sprites.json says `shortsMap`, green is 1 on the shorts.)
 // The team colour is the jersey's trim and the shorts: a player can give the shorts a colour of their
 // own (`shorts`), and team-colour pixels away from the jersey's edges take it (see shortsMask).
 // Recolouring swaps a region's colour while keeping each pixel's light and shade relative to the
@@ -243,7 +244,7 @@ function* hairRanksSteps(loadedBase) {
 }
 
 // Which team-colour pixels are the shorts (1) rather than the jersey's trim (0): those more than
-// TRIM_REACH pixels from any jersey pixel. Worked out once per sheet, like the hair's ranks.
+// TRIM_REACH pixels from any jersey pixel, unless the sheet marks them itself (`shortsMap`). Worked out once per sheet, like the hair's ranks.
 const shortsCache = new Map();
 function* shortsMaskSteps(loadedBase) {
   const { atlasImg, regionsData, meta } = loadedBase;
@@ -253,7 +254,9 @@ function* shortsMaskSteps(loadedBase) {
   if (!shortsCache.has(key)) {
     const { data: reg, width: w, height: h } = regionsData;
     const mask = new Uint8Array(w * h);
-    for (let y = 0; y < h; y++) {
+    // (a sheet that marks its own shorts, in the map's green channel: a kid baked from 3D, tools/art3d/)
+    if (meta?.shortsMap) for (let p = 0; p < w * h; p++) mask[p] = reg[p * 4] === TEAM && reg[p * 4 + 1] === 1 ? 1 : 0;
+    for (let y = 0; y < h && !meta?.shortsMap; y++) {
       yield;
       for (let x = 0; x < w; x++) {
         if (reg[(y * w + x) * 4] !== TEAM) continue;
