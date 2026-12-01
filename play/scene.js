@@ -6,7 +6,7 @@ import { createPixelScoreboard } from "../engine/pixelboard.js";
 import { drawArtLab } from "../play/artlab.js";
 import { boxKey, boxShowing, drawBox, drawStreet, hasPanels, keepOpen, onBox, openBox, opening, showShut, waiting } from "../play/fold.js";
 import { BALL_R, COURT_PX, EV, HOOP_FRONT_AT, PX_PER_M, RIM, RIM_R, ROOM_U, ROOM_V, court, project } from "../engine/court.js";
-import { ROLL_HEADINGS, ballFrame, drawBadge, drawBanner, drawConfetti, drawCourtLines, drawHintBubble, drawPopups, drawShadow, rollFrame } from "../engine/draw.js";
+import { BALL_PX, ROLL_HEADINGS, ballFrame, drawBadge, drawBanner, drawConfetti, drawCourtLines, drawHintBubble, drawPopups, drawShadow, rollFrame } from "../engine/draw.js";
 import { currentFrame, frameCount, liftNow, recheckSheet, sheet } from "../play/players.js";
 import { fireLevel, nextBallBadge, nextBallKind, pixelFx, timingWindow, zoneCenter } from "../play/react.js";
 import { replayGreen } from "../play/replay.js";
@@ -22,11 +22,16 @@ export const art = { hoopFront: null, ballSprites: null };
 // How much bigger the timing bar is drawn: the court shrinks to fit a phone, and the bar with it, so on
 // a small screen it's drawn up to twice as big to stay easy to see (normal size from about 700px wide).
 let meterScale = 1;
+const ART_PX = 5; // court pixels to an art pixel (docs/art/isometric.md)
 
 export function resize() {
   const rect = stage.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const size = Math.min(COURT_PX, Math.round(rect.width * dpr));
+  // One pixel grid for everything: the court is COURT_PX / 5 art pixels across, so the canvas is a whole number of
+  // screen pixels for each (the nearest to the stage's size; the page scales it to fit). The court, the player,
+  // the ball and the props then all share square pixels of one size.
+  const grid = COURT_PX / ART_PX;
+  const size = Math.min(COURT_PX, Math.max(1, Math.round((rect.width * dpr) / grid)) * grid);
   meterScale = rect.width > 0 ? Math.min(2, Math.max(1, 700 / rect.width)) : 1;
   if (canvas.width !== size) {
     canvas.width = canvas.height = size;
@@ -573,10 +578,19 @@ function drawPlayer() {
 }
 
 const HELD_ROLL = 0.6; // how far a held ball turns for each radius it moves down in a dribble
+const PIXEL_BALL = 16; // the ball in a pixel-art player's hands, in art pixels across (docs/art/isometric.md)
 
 function drawBall(b) {
   const p = project(b.u, b.v, b.z);
-  const size = BALL_R * PX_PER_M * 2.6;
+  let size = BALL_R * PX_PER_M * 2.6;
+  if (sheet.sprites.pixel) {
+    // A pixel-art player is drawn at a whole number of screen pixels per art pixel (drawPlayer), so the ball in
+    // his hands is too: the ball in the air is drawn on that grid, PIXEL_BALL art pixels across, so it doesn't
+    // change size as it leaves his hand.
+    const a = ctx.getTransform().a;
+    const n = Math.max(1, Math.round(a / sheet.sprites.res));
+    size = (PIXEL_BALL * n * BALL_PX) / (BALL_PX - 1) / a; // (the sprite's ball is a pixel smaller than its square)
+  }
   const fade = b.age > 4.5 ? Math.max(0, (5 - b.age) / 0.5) : 1;
   // Turning about the level axis across the way it travels on the floor (engine/draw.js rollFrame), so backspin
   // off a shot turns it back towards the shooter whichever way it's going. `spin` is forward positive. Going

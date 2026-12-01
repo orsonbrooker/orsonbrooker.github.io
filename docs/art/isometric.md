@@ -64,8 +64,11 @@ That's about 0.566 (29.5 deg), close to true isometric (0.577), looking down abo
   10% taller on screen. Check the jump and release points, and how the ball meets the hand, against the new
   rim after a redraw (`verify play`, `verify art`).
 - **The ball** is drawn `BALL_R * PX_PER_M * 2.6` court px across (`play/scene.js`): 79 on the gym, but 88 on a
-  2:1 court because `pxPerM` goes up. Draw it 16 art px (80 court px) instead, its radius on the floor's scale,
-  so it stays the size it is today and matches the rack balls.
+  2:1 court because `pxPerM` goes up. With a pixel-art player it's drawn 16 art px on his grid instead
+  (`PIXEL_BALL`), the size of the ball in his hands and the rack balls. Smooth players still get the first size.
+- **One pixel grid.** The game's canvas is a whole number of screen pixels for each art pixel (`resize()` in
+  `play/scene.js`: a multiple of `COURT_PX / 5`, the nearest to the stage's size; the page scales it to fit), so
+  the court, a pixel-art player, the ball and the props all share square pixels of one size.
 
 ## Scale
 
