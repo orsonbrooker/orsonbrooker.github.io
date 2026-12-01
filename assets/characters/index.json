@@ -27,14 +27,5 @@
   "meta": "assets/characters/baked/sprites.json?v=a4d61f3e",
   "thumb": "assets/characters/baked/thumb.webp?v=fd1ae8bf",
   "pixels": 2212444
- },
- {
-  "id": "baked-cap",
-  "name": "Baked kid, cap",
-  "pronoun": "he",
-  "atlas": "assets/characters/baked-cap/sprites.webp?v=4517b516",
-  "meta": "assets/characters/baked-cap/sprites.json?v=fc9560c5",
-  "thumb": "assets/characters/baked-cap/thumb.webp?v=510e714e",
-  "pixels": 1977927
  }
 ]

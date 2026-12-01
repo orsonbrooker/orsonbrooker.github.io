@@ -185,10 +185,12 @@ second kid, not by copying the script.
 
 - A faster run (it uses the jog) and a spin (one standing frame).
 - Smaller copies for phones (`tools/pixelart/sheet_sizes.py`).
-- The builder shows him (flag `baked`, `?flags=baked`) but its preview scales him up smooth, his card is a
-  big head, and there's no number in the preview or cap in its Gear tab: `?gear=cap` on the game puts it on.
-  A pixel sheet with a number isn't kept on the device (`players/built.js`), so it's built each time.
-- More gear than the cap, and the second kid `baked-cap` taken out once Luke has seen the cap as gear.
+- The builder shows him with the `baked` flag on (`?flags=baked`, or `?debug`, which also turns `gear` on and
+  puts his cap in the Gear tab). The cap's picture there shows his hair as baked, not in the player's colour,
+  and the page stretches his card a little unevenly. A pixel sheet with a number isn't kept on the device
+  (`players/built.js`), so it's built each time.
+- More gear than the cap. (The second kid, `baked-cap`, is gone: the cap is in the builder's Gear tab for him,
+  with the `baked` and `gear` flags on, e.g. `?debug`.)
 - Twist bones are in the skeleton but nothing drives them. No lag on head or hair.
 - A kid per file (above).
 

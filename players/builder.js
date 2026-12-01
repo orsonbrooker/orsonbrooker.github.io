@@ -22,7 +22,7 @@ import { BALL_STYLES, DEFAULT_BALL, ballStyle } from "../shared/shop.js";
 import { paletteSwapSliced, regionFaceLayersSteps } from "../players/pixelkit.js";
 import { kitOf, loadTwin, prepareBuilt } from "../players/built.js";
 import { Stale, runSliced } from "../players/slices.js";
-import { GEAR, SLOTS, gearParam, itemArt, loadGear, madeFor, readyGear, wearGearSliced } from "../players/gear.js";
+import { GEAR, SLOTS, gearParam, itemArt, loadGear, madeFor, patchGearSteps, readyGear, wearGearSliced } from "../players/gear.js";
 import { stretchedReleases, stretchFrame } from "../players/stretch.js";
 import { NORMAL } from "../shared/rules.js";
 import { cardAnim, DEFAULT_TEAM, loadBase, loadBases, loadStill, myPlayers, PALETTES, PARTS, pickSize, recolor, recolorSliced, saveMyPlayer, teamPicked, useDrawnKids, hideBodies } from "../players/recolor.js";
@@ -108,6 +108,7 @@ const colours = {}; // skin, hair, jersey, shorts, team (the trim), shoes, numbe
 const build = { height: 0, bulk: 0 };
 const gear = gearParam(params.get("gear")); // { slot: item } (a test link, until the builder can pick gear)
 let worn = []; // the gear's layers for the current body
+let patched = null; // a baked kid's sheet with that gear on, before colours: { base, worn, key, body }
 const LOOK = ["skin", "hair"];
 let lookPart = "skin";
 
@@ -418,7 +419,7 @@ async function chooseBase(base) {
   // they can try one on here. Kids from video only show with the videokids flag on.
   $("ball-pick").hidden = !current.video;
   if (!current.video) cancelBall();
-  worn = current.video ? await loadGear(base.id, gear, "/", current.size).catch(() => []) : [];
+  worn = current.video || current.baked ? await loadGear(base.id, gear, "/", current.size).catch(() => []) : [];
   repaint();
   paintWear();
 }
@@ -432,7 +433,7 @@ async function paintWear() {
   const token = ++wearToken;
   await painted(); // its pictures are drawn from the painted sheet (not worked out from scratch, all at once)
   if (token !== wearToken) return;
-  const kid = current?.video && flagOn("gear") ? current.id : null;
+  const kid = (current?.video || current?.baked) && flagOn("gear") ? current.id : null; // (a kid baked from 3D wears gear too)
   const made = kid ? await madeFor(kid, "/", gearTest).catch(() => ({})) : {}; // a ?gear= link shows every item made
   if (token !== wearToken) return; // a newer paint started
   const slots = SLOTS.filter(([id]) => made[id]?.length);
@@ -1178,9 +1179,14 @@ async function paintNow() {
     for (const f of before?.stretch?.frames.values() ?? []) letGo(f.img);
     if (before && !before.stretch && before.img !== d2.img) letGo(before.img, d2.img); // a drawn body's sheet before
   } else {
-    const img = await recolorSliced(body, cols, undefined, { keep: true, wanted });
-    // (a kid baked from 3D: his number and team name on the chest patches his sheet carries, as in the game)
-    const prints = body.meta.faces ? await runSliced(regionFaceLayersSteps(body.meta, img.pixels, body.regionsData, { ...body.colours, ...cols }, kitOf(cols, body.meta)), wanted) : null;
+    // (a kid baked from 3D wears his gear before he's coloured, as in the game: players/built.js)
+    const gearKey = JSON.stringify([cols.jersey, cols.team]);
+    if (body.baked && worn.length && !(patched?.base === body && patched.worn === worn && patched.key === gearKey))
+      patched = { base: body, worn, key: gearKey, body: await runSliced(patchGearSteps(body, worn, { ...body.colours, ...cols }), wanted) };
+    const dressed = body.baked && worn.length ? patched.body : body;
+    const img = await recolorSliced(dressed, cols, undefined, { keep: true, wanted });
+    // (and his number and team name go on the chest patches his sheet carries)
+    const prints = body.meta.faces ? await runSliced(regionFaceLayersSteps(body.meta, img.pixels, dressed.regionsData, { ...body.colours, ...cols }, kitOf(cols, body.meta)), wanted) : null;
     img.pixels = null;
     const before = sheet;
     sheet = { meta: body.meta, img, prints };
@@ -1517,7 +1523,7 @@ const look = () => ({
   colours: { ...colours, teamName: colours.teamName ?? DEFAULT_TEAM },
   teamPicked: true, // the kid chose it (needTeam makes sure); the game won't ask
   build: current.video ? { ...build } : undefined,
-  gear: current.video && flagOn("gear") && Object.keys(gear).length ? { ...gear } : undefined,
+  gear: (current.video || current.baked) && flagOn("gear") && Object.keys(gear).length ? { ...gear } : undefined,
 });
 
 // Before the body has loaded there's nothing to save yet (a fast tap on a slow connection).
