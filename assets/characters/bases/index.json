@@ -245,9 +245,9 @@
  {
   "id": "baked",
   "name": "Baked",
-  "atlas": "assets/characters/baked/sprites.webp?v=a7c44ca8",
-  "meta": "assets/characters/baked/sprites.json?v=e5a05bf6",
-  "regions": "assets/characters/baked/regions.png?v=2870d0bc",
+  "atlas": "assets/characters/baked/sprites.webp?v=ce86458f",
+  "meta": "assets/characters/baked/sprites.json?v=f0a1197c",
+  "regions": "assets/characters/baked/regions.png?v=94b12123",
   "thumb": "assets/characters/baked/thumb.webp?v=0a32de9f",
   "colours": {
    "skin": "#e8ad8a",

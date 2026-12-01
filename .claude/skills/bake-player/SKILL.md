@@ -120,6 +120,10 @@ asking Luke. The character needs an entry in `assets/characters/index.json` firs
   frame, since his head really does come round.
 - Jog and run use the walk-cycle keys: contact, down, passing, up. The game plays a footstep on frames 0
   and half way, and the bounce on frame 0.
+- The game plays `run` whenever he moves between spots (4.5 m a second) and never plays `jog`. The run is its
+  own cycle: 8 frames at 16 a second, a longer stride, both feet off the floor after each push, a deeper lean.
+  `spin` is him standing from five sides (front round to back); only the art lab (`?artlab`) plays it.
+  Blender's PNGs differ in bytes from one bake to the next even when no pixel does: compare pixels, or the packed sheet.
 - **The shot goes up in front of his face and to his right**, beyond the tip of a cap's brim, never past
   his ear.
 - **Keep a hand's target inside his reach** (his arm is about 24 art pixels). His guide hand can't reach a
@@ -185,7 +189,6 @@ After changing the script, re-bake `baked` (`all`, then `gear`): `git status` mu
 
 ## Not built yet
 
-- A faster run (it uses the jog) and a spin (one standing frame).
 - Smaller copies for phones (`tools/pixelart/sheet_sizes.py`).
 - With the `baked` flag on (`?flags=baked`, or `?debug`, which also turns `gear` on) the builder's Spiky is him:
   his entry in `assets/characters/bases/index.json` has `as: "spiky"`, and his gear is filed under `spiky`

@@ -739,9 +739,9 @@ FOOT_PATH = [  # the right foot through a stride: (frame, ankle forward-back and
 ]
 
 
-def foot_at(frame):
-    f = frame % JOG_N
-    (f0, a, pa), (f1, b, pb) = next((k0, k1) for k0, k1 in zip(FOOT_PATH, FOOT_PATH[1:]) if k0[0] <= f <= k1[0])
+def foot_at(frame, n=JOG_N, path=FOOT_PATH):
+    f = frame % n
+    (f0, a, pa), (f1, b, pb) = next((k0, k1) for k0, k1 in zip(path, path[1:]) if k0[0] <= f <= k1[0])
     t = (f - f0) / (f1 - f0)
     return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), pa + (pb - pa) * t
 
@@ -819,7 +819,57 @@ TURN = dict(n=7, turning=True, keys={
     3: dict(**two_hands((-7, -16.5, 32)), pelvis=(0, 1.5, -4)),
     6: {k: (v[1] if isinstance(v, tuple) and len(v) == 2 and isinstance(v[0], str) else v) for k, v in DRIBBLE["keys"][0].items()},  # the dribble's first frame
 })
-MOVES = {"idle": IDLE, "turn": TURN, "dribble": DRIBBLE, "jog": JOG, "gather": GATHER, "jump": JUMP, "release": RELEASE, "recover": RECOVER, "start": START}
+# The run: what the game plays whenever he moves between spots (4.5 m a second: a jog's short steps would
+# slide). The jog's shape pushed further and played faster: 8 frames at 16 a second, a longer stride that
+# lands under a bent knee, both feet off the floor after each push, his heel kicked right up behind, a
+# deeper lean with his head still up, his free arm driving, and the ball pushed out ahead of him.
+RUN_N = 8
+RUN_PATH = [  # the right foot: (frame, ankle forward-back and height, toes down)
+    (0, (-13, 6), -8),  # contact, out in front, nearly flat
+    (1, (-4, 5), 0),  # taking his weight
+    (2, (7, 6), 26),  # driving back
+    (3, (16, 12), 62),  # toe off, well behind (and in the air)
+    (4, (14, 24), 82),  # heel up by his seat as the other foot lands
+    (5, (4, 23), 48),  # folded, swinging through
+    (6, (-8, 18), 12),  # knee driving forward and up
+    (7, (-14, 12), -6),  # reaching (in the air again)
+    (8, (-13, 6), -8),
+]
+RB = lambda z: (-14, -20, z)  # the ball: further in front than in the jog
+run_hand = lambda z, up=9.3: add(RB(z), (-0.3, 4.2, up))
+RUN_KEYS = {f: {} for f in range(RUN_N + 1)}
+for f in range(RUN_N + 1):
+    (ry, rz), rp = foot_at(f, RUN_N, RUN_PATH)
+    (ly, lz), lp = foot_at(f + RUN_N / 2, RUN_N, RUN_PATH)
+    RUN_KEYS[f].update(footR=("lin", (-5, ry, rz)), pitchR=("lin", rp), footL=("lin", (5, ly, lz)), pitchL=("lin", lp))
+for f, k in {
+    0: dict(pelvis=(0, -2, -4.5), pelvis_rot=(14, 14, 0), spine=(22, -20, -2), head=(-24, 9, 1), handL=(12, -17, 41), elbL=(18, 60, 30), elbR=(-18, 60, 34),
+            kneeR=(-8, -60, 18), kneeL=(8, -60, 18), toeR=4, toeL=4, ball=RB(BALL_R + 0.2), handR=run_hand(16, 12.5), palmR=palm_down(52), palmL=LOOSE_L,
+            shrugR=-4, shrugL=7),
+    1: dict(pelvis=(-1.5, -2, -5.5), head=(-26, 7, 1)),
+    1.2: dict(palmR=palm_down(8)),
+    2: dict(pelvis=(-1, -2, -4), pelvis_rot=(13, 0, 0), spine=(20, 0, 3), handL=(16, -3, 32), shrugR=2, shrugL=1),
+    2.4: dict(ball=("out", RB(27)), handR=run_hand(27), palmR=palm_down(-14), head=(-21, 0, 0)),
+    3: dict(pelvis=(-0.5, -2, 0.5)),
+    4: dict(pelvis=(0, -2, -4.5), pelvis_rot=(14, -14, 0), spine=(22, 18, 2), head=(-24, -7, -1), handL=(16, 9, 33), ball=RB(31), handR=run_hand(31), palmR=palm_down(0),
+            shrugR=7, shrugL=-3),
+    5: dict(pelvis=(1.5, -2, -5.5), head=(-26, -6, -1)),
+    5.6: dict(ball=RB(28), handR=run_hand(28), palmR=palm_down(18)),
+    6: dict(pelvis=(1, -2, -4), pelvis_rot=(13, 0, 0), spine=(20, 0, -3), handL=(16, -3, 32), shrugR=2, shrugL=1),
+    6.4: dict(head=(-21, 0, 0)),
+    6.8: dict(handR=run_hand(17, 11.5), palmR=palm_down(38), ball=("in", RB(17))),
+    7: dict(pelvis=(0.5, -2, 0.5)),
+    8: dict(pelvis=(0, -2, -4.5), pelvis_rot=(14, 14, 0), spine=(22, -20, -2), head=(-24, 9, 1), handL=(12, -17, 41), ball=("lin", RB(BALL_R + 0.2)), handR=run_hand(16, 12.5), palmR=palm_down(52),
+            shrugR=-4, shrugL=7),
+}.items():
+    RUN_KEYS.setdefault(f, {}).update(k)
+RUN = dict(n=RUN_N, fps=16, loop=True, keys=RUN_KEYS)
+
+# The spin: him standing, seen from five sides (front round to back by his left; a turnaround mirrors them
+# for the other three). Only the art lab plays it.
+SPIN = dict(n=1, dirs=("f", "fl", "l", "bl", "b"), keys={0: pose_at(IDLE, 0)})
+
+MOVES = {"idle": IDLE, "turn": TURN, "dribble": DRIBBLE, "jog": JOG, "gather": GATHER, "jump": JUMP, "release": RELEASE, "recover": RECOVER, "start": START, "run": RUN, "spin": SPIN}
 
 # ---------------------------------------------------------------- camera, light and passes
 cam_data = bpy.data.cameras.new("cam")
