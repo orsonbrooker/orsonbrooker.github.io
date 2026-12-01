@@ -387,7 +387,7 @@ async function perf() {
     const b = await openTab(chrome.port);
     await b.send("Page.addScriptToEvaluateOnNewDocument", { source: FRAME_TIMER });
     await b.viewport(vp.width, vp.height, vp);
-    await b.goto(`${srv.base}/players/`, 4000);
+    await b.goto(`${srv.base}/players/?flags=videokids`, 4000);
     await b.run(`document.querySelector('.character-card[aria-label="Curly"]')?.click(); return 1;`);
     await wait(8000);
     await b.throttle(4);
@@ -413,7 +413,7 @@ async function perf() {
     await k.send("Page.bringToFront");
     await k.send("Page.addScriptToEvaluateOnNewDocument", { source: LONG_TASKS });
     await k.viewport(vp.width, vp.height, vp);
-    await k.goto(`${srv.base}/players/`, 9000);
+    await k.goto(`${srv.base}/players/?flags=videokids`, 9000);
     await k.throttle(4);
     const timed = async (step, mark, ms = 9000) => {
       const t0 = await k.run(`window.__long.length = 0; performance.clearMarks(${JSON.stringify(mark)}); ${step} return performance.now();`);
