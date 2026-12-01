@@ -30,8 +30,7 @@ export const FLAGS = Object.freeze([
   {
     key: "baked",
     name: "Baked kid",
-    hides: "A builder body baked from our own 3D kid (tools/art3d/): pixel art, turning all the way round, his number on his jersey, and a cap as gear with ?gear=cap. A proof, not ready for players.",
-    bodies: ["baked"],
+    hides: "The kid baked from our own 3D model (tools/art3d/): Orson is drawn as him, in pixel art, and so is the builder's Spiky, who can then wear a cap. A proof, not ready for players.",
   },
   { key: "freeplay", name: "Free play", hides: "Free play (move around and shoot from anywhere): its card on Choose a game.", modes: ["free"] },
 ]);

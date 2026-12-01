@@ -479,6 +479,9 @@ def gear_layer(kid, worn, placed, out, item, cid):
     print(f"gear {item}: {len(frames)} frames, layer {wide} x {y + rowh}, {stray} changed pixels below his head")
 
 
+FACE_SIDE = 42  # his picture for pickers, in art pixels: his head (hair to chin) fills about 0.63 of it, as a drawn body's does
+
+
 def pack(src, out, cid="baked", *gear):
     """sprites.webp, regions.png and sprites.json, laid out like a kid from video's sheet. `gear`: item=<moves-dir>
     for each item baked on him (bake.sh gear): its layer goes in assets/characters/gear, and his frames are
@@ -558,12 +561,18 @@ def pack(src, out, cid="baked", *gear):
         "regions": {n: hexrgb(colours[n]) for n in names.values()}, "colours": colours, "shortsMap": True, "faces": faces,
         "regionsFile": f"assets/characters/{cid}/regions.png?v={stamp('regions.png')}",
     }
+    # His face for pickers (players/recolor.js thumbnail): a square of his card's frame, [x, y, side] from the
+    # frame's corner, sized so his head fills about as much of it as a drawn body's does (he has a big head:
+    # the top 45% of him, which the drawn bodies use, is nearly all head).
+    if "idle-fl-0" in placed:
+        hx, hy = kid.meta["frames"]["idle-fl-0"]["head"]
+        meta["face"] = [round(hx) - FACE_SIDE // 2 - placed["idle-fl-0"][2], round(hy) - 8 - placed["idle-fl-0"][3], FACE_SIDE]
     json.dump(meta, open(os.path.join(out, "sprites.json"), "w"), separators=(",", ":"))
     # his face for the picker: the head of the standing frame
-    still = "release-f-6"  # standing, facing the camera
+    still = "idle-fl-0" if "idle-fl-0" in kid.meta["frames"] else "release-f-6"  # standing a little side on, as on his card
     hx, hy = kid.meta["frames"][still]["head"]  # the top of the head bone
-    box = (round(hx) - 19, round(hy) - 6, round(hx) + 19, round(hy) + 32)
-    Image.fromarray(kid.frame(still)[0]).crop(box).resize((152, 152), Image.NEAREST).save(os.path.join(out, "thumb.webp"), lossless=True)
+    box = (round(hx) - FACE_SIDE // 2, round(hy) - 8, round(hx) + FACE_SIDE // 2, round(hy) - 8 + FACE_SIDE)
+    Image.fromarray(kid.frame(still)[0]).crop(box).resize((FACE_SIDE * 4, FACE_SIDE * 4), Image.NEAREST).save(os.path.join(out, "thumb.webp"), lossless=True)
     for n in ("sprites.webp", "regions.png", "sprites.json", "thumb.webp"):
         print(n, os.path.getsize(os.path.join(out, n)), "bytes")
     index = os.path.join(REPO, "assets", "characters", "index.json")
@@ -581,8 +590,10 @@ def pack(src, out, cid="baked", *gear):
             b.update(atlas=f"assets/characters/{cid}/sprites.webp?v={stamp('sprites.webp')}", meta=f"assets/characters/{cid}/sprites.json?v={stamp('sprites.json')}",
                      regions=meta["regionsFile"], thumb=f"assets/characters/{cid}/thumb.webp?v={stamp('thumb.webp')}", colours=colours)
     open(bases_at, "w").write(json.dumps(bases, indent=1) + "\n")
+    # (his gear is filed under the builder body he's the new art for, `as` in his entry: the id players have)
+    wearer = next((b.get("as", cid) for b in bases if b["id"] == cid), cid)
     for item, w in worn.items():
-        gear_layer(kid, w, placed, os.path.join(REPO, "assets", "characters", "gear"), item, cid)
+        gear_layer(kid, w, placed, os.path.join(REPO, "assets", "characters", "gear"), item, wearer)
     print("sheet", sheet.shape[1], "x", sheet.shape[0], "release", offsets)
     Image.fromarray(sheet).save(os.path.join(src, "..", "sheet-preview.png"))
 

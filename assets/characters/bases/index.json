@@ -246,9 +246,9 @@
   "id": "baked",
   "name": "Baked",
   "atlas": "assets/characters/baked/sprites.webp?v=a7c44ca8",
-  "meta": "assets/characters/baked/sprites.json?v=a4d61f3e",
+  "meta": "assets/characters/baked/sprites.json?v=e5a05bf6",
   "regions": "assets/characters/baked/regions.png?v=2870d0bc",
-  "thumb": "assets/characters/baked/thumb.webp?v=fd1ae8bf",
+  "thumb": "assets/characters/baked/thumb.webp?v=0a32de9f",
   "colours": {
    "skin": "#e8ad8a",
    "hair": "#af8958",
@@ -257,6 +257,7 @@
    "shoes": "#3b3d4a"
   },
   "pronoun": "he",
-  "baked": true
+  "baked": true,
+  "as": "spiky"
  }
 ]

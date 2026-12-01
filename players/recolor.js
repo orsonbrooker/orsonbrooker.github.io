@@ -63,17 +63,22 @@ export function useDrawnKids() {
   basesList = null;
 }
 
-let hiddenBodies = [];
-/** Leaves these bodies out of the list: ones behind a flag that's off (shared/flags.js `bodies`). Call before loadBases. */
-export function hideBodies(ids) {
-  hiddenBodies = ids;
+let bakedKid = false;
+/** Spiky (Orson's body) is the kid baked from 3D (tools/art3d/): the baked flag, shared/flags.js. Call before loadBases. */
+export function useBakedKid() {
+  bakedKid = true;
   basesList = null;
 }
 
 export function loadBases(root = "/") {
   basesList ??= fetch(`${root}assets/characters/bases/index.json`)
     .then((r) => r.json())
-    .then((list) => list.filter((b) => !hiddenBodies.includes(b.id)))
+    // (an entry with `as` is another body's new art, never a body of its own: it takes that body's place
+    // once its flag is on)
+    .then((list) => list.filter((b) => !b.as).map((b) => {
+      const art = bakedKid && list.find((a) => a.as === b.id);
+      return art ? { ...art, id: b.id, name: b.name, as: undefined } : b;
+    }))
     .then((list) => (drawnKids ? list.map((b) => (b.video && DRAWN_KIDS[b.id] ? { id: b.id, name: b.name, pronoun: b.pronoun, ...DRAWN_KIDS[b.id] } : b)) : list));
   return basesList;
 }
@@ -634,7 +639,20 @@ export function thumbnail(loadedBase, colours, size = 96) {
     g.drawImage(recolor(loadedBase, colours, [x, y, w, h]), dx * k, dy * k, w * k, h * k);
     return c;
   }
-  const [x, y, w, h] = loadedBase.meta.frames.idle[0];
+  const [x, y, w, h] = loadedBase.meta.frames[cardAnim(loadedBase)][0];
+  if (loadedBase.meta.face) {
+    // a kid baked from 3D says which square of his card's frame is his face ([x, y, side] from its corner);
+    // pixel art, so a whole number of pixels to each of its own, never smoothed
+    const [fx, fy, side] = loadedBase.meta.face;
+    const x0 = Math.max(0, fx), y0 = Math.max(0, fy), x1 = Math.min(w, fx + side), y1 = Math.min(h, fy + side);
+    const k = Math.max(1, Math.round(size / side));
+    const c = document.createElement("canvas");
+    c.width = c.height = side * k;
+    const g = c.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    g.drawImage(recolor(loadedBase, colours, [x + x0, y + y0, x1 - x0, y1 - y0]), (x0 - fx) * k, (y0 - fy) * k, (x1 - x0) * k, (y1 - y0) * k);
+    return c;
+  }
   const head = recolor(loadedBase, colours, [x, y, w, Math.round(h * 0.45)]);
   const c = document.createElement("canvas");
   c.width = c.height = size;

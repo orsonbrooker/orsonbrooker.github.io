@@ -185,10 +185,14 @@ second kid, not by copying the script.
 
 - A faster run (it uses the jog) and a spin (one standing frame).
 - Smaller copies for phones (`tools/pixelart/sheet_sizes.py`).
-- The builder shows him with the `baked` flag on (`?flags=baked`, or `?debug`, which also turns `gear` on and
-  puts his cap in the Gear tab). The cap's picture there shows his hair as baked, not in the player's colour,
-  and the page stretches his card a little unevenly. A pixel sheet with a number isn't kept on the device
-  (`players/built.js`), so it's built each time.
+- With the `baked` flag on (`?flags=baked`, or `?debug`, which also turns `gear` on) the builder's Spiky is him:
+  his entry in `assets/characters/bases/index.json` has `as: "spiky"`, and his gear is filed under `spiky`
+  (the cap is in Spiky's Gear tab). The cap's picture there shows his hair as baked, not in the player's
+  colour, and the page stretches his card a little unevenly. A pixel sheet with a number isn't kept on the
+  device (`players/built.js`), so it's built each time.
+- With the `baked` flag on, Orson is drawn as him (`loadRoster()` in `play/players.js`); off, Orson is as he was
+  and the `baked` entry in `assets/characters/index.json` shows nowhere. His picker face is `face` in
+  `sprites.json` (`FACE_SIDE` in `bake_toon.py`): his head fills about as much of it as a drawn body's.
 - More gear than the cap. (The second kid, `baked-cap`, is gone: the cap is in the builder's Gear tab for him,
   with the `baked` and `gear` flags on, e.g. `?debug`.)
 - Twist bones are in the skeleton but nothing drives them. No lag on head or hair.

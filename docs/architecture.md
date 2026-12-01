@@ -554,9 +554,11 @@ The flags now:
 - `orsonvideo` (Orson from video, with turning, jogging between shots and picking the dribble back up): off,
   `loadRoster()` in `play/players.js` gives him `assets/sprites.webp`, his earlier art.
 - `layered` (builder bodies on Orson's moving body, `players/layered.js`).
-- `baked` (a builder body baked from our own 3D kid, `tools/art3d/`; a flag with `bodies`, so `loadBases()` leaves
-  it out while off and the Worker refuses a player sent with it). His gear goes on before his colours
-  (`patchGearSteps` in `players/gear.js`), and his number prints on patches the bake wrote (`faces`).
+- `baked` (the kid baked from our own 3D model, `tools/art3d/`): Orson is drawn as him (`loadRoster()` gives Orson
+  the `baked` entry's sheet, which is never a player of its own), and so is the builder body Spiky
+  (`useBakedKid()`: the `baked` entry in the bodies list has `as: "spiky"` and takes Spiky's place). Off, both are
+  as drawn. His gear goes on before his colours (`patchGearSteps` in `players/gear.js`), and his number prints
+  on patches the bake wrote (`faces`).
 
 Jogging between shots, facing the hoop from each side and the extra moves aren't flagged on their own: the
 game only does them when the player's sheet has those moves (`canJog()`, `hasMove()`), so with `videokids`

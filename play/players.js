@@ -18,13 +18,12 @@ import { buildPlayer, loadHeads } from "../players/layered.js";
 import { paletteSwapSliced, regionFaceLayersSteps } from "../players/pixelkit.js";
 import { kitOf, loadBuilt, loadTwin, partsOf, twinPrints } from "../players/built.js";
 import { breather, runSliced } from "../players/slices.js";
-import { DEFAULT_TEAM, gameScale, loadBase, loadBases, loadStill, myPlayers, pickSize, pixelsSliced, recolor, recolorSliced, sized, stillOf, thumbnail, useDrawnKids, hideBodies } from "../players/recolor.js";
-import { FLAGS } from "../shared/flags.js";
+import { DEFAULT_TEAM, gameScale, loadBase, loadBases, loadStill, myPlayers, pickSize, pixelsSliced, recolor, recolorSliced, sized, stillOf, thumbnail, useDrawnKids, useBakedKid } from "../players/recolor.js";
 
 // Kids from video and their gear aren't out until their flags are on (shared/flags.js): until then
 // Curly and Buns play with their drawn bodies.
-// (bodies behind a flag that's off aren't in the list)
-hideBodies(FLAGS.filter((f) => f.bodies && !flagOn(f.key)).flatMap((f) => f.bodies));
+// (Spiky is the kid baked from 3D once his flag is on)
+if (flagOn("baked")) useBakedKid();
 if (!flagOn("videokids")) useDrawnKids();
 
 const PLAYERS_API = `${API}/players`;
@@ -76,9 +75,12 @@ async function withKit(meta, img, entry, colours = {}, twin) {
   }
   if (meta.faces && meta.regionsFile) {
     // a kid baked from 3D (tools/art3d/), as he was baked: his number on the chest patches his sheet carries
-    const [regionsData, pixels] = await Promise.all([loadImage(meta.regionsFile, new Progress()).then((r) => pixelsSliced(r)), pixelsSliced(img)]);
-    const prints = await runSliced(regionFaceLayersSteps(meta, pixels, regionsData, meta.colours, kitOf(colours)));
-    return { meta, img: Object.assign(toCanvas(img), { prints }) };
+    // (in a team's kit he's recoloured from his colour map, shorts in their own colour: dressInTeam)
+    const regionsData = await loadImage(meta.regionsFile, new Progress()).then((r) => pixelsSliced(r));
+    const wear = { ...parts, ...(colours.shorts ? { shorts: colours.shorts } : {}) };
+    const out = Object.keys(wear).length ? await recolorSliced({ atlasImg: img, regionsData, meta, colours: meta.colours }, wear) : null;
+    const prints = await runSliced(regionFaceLayersSteps(meta, out?.pixels ?? (await pixelsSliced(img)), regionsData, { ...meta.colours, ...parts }, kitOf(colours)));
+    return { meta, img: Object.assign(out ?? toCanvas(img), { prints }) };
   }
   if (meta.printsFrom) {
     const [prints, regions] = await Promise.all([twinPrints(meta, colours, twin), Object.keys(parts).length ? loadImage(meta.regionsFile, new Progress()) : null]);
@@ -191,6 +193,11 @@ export async function loadRoster() {
   // His art from video waits for the orsonvideo flag (shared/flags.js); until then, his current art.
   if (orson && (params.has("old") || !flagOn("orsonvideo"))) Object.assign(orson, { atlas: "assets/sprites.webp", meta: "assets/sprites.json", sizes: undefined });
   if (orson && params.has("pixel")) Object.assign(orson, { atlas: "assets/characters/orson-pixel/sprites.png", meta: "assets/characters/orson-pixel/sprites.json", sizes: undefined });
+  // Orson as the kid baked from 3D (tools/art3d/) waits for the baked flag. His sheet is the "baked" entry in the
+  // list, which is only ever that: never a player of its own.
+  const baked = characters.list.find((c) => c.id === "baked");
+  characters.list = characters.list.filter((c) => c !== baked);
+  if (orson && baked && flagOn("baked") && !params.has("old") && !params.has("pixel")) Object.assign(orson, { atlas: baked.atlas, meta: baked.meta, thumb: baked.thumb, pixels: baked.pixels, sizes: undefined });
   // ?head=orson&height=1&bulk=-1: him as a layered player (players/layered.js), with that head and build.
   if (orson && flagOn("layered") && /^[a-z-]+$/.test(params.get("head") ?? "")) orson.layered = { head: params.get("head"), build: { height: params.get("height"), bulk: params.get("bulk") } };
   const custom = {};

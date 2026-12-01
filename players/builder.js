@@ -25,8 +25,7 @@ import { Stale, runSliced } from "../players/slices.js";
 import { GEAR, SLOTS, gearParam, itemArt, loadGear, madeFor, patchGearSteps, readyGear, wearGearSliced } from "../players/gear.js";
 import { stretchedReleases, stretchFrame } from "../players/stretch.js";
 import { NORMAL } from "../shared/rules.js";
-import { cardAnim, DEFAULT_TEAM, loadBase, loadBases, loadStill, myPlayers, PALETTES, PARTS, pickSize, recolor, recolorSliced, saveMyPlayer, teamPicked, useDrawnKids, hideBodies } from "../players/recolor.js";
-import { FLAGS } from "../shared/flags.js";
+import { cardAnim, DEFAULT_TEAM, loadBase, loadBases, loadStill, myPlayers, PALETTES, PARTS, pickSize, recolor, recolorSliced, saveMyPlayer, teamPicked, useDrawnKids, useBakedKid } from "../players/recolor.js";
 import { KIT_PARTS, kitColours, myTeams, newTeam, saveMyTeams, TEAMS } from "../players/teams.js";
 import { isOfficialTeam } from "../shared/teams.js";
 import { changeTeam, joinTeam, keptTeam, keptTeams, leaveTeam, listedTeams, myTeam, refreshTeams, setMyTeam } from "../players/community.js";
@@ -46,8 +45,8 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 // Kids from video aren't out until their flag is on (shared/flags.js). Until then Curly and Buns are
 // their drawn bodies, and there's no Body tab (only kids from video change size).
-// (bodies behind a flag that's off aren't in the list)
-hideBodies(FLAGS.filter((f) => f.bodies && !flagOn(f.key)).flatMap((f) => f.bodies));
+// (Spiky is the kid baked from 3D once his flag is on)
+if (flagOn("baked")) useBakedKid();
 if (!flagOn("videokids")) {
   useDrawnKids();
   $("tab-body").remove();
