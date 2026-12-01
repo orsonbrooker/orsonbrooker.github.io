@@ -34,6 +34,7 @@ SS = int(ARGS[2]) if len(ARGS) > 2 else 1
 HEAD3D = "nohead" not in ARGS  # (nohead: the body alone)
 CAP = "cap" in ARGS  # wear the cap (with flat hat hair under it)
 KID_ID = next((a[4:] for a in ARGS if a.startswith("kid=")), "baked")
+LAG = next((float(a[4:]) for a in ARGS if a.startswith("lag=")), None)  # (to try a hair lag without changing his file)
 KID = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "kids", KID_ID + ".py"))  # what makes this kid this kid
 os.makedirs(OUT, exist_ok=True)
 
@@ -319,7 +320,7 @@ def hair_shell(seg=64, rings=34):
 
 
 if HEAD3D:
-    kid.add(hair_shell(), hair_paint, "hair", "head")
+    kid.add(hair_shell(), hair_paint, "hair", "hair")
 if HEAD3D:
     LOCKS = HAIR["locks"]
     i = 0
@@ -362,7 +363,7 @@ if HEAD3D:
             def lock_paint(p, tone=tone, streak=streak, a=a, sx=side_x, sy=side_y, t0=turn0):
                 around = (math.atan2((p - a).dot(sy), (p - a).dot(sx)) + t0) % (2 * math.pi)
                 return hair_tone(p, streak if around % (math.pi) < 1.0 else tone)
-            kid.add(capsule(a, b, 2.5, 0.4, seg=12, hemi=3), lock_paint, "hair", "head")
+            kid.add(capsule(a, b, 2.5, 0.4, seg=12, hemi=3), lock_paint, "hair", "hair")
     # The spikes that stand up along the top of his head, all leaning a little back and out from the middle.
     SPIKES = HAIR["spikes"]
     for i, (sx, sy, long) in enumerate(() if CAP else SPIKES):
@@ -371,7 +372,7 @@ if HEAD3D:
         d = Vector((sx, sy, math.sqrt(max(0.05, 1 - sx * sx - sy * sy)))).normalized()
         root = hair_at(d, -1.0)
         way = (d * 0.55 + Vector((0, 0.22, 0.75))).normalized()
-        kid.add(capsule(root, root + way * (long + 1.0), 1.9, 0.3, seg=10, hemi=3), ("hair", "hairlight", "hairshade", "hairlight")[i % 4], "hair", "head")
+        kid.add(capsule(root, root + way * (long + 1.0), 1.9, 0.3, seg=10, hemi=3), ("hair", "hairlight", "hairshade", "hairlight")[i % 4], "hair", "hair")
 
 for side, s in (("L", 1), ("R", -1)):
     hip, knee, ankle = mx(HIP, s), mx(KNEE, s), mx(ANKLE, s)
@@ -473,6 +474,8 @@ for i, name in enumerate(("spine_01", "spine_02", "spine_03")):
     bone(name, (0, 0, SPINE[i]), (0, 0, SPINE[i + 1]), "pelvis" if i == 0 else f"spine_0{i}", roll_to=FWD)
 bone("neck", (0, 0, SPINE[3]), (0, 0, HEAD_Z), "spine_03", roll_to=FWD)
 bone("head", (0, 0, HEAD_Z), (0, 0, 83), "neck", roll_to=FWD)
+HAIR_PIVOT, HAIR_LEN = Vector((0, 1.3, 70)), 15  # his hair tips about the middle of his head; its top is this far above that
+bone("hair", HAIR_PIVOT, HAIR_PIVOT + Vector((0, 0, 13)), "head", roll_to=FWD)  # his hair, to lag a beat behind his head (hair_lag)
 POLE_ELBOW, POLE_KNEE = Vector((18, 45, 30)), Vector((7, -60, 18))  # elbows back and down, knees forward
 REST = {}
 for side, s in (("L", 1), ("R", -1)):
@@ -520,8 +523,9 @@ for side in "LR":
     c.target, c.subtarget = rig, f"ik_foot_rot.{side}"
     c = PB[f"hand.{side}"].constraints.new("COPY_ROTATION")  # the wrist bends to lay the hand as keyed (palmR, palmL)
     c.name, c.target, c.subtarget, c.influence = "palm", rig, f"ik_hand_rot.{side}", 0
-    # (the twist bones are in the skeleton and skinned, but nothing drives them yet: round limbs on IK
-    # with poles don't turn along their length in these moves)
+    # (The twist bones are in the skeleton and skinned, and nothing drives them: each follows its limb. His limbs
+    # are round and one colour, so a turn along their length changes no pixel; the pole targets already aim his
+    # knees and elbows. Drive them when something patterned goes on a limb: a striped sleeve, a wristband with a mark.)
 bpy.ops.object.mode_set(mode="OBJECT")
 body.modifiers.new("rig", "ARMATURE").object = rig
 body.parent = rig  # (so the whole kid can be sized as one: SIZE)
@@ -565,6 +569,7 @@ def apply(p, facing=0.0):
     look = (p["head"][0], p["head"][1] + (-facing / 2 if abs(facing) <= 45 else 0), p["head"][2])
     PB["neck"].rotation_euler = rad(look, 0.4)
     PB["head"].rotation_euler = rad(look, 0.6)
+    PB["hair"].rotation_euler = (0, 0, 0)
     for side in "LR":
         PB[f"clavicle.{side}"].rotation_euler = (math.radians(p["shrug" + side]), 0, 0)
         for key, name in (("hand", "ik_hand"), ("elb", "pole_elbow"), ("foot", "ik_foot"), ("knee", "pole_knee")):
@@ -982,8 +987,48 @@ def chest_face():
     return None
 
 
-def shoot(name, pose, facing):
+HAIR_LAG = 0 if CAP else (KID["HAIR"].get("lag", 0) if LAG is None else LAG)  # (a cap holds his hair still)
+
+
+def in_root(bone_matrix):
+    return PB["root"].matrix.inverted() @ bone_matrix
+
+
+def hair_lag(move):
+    """How his hair tips in each frame of a move, as (x, y) art pixels its top is left behind: it follows his
+    head like a weight on a soft spring, so it's late when he drops, rises or sways. A looping move is run
+    round twice so the loop joins; any other starts at rest."""
+    n, fps = move["n"], move.get("fps") or 12
+    follow = 1 - math.exp(-(1 / fps) / 0.06)  # how much of the gap it closes each frame
+    at = []
+    for f in range(n):
+        apply(pose_at(move, f), 0)
+        bpy.context.view_layer.update()
+        at.append((in_root(PB["head"].matrix) @ PB["head"].bone.matrix_local.inverted() @ (HAIR_PIVOT * U)) / U)
+    late, out = at[0].copy(), []
+    for f in list(range(n)) * (2 if move.get("loop") else 1):
+        late = late + (at[f] - late) * follow
+        d = (late - at[f]) * HAIR_LAG
+        out.append((d.x, d.y + 0.5 * d.z))  # (left behind above him, it tips back: its points stay up as he drops)
+    return out[-n:]
+
+
+def tip_hair(tilt):
+    """Tips his hair so its top is (x, y) art pixels off, in the root's space. After apply()."""
+    t = Vector((tilt[0], tilt[1], 0))
+    angle = min(math.radians(9), t.length / HAIR_LEN)
+    if angle < 1e-4:
+        return
+    turn = Matrix.Rotation(angle, 3, Vector((0, 0, 1)).cross(t).normalized())
+    bpy.context.view_layer.update()
+    m = in_root(PB["head"].matrix).to_3x3().normalized()
+    PB["hair"].rotation_euler = (m.inverted() @ turn @ m).to_euler("XYZ")
+
+
+def shoot(name, pose, facing, tilt=None):
     lift = apply(pose, facing)
+    if tilt:
+        tip_hair(tilt)
     bpy.context.view_layer.update()
     for kind, mat in PASS.items():
         bpy.context.view_layer.material_override = mat
@@ -1053,12 +1098,13 @@ if WHAT == "heads":  # his head from every side, standing: seconds to bake, for 
 if WHAT in ("moves", "all"):
     for name, move in MOVES.items():
         meta["moves"][name] = {"n": move["n"], "fps": move.get("fps"), "loop": move.get("loop", False)}
+        tilts = hair_lag(move) if HAIR_LAG else [None] * move["n"]
         for d, facing in DIRS.items():
             if d not in move.get("dirs", DIRS):
                 continue
             for f in range(move["n"]):
                 turn = smooth(f / (move["n"] - 1)) if move.get("turning") else 1  # (a turning move starts facing you and ends facing this way)
-                meta["frames"][f"{name}-{d}-{f}"] = shoot(f"{name}-{d}-{f}", pose_at(move, f), (-180 if d == "b" else facing) * turn)
+                meta["frames"][f"{name}-{d}-{f}"] = shoot(f"{name}-{d}-{f}", pose_at(move, f), (-180 if d == "b" else facing) * turn, tilts[f])
 json.dump(meta, open(os.path.join(OUT, f"frames-{WHAT}.json"), "w"), indent=1)
 
 # ---------------------------------------------------------------- kid.blend: the moves as keyframes, to open and look at

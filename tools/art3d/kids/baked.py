@@ -50,6 +50,7 @@ HAIR = dict(
     # down to his left, where the fringe sweeps across), how much higher over his ears, how far down his nape.
     line=dict(base=64.5, forehead=9.9, slant=0.08, ears=8.5, nape=3.5),
     locks=[(0.15, 5), (0.5, 9), (0.88, 12), (1.26, 14), (1.64, 14), (2.0, 11)],  # rings out from the crown: (how far, how many)
+    lag=1,  # how far his hair is left behind his head as he moves (0: none; 1: about a pixel)
     reach=0.66,  # how far along the flow a lock runs, in radians (about 6 art pixels)
     # The spikes along the top of his head: thin, pointed, each a different length. (across, front to back, how long)
     spikes=[(-0.78, -0.05, 3.6), (-0.55, -0.3, 5.0), (-0.3, 0.1, 4.2), (-0.05, -0.28, 5.6), (0.18, 0.12, 3.8), (0.42, -0.22, 4.8), (0.66, 0.05, 3.4),

@@ -200,7 +200,13 @@ After changing the script, re-bake `baked` (`all`, then `gear`): `git status` mu
   `sprites.json` (`FACE_SIDE` in `bake_toon.py`): his head fills about as much of it as a drawn body's.
 - More gear than the cap. (The second kid, `baked-cap`, is gone: the cap is in the builder's Gear tab for him,
   with the `baked` and `gear` flags on, e.g. `?debug`.)
-- Twist bones are in the skeleton but nothing drives them. No lag on head or hair.
+- Twist bones are in the skeleton and nothing drives them, on purpose: his limbs are round and one colour, so a
+  turn along their length changes no pixel. Drive them when something patterned goes on a limb.
+- Hair lag: his hair is on its own `hair` bone and can follow his head like a weight on a soft spring
+  (`hair_lag` in `bake_kid.py`), so it's a pixel or so late when he drops, rises or sways. `lag` in the kid's
+  `HAIR` sets how much (0 or missing: none; 1: tried, up to a 9 degree tip); `lag=<n>` on the bake's command
+  line tries a value without changing his file. A cap holds his hair still. His head's own lag is keyed by
+  hand in each move (the nod a beat behind his body in the jog and run).
 - A kid per file (above).
 
 If Blender meshes fight us, a back-up is a kid of capsules and round shapes rendered in plain JavaScript
