@@ -1,0 +1,555 @@
+"""Turns the passes from bake_kid.py into shaded, outlined pixel art, check sheets and the game's sheet.
+
+Usage: uv run --with pillow --with numpy python3 tools/art3d/bake_toon.py <command> ...
+  rigsheet <rig-dir> <out.png> [<rig-dir-4x>]   the four rig-test poses at game size and 4x
+  check <moves-dir> <out-dir>                    a check sheet per move: Orson's frames above the kid's
+  gifs <moves-dir> <out-dir> [dirs]              each move as a looping GIF, to watch it move
+  pack <moves-dir> <out-dir> [id]                sprites.webp, regions.png and sprites.json for the game
+  heads <dir> <out.png> [scale] [frame ...]      his head close up in the named frames (default: head-<each direction>
+                                                 from a `heads` bake), to work on his face and hair
+  beside <reference.png> <heads.png> <out.png>   a reference drawing above a heads sheet, to compare the two
+
+Toon shading is done here, not in Blender: the light pass is cut into four tones per colour region on
+the ramps the game uses (players/shades.js, ported below), so recolouring still works. Outlines are a
+2D step: one art pixel outside the silhouette and where one body part passes in front of another,
+a dark shade of what they go round (docs/art/isometric.md, Outlines).
+"""
+import json, math, os, sys
+import numpy as np
+from PIL import Image
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# ---------------------------------------------------------------- players/shades.js, ported
+STEPS, MID, STEP_L, STEP_UP, MIN_STEP_L, MIN_L, MAX_L, MAX_GREY_L = 6, 3, 0.09, 0.06, 0.035, 0.1, 0.94, 0.985
+GREY, SHADOW_CHROMA, LIGHT_CHROMA, HUE_SHIFT, COOL, WARM, GOLD = 0.04, 0.15, 0.3, 8, 265, 75, 50
+to_linear = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+to_byte = lambda c: round(255 * (12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055))
+
+
+def to_oklch(hexcol):
+    r, g, b = (to_linear(int(hexcol[i:i + 2], 16) / 255) for i in (1, 3, 5))
+    l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
+    m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
+    s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)
+    L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s
+    A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s
+    B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+    return L, math.hypot(A, B), (math.degrees(math.atan2(B, A)) + 360) % 360
+
+
+def oklch_linear(L, C, h):
+    A, B = C * math.cos(math.radians(h)), C * math.sin(math.radians(h))
+    l, m, s = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3, (L - 0.1055613458 * A - 0.0638541728 * B) ** 3, (L - 0.0894841775 * A - 1.291485548 * B) ** 3
+    return (4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+            -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)
+
+
+fits = lambda L, C, h: all(-1e-4 <= v <= 1 + 1e-4 for v in oklch_linear(L, C, h))
+
+
+def from_oklch(L, C, h):
+    if not fits(L, C, h):
+        lo = 0
+        for _ in range(16):
+            c = (lo + C) / 2
+            if fits(L, c, h):
+                lo = c
+            else:
+                C = c
+        C = lo
+    return tuple(to_byte(min(1, max(0, v))) for v in oklch_linear(L, C, h))
+
+
+def turn(h, to, by):
+    d = ((to - h + 540) % 360) - 180
+    return (h + math.copysign(min(abs(d), by), d) + 360) % 360
+
+
+def shade_ramp(hexcol):
+    """shadeRamp() of players/shades.js: the colour at shade k (0 darkest, 3 the colour itself, 5 lightest).
+    Below 0 it carries on darker, for outlines."""
+    L, C, h = to_oklch(hexcol)
+    up = STEPS - 1 - MID
+    down = min(STEP_L, max(MIN_STEP_L, (L - MIN_L) / MID))
+    L = max(L, MIN_L + MID * down)
+    top = MAX_GREY_L if C < GREY else MAX_L
+    rise = min(STEP_UP, max(MIN_STEP_L * 0.75, (top - L) / up))
+    L = min(L, top - up * rise)
+
+    def at(k):
+        u = max(-1.6, (k - MID) / MID if k < MID else (k - MID) / up)
+        Lk = max(0.07, L + (k - MID) * (down if k < MID else rise))
+        Ck = C * max(0.4, 1 - (SHADOW_CHROMA if u < 0 else LIGHT_CHROMA) * u * u)
+        hk = turn(h, (GOLD if 70 < h < 130 else COOL) if u < 0 else WARM, HUE_SHIFT * min(1.5, abs(u)))
+        while Lk > L and not fits(Lk, Ck * 0.85, hk):
+            Lk -= 0.005
+        return from_oklch(Lk, Ck, hk)
+
+    return at
+
+
+# ---------------------------------------------------------------- one frame: passes -> art pixels
+TONES = [(0.8, 4.0), (0.2, 3.0), (0.01, 2.1), (-1, 1.3)]  # light above this -> this shade of the ramp
+OUTLINE_LIT, OUTLINE_SHADE = -1.3, -1.9  # outline shades: softer on the lit side, darker in shadow
+LOCK_EDGE = 1.5  # art pixels one lock of hair stands in front of the hair behind it, to get a darker edge
+EDGE_PARTS, EDGE_ANY = 3.0, 7.0  # art pixels of depth between neighbours that make a line: between two body parts, within one
+
+
+SHADE_SHIFT = {}
+# Hair is painted, as pixel art is: each strand or lock has its own tone, and the light only nudges it (tone, how much the light moves it).
+HAIR_TONES = {"hairdark": (3.0, 0.2), "hairshade": (3.0, 0.2), "hair": (3.0, 0.25), "hairlight": (3.0, 0.3)}  # (each has its own colour, taken from his drawing)  # materials painted a tone darker than their region (hair clumps)
+
+# The face is drawn a feature at a time, each where its point on his head lands in the frame (bake_kid.py's
+# FEATURES), so it turns with his head: an eye narrows as it turns away and goes when it's round the side.
+# material, shade of its ramp, colour region. K eye, W the white of it, B brow, c cheek, n shade under his nose and lip, M mouth.
+FACE_INK = {"K": ("eye", 1.6, 0), "I": ("eye", 3.8, 0), "W": ("white", 3.4, 0), "B": ("hairdark", 2.6, 2), "c": ("skin", 2.3, 1), "n": ("skin", 1.3, 1), "e": ("skin", 0.3, 1), "E": ("skin", -1.4, 1), "S": ("skin", 3.0, 1), "f": ("skin", 1.4, 1), "M": ("skin", 0.5, 1)}
+
+
+class Kid:
+    def __init__(self, src, colours=None):
+        self.src = src
+        self.meta = {}
+        for f in sorted(os.listdir(src)):
+            if f.startswith("frames-") and f.endswith(".json"):
+                m = json.load(open(os.path.join(src, f)))
+                frames = {**self.meta.get("frames", {}), **m["frames"]}
+                moves = {**self.meta.get("moves", {}), **m["moves"]}
+                self.meta = {**m, "frames": frames, "moves": moves}
+        self.ss = self.meta["ss"]
+        self.mats = {v[0]: (name, v[1], (colours or {}).get(name, v[2])) for name, v in self.meta["mats"].items()}
+        self.ramps = {i: shade_ramp(c) for i, (_n, _r, c) in self.mats.items()}
+        self.depth_px = self.meta["depth_px"]
+        # the light of a face square on to the sun, from every frame, so tones mean the same in each
+        self.white = max(np.asarray(Image.open(os.path.join(src, f)).convert("L")).max() for f in os.listdir(src) if f.endswith("_light.png")) or 1
+        self._cache = {}
+        self._steady = {}
+
+    def passes(self, name):
+        data = np.asarray(Image.open(os.path.join(self.src, name + "_data.png")).convert("RGBA")).astype(float)
+        light = np.asarray(Image.open(os.path.join(self.src, name + "_light.png")).convert("RGBA")).astype(float)
+        on = data[..., 3] > 127
+        mat = np.where(on, np.rint(data[..., 0] / 255 * 16), 0).astype(int)
+        part = np.where(on, np.rint(data[..., 1] / 255 * 16), 0).astype(int)
+        depth = self.depth_px[0] + data[..., 2] / 255 * (self.depth_px[1] - self.depth_px[0])  # art pixels from the root's depth
+        return mat, part, depth, light[..., 0] / self.white
+
+    def frame(self, name):
+        """(RGBA art, region map, material map) for a frame, all the frame's size."""
+        if name in self._cache:
+            return self._cache[name]
+        mat, part, depth, light = self.passes(name)
+        H, W = mat.shape
+        mat = tidy(mat)
+        tone = np.select([light > t for t, _ in TONES], [k for _, k in TONES])
+        shift = np.zeros(32)
+        for i, (n, _r, _c) in self.mats.items():
+            shift[i] = SHADE_SHIFT.get(n, 0)
+        # his face stays readable: the skin of his head goes no darker than one shade (hair and hands
+        # still throw a soft shadow on it, never a black one)
+        ids = {n: i for i, (n, _r, _c) in self.mats.items()}
+        face = (mat == ids["skin"]) & (part == 2)
+        tone = np.where(face, np.where(tone >= 3.0, 3.0, 2.4), tone)  # (and flat, as his drawing is: one skin tone, one shade)
+        # and his hair has no black blotches where one point shadows another: its strands carry the shading
+        hairs = np.isin(mat, [ids[n] for n in ("hair", "hairdark", "hairlight") if n in ids])
+        for n, (base, by) in HAIR_TONES.items():
+            if n in ids:
+                tone = np.where(mat == ids[n], base + by * (np.maximum(tone, 2.3) - 2.3), tone)
+        tone = tone + shift[mat]
+        hair_edge = ids.get("hairdark", 0)
+        shade = tone.copy()  # the ramp shade of each pixel
+        owner = mat.copy()  # whose colour each pixel takes (an outline pixel takes what it goes round)
+        line = np.zeros((H, W), bool)
+        inside = mat > 0
+        for y in range(H):
+            for x in range(W):
+                near = [(y + dy, x + dx) for dy, dx in ((-1, 0), (0, -1), (0, 1), (1, 0)) if 0 <= y + dy < H and 0 <= x + dx < W]
+                if not inside[y, x]:
+                    # the silhouette's outline: just outside the shape, coloured from the pixel it touches
+                    ins = [q for q in near if inside[q]]
+                    if ins:
+                        q = max(ins, key=lambda q: (sum(mat[r] == mat[q] for r in ins), -depth[q]))
+                        owner[y, x], line[y, x] = mat[q], True
+                        shade[y, x] = OUTLINE_LIT if tone[q] >= 2.9 else OUTLINE_SHADE
+                    continue
+                # a line where something passes in front: on the pixel behind, coloured from what's in front
+                front = None
+                for q in near:
+                    if not inside[q]:
+                        continue
+                    gap = depth[y, x] - depth[q]
+                    if (part[q] != part[y, x] and gap > EDGE_PARTS) or gap > EDGE_ANY or (part[q] == 8 and part[y, x] == 2 and gap > 0.8) or (part[q] == 8 and part[y, x] == 8 and gap > LOCK_EDGE):  # (his hair always has an edge against his face, and a lock against the hair under it)
+                        if front is None or depth[q] < depth[front]:
+                            front = q
+                if front is not None:
+                    owner[y, x], line[y, x] = mat[front], True
+                    shade[y, x] = OUTLINE_LIT + 0.5 if tone[front] >= 3 else OUTLINE_SHADE + 0.4
+                    if part[front] == 8 and part[y, x] == 8:
+                        owner[y, x], shade[y, x] = hair_edge, 3.0  # between locks: the shade tone, not a black line
+        for n, lift in (("hairdark", 2.2), ("hairshade", 1.0)):  # (the dark hair tones are dark already: their outlines mustn't go black)
+            if n in ids:
+                shade = np.where(line & (owner == ids[n]), shade + lift, shade)
+        rgba = np.zeros((H, W, 4), np.uint8)
+        region = np.zeros((H, W), np.uint8)
+        cache = {}
+        for y, x in zip(*np.nonzero(owner > 0)):
+            key = (owner[y, x], shade[y, x])
+            if key not in cache:
+                cache[key] = self.ramps[key[0]](key[1])
+            rgba[y, x] = (*cache[key], 255)
+            region[y, x] = self.mats[owner[y, x]][1]
+        self.stamp_face(name, rgba, region, mat, part, line)
+        self._cache[name] = (rgba, region, owner)
+        return self._cache[name]
+
+    def stamp_face(self, name, rgba, region, mat, part, line):
+        """Draws his face, only on the skin of his head (so a hand, the ball or his hair in front of it
+        still covers it). Features keep whole-pixel places from the point between his eyes, so they don't
+        shimmer against each other as he moves."""
+        info = self.meta["frames"][name]
+        feats = info.get("features")
+        if not feats:
+            return
+        ids = {n: i for i, (n, _r, _c) in self.mats.items()}
+        hair = tuple(ids[n] for n in HAIR_TONES if n in ids)
+        H, W = mat.shape
+        fx, fy = info["face"]
+        ax, ay = int(math.floor(fx)), int(math.floor(fy))
+        # How much each feature faces the camera is taken over the whole move in this direction, not frame by
+        # frame: his head turns a little as he moves, and an eye mustn't change width or blink out part way.
+        group = name.rsplit("-", 1)[0] + "-" if name.count("-") >= 2 and not name.startswith("turn-") else name  # (a move's frames are <move>-<direction>-<frame>; in the turn his head really does come round, so each frame is its own)
+        if group not in self._steady:
+            fr = [v["features"] for k, v in self.meta["frames"].items() if k.startswith(group) and "features" in v]
+            self._steady[group] = {f: sum(x[f][2] for x in fr) / len(fr) for f in fr[0]}
+            yaws = [v["face_yaw"] for k, v in self.meta["frames"].items() if k.startswith(group) and "features" in v]
+            self._steady[group]["yaw"] = sum(yaws) / len(yaws)
+        steady = self._steady[group]
+        place = lambda f: (ax + round(feats[f][0] - fx), ay + round(feats[f][1] - fy), steady[f])
+        turned = 1 if steady["yaw"] > 0 else -1  # which way his nose points across the screen
+
+        def dot(x, y, ch):
+            on = (ids["skin"], *hair) if ch in "BEeSf" else (ids["skin"],)  # brows show through his fringe, and a whole ear is drawn over the hair behind it
+            if 0 <= y < H and 0 <= x < W and mat[y, x] in on and part[y, x] in (2, 8) and (ch in "BEeSfKWI" or not line[y, x]):
+                m, shade, reg = FACE_INK[ch]
+                rgba[y, x] = (*self.ramps[ids[m]](shade), 255)
+                region[y, x] = reg
+
+        # As Orson's first drawing has them: eyes two wide and three tall, dark with a glint at the upper left;
+        # a thick brow right over each; a speck of shade for his nose; a short mouth in a darker skin tone.
+        for side in "LR":
+            x, y, to = place("eye" + side)
+            if to < 0.08:
+                continue  # round the far side of his head
+            out = 1 if feats["eye" + side][0] > feats["nose"][0] else -1  # the side of the screen away from his nose
+            if to > 0.6:
+                xs = [x - 1, x, x + 1]
+            elif to > 0.2:
+                if to < 0.5:
+                    x += out  # side on, his eye sits in from the edge of his face
+                xs = sorted((x, x + out))
+            else:
+                xs = [x - out]  # the far eye, a pixel in from the edge of his face (where it truly is, the outline covers it)
+            # an eye: a dark lid across the top; under it the glint (always on the left, as the light is), the brown of his eye, its dark edge
+            # (as his head turns in a move, the far eye's place can slip off the edge of his face: it's kept on
+            # his face, a pixel or two nearer his nose, so it never blinks out)
+            on_face = lambda px: all(0 <= q < W and 0 <= y + r < H and mat[y + r, q] == ids["skin"] and part[y + r, q] == 2 for q in px for r in (-1, 0, 1))
+            for _ in range(3):
+                if on_face(xs):
+                    break
+                xs = [q - out for q in xs]
+            look = {3: ("KKK", "WIK", "WIK"), 2: ("KK", "WK", "WK"), 1: ("K", "K", "K")}[len(xs)]
+            # His eyes look where he's facing (at the hoop), not at you: with his head turned, the dark of each
+            # eye is on the side his nose points and the white behind it. Face on, the white is the glint at the left.
+            if abs(steady["yaw"]) > 10 and (turned < 0) == (look[1][0] == "W"):
+                look = tuple(r[::-1] for r in look)
+            for row in (-1, 0, 1):
+                for i, px in enumerate(xs):
+                    dot(px, y + row, look[row + 1][i])
+            # his brow: a stroke over the eye and a little past its outer end, thicker in the middle so it arches
+            brow = [xs[0] - 1, *xs] if len(xs) > 1 and out < 0 else [*xs, xs[-1] + 1] if len(xs) > 1 else xs
+            for px in brow:
+                dot(px, y - 3, "B")
+            for px in (brow[1:-1] if len(brow) > 2 else []):
+                dot(px, y - 4, "B")
+        for side in "LR":
+            x, y, to = place("ear" + side)
+            fwd = 1 if feats["nose"][0] > feats["ear" + side][0] else -1  # the way to his face
+            if to > 0.5:
+                # side on, his whole ear as his drawing has it: an oval of skin with a dark rim all round and the fold inside
+                ear = (".EE.", "ESSE", "EfSE", "EfSE", "ESSE", ".EE.")
+                for ry, row in enumerate(ear):
+                    for rx, ch in enumerate(row):
+                        if ch != ".":
+                            dot(x + fwd * (1 - rx), y + ry - 2, ch)
+            elif to > 0.25:  # turned: its front edge and the fold
+                for dx, dy in ((fwd, -1), (fwd, 0), (fwd, 1), (0, -2), (-fwd, -2), (0, 2)):
+                    dot(x + dx, y + dy, "e")
+                dot(x, y, "n")
+        x, y, to = place("nose")
+        if to > 0.2:
+            dot(x, y, "n")
+        # his mouth: a line with its left corner turned up a touch, and the shade of his lower lip under it
+        x, y, to = place("mouth")
+        if to > 0.4:
+            for q in (x - 1, x, x + 1, x + 2):
+                dot(q, y, "M")
+            dot(x - 2, y - 1, "M")
+            dot(x, y + 1, "c")
+            dot(x + 1, y + 1, "c")
+        elif to > 0.1:
+            for i in range(3):
+                dot(x - turned * i, y, "M")  # turned: shorter, and in from the edge of his face
+            dot(x - turned * 3, y - 1, "M")
+        elif to > -0.3:
+            for i in (1, 2):
+                dot(x - turned * i, y, "M")  # side on: the line of his lips
+
+
+def tidy(mat):
+    """A lone pixel unlike all four neighbours takes their most common material (no stray specks)."""
+    out = mat.copy()
+    H, W = mat.shape
+    for y in range(1, H - 1):
+        for x in range(1, W - 1):
+            n = [mat[y - 1, x], mat[y + 1, x], mat[y, x - 1], mat[y, x + 1]]
+            if mat[y, x] and mat[y, x] not in n:
+                vals, counts = np.unique([v for v in n if v] or [0], return_counts=True)
+                out[y, x] = vals[counts.argmax()]
+    return out
+
+
+# ---------------------------------------------------------------- sheets to look at
+BG = (70, 110, 80, 255)
+
+
+def big(im, k):
+    return im.resize((im.width * k, im.height * k), Image.NEAREST)
+
+
+def label(im, text, at=(2, 1)):
+    from PIL import ImageDraw
+    ImageDraw.Draw(im).text(at, text, fill=(255, 255, 255, 255))
+
+
+def crop_box(kid, names, pad=3):
+    """One box (in art pixels) that holds every one of these frames."""
+    boxes = [Image.fromarray(kid.frame(n)[0]).getbbox() for n in names]
+    boxes = [b for b in boxes if b]
+    return (min(b[0] for b in boxes) - pad, min(b[1] for b in boxes) - pad, max(b[2] for b in boxes) + pad, max(b[3] for b in boxes) + pad)
+
+
+def strip(kid, names, box=None):
+    box = box or crop_box(kid, names)
+    w, h = box[2] - box[0], box[3] - box[1]
+    im = Image.new("RGBA", (w * len(names), h), BG)
+    for i, n in enumerate(names):
+        im.alpha_composite(Image.fromarray(kid.frame(n)[0]).crop(box), (i * w, 0))
+    return im
+
+
+def stack(rows, gap=6):
+    im = Image.new("RGBA", (max(r.width for r in rows), sum(r.height for r in rows) + gap * (len(rows) - 1)), (40, 44, 52, 255))
+    y = 0
+    for r in rows:
+        im.alpha_composite(r, (0, y))
+        y += r.height + gap
+    return im
+
+
+def rigsheet(src, out, src4=None):
+    kid = Kid(src)
+    poses = ["tpose", "armsup", "crouch", "release"]
+    rows = []
+    for d in ("fl", "br", "f"):
+        names = [f"test-{p}-{d}" for p in poses]
+        box = crop_box(kid, [f"test-{p}-{dd}" for p in poses for dd in ("fl", "br", "f")])
+        one = strip(kid, names, box)
+        four = big(one, 4)
+        label(four, {"fl": "front-left, 4x", "br": "back-right, 4x", "f": "front, 4x"}[d])
+        row = Image.new("RGBA", (one.width + 8 + four.width, four.height), (40, 44, 52, 255))
+        row.alpha_composite(one, (0, 0))
+        row.alpha_composite(four, (one.width + 8, 0))
+        rows.append(row)
+    if src4:  # the model itself at four times the size, plain light: what the rig does before it's pixels
+        for d in ("fl", "br"):
+            ims = [Image.open(os.path.join(src4, f"test-{p}-{d}_light.png")).convert("RGBA") for p in poses]
+            bb = [im.getbbox() for im in ims]
+            box = (min(b[0] for b in bb) - 8, min(b[1] for b in bb) - 8, max(b[2] for b in bb) + 8, max(b[3] for b in bb) + 8)
+            row = Image.new("RGBA", ((box[2] - box[0]) * len(ims), box[3] - box[1]), BG)
+            for i, im in enumerate(ims):
+                g = np.asarray(im).astype(float)
+                g[..., :3] = 60 + g[..., :3] / max(1, g[..., :3].max()) * 190
+                row.alpha_composite(Image.fromarray(g.astype(np.uint8)).crop(box), (i * (box[2] - box[0]), 0))
+            label(row, f"the model, {d}, rendered 4x (plain light, no toon)")
+            rows.append(row)
+    stack(rows).save(out)
+    print(out)
+
+
+def orson_strip(anim, cw, ch, foot):
+    d = json.load(open(f"{REPO}/assets/characters/orson-pixel/sprites.json"))
+    sheet = Image.open(f"{REPO}/assets/characters/orson-pixel/sprites.png").convert("RGBA")
+    fr = d["frames"][anim]
+    im = Image.new("RGBA", (cw * len(fr), ch), BG)
+    for i, (x, y, w, h, ox, oy) in enumerate(fr):
+        im.alpha_composite(sheet.crop((x, y, x + w, y + h)), (i * cw + foot[0] + ox, foot[1] + oy))
+    return im
+
+
+def check(src, out, dirs="fl,br"):
+    """A sheet per move and direction: Orson's frames above the kid's, at game size and 4x."""
+    os.makedirs(out, exist_ok=True)
+    kid = Kid(src)
+    fx, fy = kid.meta["foot"]
+    for d in dirs.split(","):
+        for group in (["dribble"], ["jog"], ["gather", "jump", "release"]):
+            cw, ch, foot = 72, 124, (36, 114)
+            box = (fx - foot[0], fy - foot[1], fx - foot[0] + cw, fy - foot[1] + ch)
+            ours = [f"{m}-{d}-{f}" for m in group for f in range(kid.meta["moves"][m]["n"])]
+            mine = strip(kid, ours, box)
+            his = [orson_strip(f"{m}-{d}", cw, ch, foot) for m in group]
+            his_row = Image.new("RGBA", (sum(h.width for h in his), ch), BG)
+            x = 0
+            for h in his:
+                his_row.alpha_composite(h, (x, 0))
+                x += h.width
+            small = stack([his_row, mine], 2)
+            a, b = big(his_row, 4), big(mine, 4)
+            label(a, f"Orson, {'+'.join(group)}, {d} (4x)")
+            label(b, f"baked kid, {'+'.join(group)}, {d} (4x)")
+            name = f"check-{'shot' if len(group) > 1 else group[0]}-{d}.png"
+            stack([small, a, b]).save(os.path.join(out, name))
+            print(os.path.join(out, name))
+
+
+# ---------------------------------------------------------------- the game's sheet
+def pack(src, out, cid="baked"):
+    """sprites.webp, regions.png and sprites.json, laid out like a kid from video's sheet."""
+    os.makedirs(out, exist_ok=True)
+    kid = Kid(src)
+    fx, fy = kid.meta["foot"]
+    frames, cells, x, y, rowh, wide = {}, [], 0, 0, 0, 0
+    MAX_W = 2040  # (under 2048 with room for padding) rows no wider than this, so the sheet suits every phone
+    for move, info in kid.meta["moves"].items():
+        for d in kid.meta["dirs"]:
+            if f"{move}-{d}-0" not in kid.meta["frames"]:
+                continue  # (a move made for one direction only, like the idle)
+            frames[f"{move}-{d}"] = []
+            for f in range(info["n"]):
+                rgba, region, _ = kid.frame(f"{move}-{d}-{f}")
+                l, t, r, b = Image.fromarray(rgba).getbbox()
+                if x + r - l > MAX_W:
+                    x, y, rowh = 0, y + rowh + 1, 0
+                frames[f"{move}-{d}"].append([x, y, r - l, b - t, l - fx, t - fy])
+                cells.append((x, y, rgba[t:b, l:r], region[t:b, l:r]))
+                x += r - l + 1
+                rowh, wide = max(rowh, b - t), max(wide, x)
+    sheet = np.zeros((y + rowh, wide, 4), np.uint8)
+    regions = np.zeros((y + rowh, wide), np.uint8)
+    for cx, cy, rgba, region in cells:
+        sheet[cy:cy + rgba.shape[0], cx:cx + rgba.shape[1]] = rgba
+        regions[cy:cy + region.shape[0], cx:cx + region.shape[1]] = region
+    Image.fromarray(sheet).save(os.path.join(out, "sprites.webp"), lossless=True)
+    # the colour map: red is the region (players/recolor.js), see-through where the sheet is
+    rmap = np.zeros((*regions.shape, 4), np.uint8)
+    rmap[..., 0] = regions
+    rmap[..., 3] = sheet[..., 3]
+    Image.fromarray(rmap).save(os.path.join(out, "regions.png"), optimize=True)
+    # Every file gets a ?v= stamp of its contents: browsers and the service worker keep unstamped art,
+    # and an old picture with new frame positions draws the wrong pieces of the sheet.
+    import hashlib
+    stamp = lambda name: hashlib.sha1(open(os.path.join(out, name), "rb").read()).hexdigest()[:8]
+    # Moves this proof doesn't have stand in from the ones it does, so the game can play him.
+    stand = [frames["gather-fl"][0]]
+    for d in kid.meta["dirs"]:
+        frames[f"run-{d}"] = frames[f"jog-{d}"]  # (no faster run yet: the jog)
+    for name in ("turn", "dribble", "gather", "jump", "release", "jog", "run", "recover", "start"):
+        frames[name] = frames[f"{name}-fl"]
+    frames["idle"] = frames.pop("idle-f")  # he stands facing you whichever way he'll turn
+    frames["spin"] = [frames["idle"][0]]
+    res = 0.2  # 5 court pixels to an art pixel, like the other pixel sheets
+    # Where the ball leaves his hands, from his feet, in court pixels: the ball on the hand bone in the
+    # first release frame of each direction.
+    offsets = {}
+    for d in kid.meta["dirs"]:
+        bx, by = kid.meta["frames"][f"release-{d}-0"]["ball"]
+        offsets[d] = [round((bx - fx) / res), round((by - fy) / res)]
+    names = {1: "skin", 2: "hair", 3: "jersey", 4: "team", 5: "shoes"}
+    hexrgb = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+    colours = {name: c for _i, (name, _r, c) in kid.mats.items() if name in names.values()}
+    meta = {
+        "res": res, "pixel": True, "frames": frames,
+        "fps": {"idle": 4, "dribble": 24, "run": 12, "jog": 12, **{f"dribble-{d}": 24 for d in kid.meta["dirs"]}, **{f"{m}-{d}": 12 for d in kid.meta["dirs"] for m in ("jog", "run", "start")}, "start": 12},
+        "releaseOffset": offsets["fl"], "releaseOffsets": offsets,
+        "regions": {n: hexrgb(colours[n]) for n in names.values()}, "colours": colours,
+        "regionsFile": f"assets/characters/{cid}/regions.png?v={stamp('regions.png')}",
+    }
+    json.dump(meta, open(os.path.join(out, "sprites.json"), "w"), separators=(",", ":"))
+    # his face for the picker: the head of the standing frame
+    still = "release-f-6"  # standing, facing the camera
+    hx, hy = kid.meta["frames"][still]["head"]  # the top of the head bone
+    box = (round(hx) - 19, round(hy) - 6, round(hx) + 19, round(hy) + 32)
+    Image.fromarray(kid.frame(still)[0]).crop(box).resize((152, 152), Image.NEAREST).save(os.path.join(out, "thumb.webp"), lossless=True)
+    for n in ("sprites.webp", "regions.png", "sprites.json", "thumb.webp"):
+        print(n, os.path.getsize(os.path.join(out, n)), "bytes")
+    index = os.path.join(REPO, "assets", "characters", "index.json")
+    roster = json.load(open(index))
+    for c in roster:
+        if c["id"] == cid:
+            c.update(atlas=f"assets/characters/{cid}/sprites.webp?v={stamp('sprites.webp')}", meta=f"assets/characters/{cid}/sprites.json?v={stamp('sprites.json')}",
+                     thumb=f"assets/characters/{cid}/thumb.webp?v={stamp('thumb.webp')}", pixels=int(sheet.shape[0] * sheet.shape[1]))
+    open(index, "w").write(json.dumps(roster, indent=1) + "\n")
+    print("sheet", sheet.shape[1], "x", sheet.shape[0], "release", offsets)
+    Image.fromarray(sheet).save(os.path.join(src, "..", "sheet-preview.png"))
+
+
+def gifs(src, out, dirs="fl,br,bl"):
+    """Each move playing, at 4x, to see how it moves (and whether pixels crawl between frames)."""
+    os.makedirs(out, exist_ok=True)
+    kid = Kid(src)
+    for d in dirs.split(","):
+        for name, group, ms in (("dribble", ["dribble"], 42), ("jog", ["jog"], 83), ("shot", ["gather", "jump", "release"], 70),
+                                # a whole turn as the game plays it: dribble, shot, land, back to the dribble
+                                ("round", ["dribble", "gather", "jump", "release", "recover", "start", "dribble"], 60)):
+            names = [f"{m}-{d}-{f}" for m in group for f in range(kid.meta["moves"][m]["n"])]
+            box = crop_box(kid, names, 4)
+            ims = []
+            for n in names:
+                im = Image.new("RGBA", (box[2] - box[0], box[3] - box[1]), BG)
+                im.alpha_composite(Image.fromarray(kid.frame(n)[0]).crop(box))
+                ims.append(big(im, 4).convert("P", palette=Image.ADAPTIVE))
+            ims[0].save(os.path.join(out, f"{name}-{d}.gif"), save_all=True, append_images=ims[1:], duration=ms, loop=0)
+            print(os.path.join(out, f"{name}-{d}.gif"))
+
+
+def heads(src, out, scale="8", *names):
+    """His head close up. The frames are 40 art pixels square round the top of his head bone."""
+    kid = Kid(src)
+    names = names or [f"head-{d}" for d in ("fl", "f", "fr", "l", "bl", "b", "br", "r") if f"head-{d}" in kid.meta["frames"]]
+    ims = []
+    for n in names:
+        hx, hy = kid.meta["frames"][n]["head"]
+        im = Image.new("RGBA", (40, 40), BG)
+        im.alpha_composite(Image.fromarray(kid.frame(n)[0]).crop((round(hx) - 20, round(hy) - 10, round(hx) + 20, round(hy) + 30)))
+        ims.append(big(im, int(scale)))
+    sheet = Image.new("RGBA", (sum(i.width for i in ims), ims[0].height), BG)
+    x = 0
+    for i in ims:
+        sheet.paste(i, (x, 0))
+        x += i.width
+    sheet.save(out)
+    print(out)
+
+
+def beside(reference, sheet, out):
+    a, b = Image.open(reference).convert("RGBA"), Image.open(sheet).convert("RGBA")
+    im = Image.new("RGBA", (max(a.width, b.width), a.height + b.height + 8), (40, 44, 52, 255))
+    im.paste(a, (0, 0))
+    im.paste(b, (0, a.height + 8))
+    im.save(out)
+    print(out)
+
+
+if __name__ == "__main__":
+    cmd, args = sys.argv[1], sys.argv[2:]
+    {"rigsheet": rigsheet, "check": check, "pack": pack, "gifs": gifs, "heads": heads, "beside": beside}[cmd](*args)

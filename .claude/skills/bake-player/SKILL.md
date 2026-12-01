@@ -1,0 +1,185 @@
+---
+name: bake-player
+description: Make a Shootaround player, a builder body, a new move or a piece of gear by baking our own 3D kid in Blender into pixel-art sprite sheets. Use when Luke asks for a 3D-made player, body, move or gear item, or to change the baked kid's look or moves. Draft until Luke has signed off the first proof.
+---
+
+# Baking players from 3D
+
+**Status: draft, first proof built (Nov to Dec 2026).** One kid, modelled on Orson's first drawing
+(`assets/sprites.webp`, the one on the home page), plays in the game from a worktree: dribble, jog, jump
+shot, the two moves between them, 8 directions, and a cap. Luke has signed off his head, hair, dribble and
+jog. Nothing is committed or live. Until Luke says the route is kept, `player-art` (drawn sheets),
+`flow-images` and `video_body.py` (kids from video) are how players are made.
+
+Why this way: one model, posed by hand, rendered from any direction, so a new move is keyed once for all 8
+directions and a piece of gear is modelled once for every kid. The overnight 3D boy (25 Nov) looked deformed
+because of a bought model with clothes as separate shells, poses from tracking and fitting to every painted
+frame. The rules below each exist to avoid one of those, or something that cost us a round in the proof.
+
+## The tools
+
+| What | Where |
+|---|---|
+| The kid: model, rig, moves, camera, passes | `tools/art3d/bake_kid.py` (run by Blender) |
+| Shading, outlines, his face, check sheets, GIFs, the game's sheet | `tools/art3d/bake_toon.py` |
+| Run it | `sh tools/art3d/bake.sh head <work-dir> [reference.png] [cap]` (his head from 8 sides, 2 seconds)<br>`sh tools/art3d/bake.sh all <work-dir> [id] [cap]` (everything, about a minute, packed into `assets/characters/<id>`) |
+| Does he shoot as well as Orson? | `node tools/dev/play_as.mjs "<game url>?debug" "<name>" timed 70` |
+
+Work files go outside the repo (`/Users/lukebrooker/Documents/Work/Shootaround/bake-proof/`). Blender is
+at `/Applications/Blender.app`; pillow and numpy come from uv's cache (`--offline`). Install nothing without
+asking Luke. The character needs an entry in `assets/characters/index.json` first (id, name, pronoun);
+`pack` fills in its files and `?v=` stamps, without which the game shows a stale sheet sliding about.
+
+## How to work (what the proof taught us)
+
+1. **Measure the reference before modelling, in art pixels.** Cut the reference head out, put it beside the
+   model at the same size (`bake.sh head <work-dir> <reference.png>`), and write down ratios: head height to
+   width, depth to height, how much of the head is face, where the eyes sit between fringe and chin, how
+   wide the chin is. Orson's first drawing: 1.1 tall to wide, 0.9 deep to tall, face 58% of the height, eyes
+   45% of the way down the face, chin half the face's width, hair wider than the face on both sides, neck
+   under the middle of the head. Guessing by eye cost six rounds; measuring fixed it in one.
+2. **Work on the head with the 2-second head bake**, and only run everything once it reads. Look at the
+   result yourself, large, before showing Luke.
+3. **Change one thing a round and show it beside the reference.** Luke judges the look. Say what is still
+   off; don't call a round done.
+4. **If Luke says something was fine, put it back exactly.** (His head turn was fine; the pupils were the
+   problem. Changing both lost a round.)
+5. **Count, don't look, for flicker.** Stills can't show an eye blinking out for four frames. Count the
+   pixels of a feature in every frame of a move and check the number doesn't change.
+
+## Rules
+
+**The model**
+- **Ours, made from numbers in the script.** No bought, downloaded or generated meshes: the repo is public.
+- **Built for its size.** He stands as tall as Orson's sprite (about 81 art pixels in the dribble, 99 at the
+  release). `SIZE` scales the whole kid; check heights against `assets/characters/orson-pixel/sprites.json`.
+  A kid built a little big and chunky looks wrong on the court at once.
+- **Clothes are painted areas on the body, never shells.** Materials are the game's colour regions
+  (1 skin, 2 hair, 3 jersey, 4 team, 5 shoes; 0 keep), so the region map needs no guessing.
+- **The face is a stack of shaped outlines (a loft), not round blobs.** Blobs give puffed cheeks. Flat
+  sides from the temples to the mouth, then the jaw angling in to the chin. The skull is deeper than it is
+  wide, most of it behind the ears.
+- **The neck is thin and set back** under the middle of the head, and the head sits clear of the shoulders,
+  or the chin sinks into the shirt and the face reads short.
+- **Hair: flow first, then clumps, then the outline.** A smooth shell painted in strands that run out from a
+  crown, rings of pointed locks lying along the same flow, a part, a fringe, and thin spikes standing on
+  top. Radial points read as messy; a bare shell reads as a helmet. Each of the four hair tones has its own
+  colour, sampled from the reference: shades of one colour go pale and grey. The dark tone is painted low at
+  the back, where light doesn't reach.
+- **Hair is placed in the same numbers as the face, so move them together.** Moving the face forward
+  without the hair put the hairline inside his forehead.
+- **Hands are flat** (palm, fingers together, a thumb) and the wrist bends. A round mitt on a stiff wrist
+  looks like punching the ball.
+- **The held ball is 16 art pixels across with its outline** (measure it in a baked frame). The game draws
+  everything on one pixel grid (`play/scene.js`: the canvas is a whole number of screen pixels per art pixel,
+  and with a pixel sheet the ball in the air is 16 art pixels too), so a 16-pixel held ball matches the ball
+  in the air and a kid 82 to 90 art pixels tall is the right size on the court. If either looks off, measure
+  the game's drawing before resizing the kid or his ball.
+
+**His face** (too small to model: about 17 art pixels wide)
+- **Each feature is a point on his head, drawn where that point lands**, never a flat drawing per view.
+  A drawing per view goes wrong at every angle between views.
+- **How much a feature faces the camera is taken over the whole move in a direction**, so an eye never
+  changes width or blinks out part way. An eye that would land off his face slides toward his nose.
+- **His eyes look where he faces.** With his head turned, the dark of each eye is on the side his nose
+  points and the white behind it; face on, the white is a glint at the left. A white always on the left
+  made him look back at the camera.
+- **Three-quarters on, his head turns half-way back to the camera** so both eyes show, as drawn characters
+  do.
+- Face skin is flat: one tone and one shade. The ear is drawn whole when he's side on (a rim all round and
+  the fold). Hair has an edge against his face, and a lock against the hair under it.
+
+**The rig** (a standard game humanoid; names as below so gear can find its bone)
+- `root, pelvis, spine_01, spine_02, spine_03, neck, head`; `clavicle, upper_arm, upper_arm_twist, lower_arm,
+  hand` and `upper_leg, upper_leg_twist, lower_leg, foot, toe` with `.L` / `.R`.
+- IK for arms and legs with pole targets: knees aim forward, elbows back and down.
+- `palmR` / `palmL` keys lay the hand (the way the fingers point, the way the palm faces).
+- **Test the rig before any animation:** T-pose, arms straight up, deep crouch, the release, at game size
+  and 4x.
+
+**The moves** (keyed by hand in `bake_kid.py`, never from tracking)
+- **His whole body does the move.** In the dribble the ball comes up to his hip; he sinks, leans and turns
+  his shoulders into the push and rises as it comes back; his head stays ahead a beat late; his free arm
+  swings the other way. An arm moving on a still body looks dead.
+- **The hand rides the ball:** flat on top, fingers last to leave it, loose while it's away, cocked back to
+  meet it.
+- **Feet stay where they are between the dribble and the shot** (`STANCE`), so nothing slides when the game
+  switches moves.
+- **Each move starts exactly where the one before ends** (release, recover, start, dribble).
+- **The idle is one view, facing you** (both hands on the ball at his waist, breathing): the game shows it
+  for every direction. **The turn** starts on that stand and ends on the dribble's first frame, with the root
+  turning through the move to the direction it's for (`turning` in the move). Its face is worked out frame by
+  frame, since his head really does come round.
+- Jog and run use the walk-cycle keys: contact, down, passing, up. The game plays a footstep on frames 0
+  and half way, and the bounce on frame 0.
+- **The shot goes up in front of his face and to his right**, beyond the tip of a cap's brim, never past
+  his ear.
+- **Keep a hand's target inside his reach** (his arm is about 24 art pixels). His guide hand can't reach a
+  ball high over the other shoulder: it steadies the ball to chest height, then comes off and stays in front
+  of his chin. Aimed at the ball anyway, the arm goes straight and through whatever is in the way.
+- **After any change to his size or the shot, run `play_as.mjs` against Orson.** Much worse means the
+  release points are wrong.
+
+**The render**
+- The camera never moves or turns; the root turns 45° a direction. Orthographic, 12° down.
+- The root is snapped to whole art pixels. Rendered at final size with no anti-aliasing.
+- Two passes a frame: materials, parts and depth; and plain light from one hard sun at the upper left.
+- Toon shading and outlines are done in Python on `players/shades.js` ramps, so recolouring works.
+
+**Gear**
+- Rigid items sit on a bone as their own small model with their own part number, so they get an outline
+  against his face and hair. A cap casts no shadow: at this size his face must stay readable.
+- **A cap is a snapback:** a boxy crown with nearly upright sides and a flat top (stacked ovals, like the
+  face), pulled down deep so its rim is just over his brows and the tops of his ears; a flat brim that sticks
+  out a little wider than the front of the crown; six panels with their seams painted a darker shade; an
+  opening at the back over the strap. One colour and a darker shade of it. The brim is tipped up as far as
+  the camera looks down (12°) so it's seen edge on from the front and his eyes show under it. A shallow dome
+  with a small contrasting peak read as a toy hat, and a brim narrower than the crown looked stuck on.
+- **Nothing passes through gear: measure it.** `sh tools/art3d/bake.sh capcheck <work-dir>` gives the clear
+  space between his hands, forearms, the ball and the cap in every frame. Run it after changing the cap or
+  the shot. Stills looked fine while the ball and both hands were going through the brim.
+- **Under a cap little hair shows:** a close shell, only below the rim (the back and behind his ears), and no
+  loose locks. His full hair pushing out under it was too much.
+- Body-hugging items (socks, sleeves, trim, stripes) are painted on.
+- Made-up brands only, never real logos.
+
+## Making a new kid
+
+`bake_kid.py` holds one kid. What makes him him is in a few places; change these and leave the rig, moves,
+camera and passes alone:
+
+- **Colours:** `MATS` (skin, the four hair tones, jersey, team, shoes), sampled from the reference.
+- **Size and build:** `SIZE`, the torso's loft rows, the limb radii.
+- **Head:** the face's loft rows, the skull, the ears, `FEATURES` (eyes, nose, mouth, ears), `FACE`.
+- **Hair:** `HAIR_C`, `HAIR_R`, `CROWN`, `SWIRL`, `hairline`, `hair_tone`, `PART_X`, `LOCKS`, `SPIKES`.
+- **How his face is drawn:** in `bake_toon.py`, `stamp_face` (eye shapes, brows, mouth) and `FACE_INK`.
+
+Not done yet: pulling those into one file per kid, so two kids can share the script. Do that before the
+second kid, not by copying the script.
+
+## Checking it
+
+1. `bake.sh head` beside the reference, until the head reads.
+2. `bake.sh all`: the rig test sheet, a check sheet per move with Orson's frames above (`check/`), GIFs
+   (`gifs/`), and the game's sheet.
+3. Eye and feature pixel counts steady across each move (see "How to work").
+4. `play_as.mjs` as the new kid and as Orson.
+5. `npm run build`, serve `dist`, and give Luke the sheets and a `?debug` link. He judges the look; nothing
+   goes live without him (`go-live`).
+
+## Not built yet
+
+- A faster run (it uses the jog) and a spin (one standing frame).
+- Gear as its own layer per body in the format `players/gear.js` reads: the cap is baked into a second
+  sheet (`baked-cap`).
+- Smaller copies for phones (`tools/pixelart/sheet_sizes.py`), a recolour test in the game, `verify art`.
+- Twist bones are in the skeleton but nothing drives them. No lag on head or hair.
+- A kid per file (above).
+
+If Blender meshes fight us, a back-up is a kid of capsules and round shapes rendered in plain JavaScript
+(signed distance fields, like the isometric knight in uilianks/pxl, MIT).
+
+Ideas borrowed, in our own words: Dead Cells' 3D-to-2D pipeline (Thomas Vasseur), Boomerang Fu's hats and
+lag, Cody's still camera with pixel snapping (YouTube), kiln's fixed game camera and part-named rigs and pxl's
+shading ramps and selective outline (uilianks, MIT), and rig, walk-cycle, face-landmark and hair notes (flow,
+clumps, outline) from arjun988/blender-skills (MIT).

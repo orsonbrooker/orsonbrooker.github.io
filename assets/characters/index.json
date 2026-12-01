@@ -18,5 +18,23 @@
    }
   },
   "maxPixels": 15405056
+ },
+ {
+  "id": "baked",
+  "name": "Baked kid",
+  "pronoun": "he",
+  "atlas": "assets/characters/baked/sprites.webp?v=a732b6d3",
+  "meta": "assets/characters/baked/sprites.json?v=bcf2a0b3",
+  "thumb": "assets/characters/baked/thumb.webp?v=f1e75a91",
+  "pixels": 2029848
+ },
+ {
+  "id": "baked-cap",
+  "name": "Baked kid, cap",
+  "pronoun": "he",
+  "atlas": "assets/characters/baked-cap/sprites.webp?v=2621ed74",
+  "meta": "assets/characters/baked-cap/sprites.json?v=dd6f4239",
+  "thumb": "assets/characters/baked-cap/thumb.webp?v=1908ed48",
+  "pixels": 1977927
  }
 ]

@@ -1,0 +1,1017 @@
+"""Bakes our own toon kid to pixel-art source passes (the bake-player proof; .claude/skills/bake-player).
+
+Usage: /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/art3d/bake_kid.py -- <out-dir> [what] [ss] [cap] [nohead]
+  what: rigtest (the four test poses), moves (every move, 8 directions), heads (his head from 8 sides,
+        standing: two seconds, for working on his face and hair), all. Default all.
+  ss:   render size multiplier (1 = game size; 4 for a close look at the model).
+  cap:  wear the cap. nohead: the body alone.
+tools/art3d/bake.sh runs the whole thing; .claude/skills/bake-player has how to make a new kid with it.
+Also writes <out-dir>/kid.blend (the model, rig and keyed moves, to open and look at).
+
+Everything is made here from numbers: no bought, downloaded or generated meshes. Sizes are in art
+pixels (one art pixel = 0.01 Blender units); the kid faces -Y and his feet are on z = 0.
+- The body is one mesh of round parts (capsule limbs, round joints, a lofted torso). Clothes are
+  materials painted on that skin, never shells over it. A material is a colour region of the game.
+- The rig is a game humanoid with IK arms and legs, pole targets and twist bones.
+- The camera never moves: for each direction the root bone turns. The root is snapped to whole art
+  pixels. Rendered at final size with no anti-aliasing (Cycles, one sample, a 0.01 px box filter).
+- Two passes a frame: <name>_data.png (red: material, green: body part, blue: depth) and
+  <name>_light.png (plain white lit by one hard sun from the upper left, with cast shadows).
+  frames.json has where the feet, hands and ball are in each frame.
+tools/art3d/bake_toon.py turns the passes into shaded, outlined pixel art and the game's sheet.
+"""
+import json, math, os, sys
+import bpy
+from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Matrix, Vector
+
+ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+OUT = ARGS[0] if ARGS else "/tmp/bake"
+WHAT = ARGS[1] if len(ARGS) > 1 else "all"
+SS = int(ARGS[2]) if len(ARGS) > 2 else 1
+HEAD3D = "nohead" not in ARGS  # (nohead: the body alone)
+CAP = "cap" in ARGS  # wear the cap (with flat hat hair under it)
+os.makedirs(OUT, exist_ok=True)
+
+U = 0.01  # one art pixel, in Blender units
+FW, FH, FOOT = 128, 152, (64, 132)  # the frame in art pixels, and where the root (between his feet) sits in it
+SIZE = 0.94  # the whole kid, against the numbers he's built from: he stands as tall as Orson's sprite on the court
+ELEVATION = 12  # degrees the camera looks down, as Orson's sheets (tools/art3d/render_body.py)
+CAM_DIST = 10
+DEPTH = (CAM_DIST - 0.6, CAM_DIST + 0.6)  # the depth pass maps this range to 0..1
+# The root's turn for each of the game's 8 directions (f faces the camera; the camera itself never turns).
+DIRS = {"f": 0, "fl": -45, "l": -90, "bl": -135, "b": 180, "br": 135, "r": 90, "fr": 45}
+TEST_DIRS = ("fl", "br", "f")
+SUN = Vector((0.55, 0.5, -0.67))  # the way the light travels: from the upper left, in front
+
+# Materials: name -> (the game's colour region, a colour to look at in Blender). Region 0 is kept as drawn.
+MATS = {
+    "skin": (1, "#e8ad8a"), "hair": (2, "#af8958"), "hairdark": (2, "#734c35"), "hairlight": (2, "#cfa466"), "hairshade": (2, "#946a44"), "jersey": (3, "#d6e3e4"), "team": (4, "#48839b"),
+    "shoes": (5, "#3b3d4a"), "sock": (0, "#f0f0ea"), "eye": (0, "#4a2f26"), "sole": (0, "#ece6dc"),
+    "ball": (0, "#d9692b"), "line": (0, "#3a2420"), "gear1": (0, "#3157b5"), "gear2": (0, "#22408f"), "white": (0, "#f4f1ea"), "mouth": (0, "#8a4a3c"),
+}
+MAT_ID = {n: i + 1 for i, n in enumerate(MATS)}
+PARTS = {"torso": 1, "head": 2, "armR": 3, "armL": 4, "legR": 5, "legL": 6, "ball": 7, "cap": 9, "hair": 8, "brim": 10}
+
+scene = bpy.context.scene
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
+
+# ---------------------------------------------------------------- shapes (plain lists of points and faces)
+
+
+def rings_mesh(pole_a, pole_b, rings):
+    """A closed tube through `rings` (each a list of points), with a fan to a pole at each end."""
+    n = len(rings[0])
+    verts = [pole_a] + [p for r in rings for p in r] + [pole_b]
+    faces = [(0, 1 + (i + 1) % n, 1 + i) for i in range(n)]
+    for k in range(len(rings) - 1):
+        a, b = 1 + k * n, 1 + (k + 1) * n
+        faces += [(a + i, a + (i + 1) % n, b + (i + 1) % n, b + i) for i in range(n)]
+    last = 1 + (len(rings) - 1) * n
+    faces += [(last + i, last + (i + 1) % n, len(verts) - 1) for i in range(n)]
+    return verts, faces
+
+
+def capsule(a, b, ra, rb, seg=14, hemi=4, flat_a=False, flat_b=False):
+    """A tapered capsule from a to b. Also gives each point's place along it, 0 at a to 1 at b."""
+    a, b = Vector(a), Vector(b)
+    z = b - a
+    length = z.length
+    z.normalize()
+    x = z.orthogonal().normalized()
+    y = z.cross(x)
+    prof = []  # (distance along from a, radius)
+    if flat_a:
+        prof.append((0, ra))
+    else:
+        prof += [(-ra * math.sin(math.pi / 2 * (1 - i / hemi)), ra * math.cos(math.pi / 2 * (1 - i / hemi))) for i in range(1, hemi + 1)]
+    prof += [(length * t, ra + (rb - ra) * t) for t in (0.25, 0.5, 0.75)]
+    if flat_b:
+        prof.append((length, rb))
+    else:
+        prof += [(length + rb * math.sin(math.pi / 2 * i / hemi), rb * math.cos(math.pi / 2 * i / hemi)) for i in range(hemi)]
+    ring = lambda h, r: [a + z * h + (x * math.cos(2 * math.pi * i / seg) + y * math.sin(2 * math.pi * i / seg)) * r for i in range(seg)]
+    verts, faces = rings_mesh(a - z * (0 if flat_a else ra), b + z * (0 if flat_b else rb), [ring(h, r) for h, r in prof])
+    along = [min(1, max(0, (v - a).dot(z) / length)) for v in verts]
+    return verts, faces, along
+
+
+def ellipsoid(c, half, seg=18, rings=9, rot=None, keep=None):
+    """An ellipsoid at c with these half-sizes. keep(point): only faces whose middle passes stay."""
+    c = Vector(c)
+    m = (rot or Matrix.Identity(3)) @ Matrix.Diagonal(half)
+    lat = [math.pi * (k + 1) / (rings + 1) - math.pi / 2 for k in range(rings)]
+    ring = lambda t: [c + m @ Vector((math.cos(t) * math.cos(2 * math.pi * i / seg), math.cos(t) * math.sin(2 * math.pi * i / seg), math.sin(t))) for i in range(seg)]
+    verts, faces = rings_mesh(c + m @ Vector((0, 0, -1)), c + m @ Vector((0, 0, 1)), [ring(t) for t in lat])
+    if keep:
+        mid = lambda f: sum((verts[i] for i in f), Vector()) / len(f)
+        faces = [f for f in faces if keep(mid(f))]
+    return verts, faces
+
+
+def loft(rows, seg=40):
+    """A body of stacked ovals: rows of (z, half-width, half-depth, y), with a ring every art pixel
+    between them so clothes can be painted on with clean edges."""
+    fine = []
+    for a, b in zip(rows, rows[1:]):
+        n = max(1, round(b[0] - a[0]))
+        fine += [tuple(x + (y - x) * i / n for x, y in zip(a, b)) for i in range(n)]
+    rows = fine + [rows[-1]]
+    ring = lambda z, rx, ry, y: [Vector((rx * math.cos(2 * math.pi * i / seg), y + ry * math.sin(2 * math.pi * i / seg), z)) for i in range(seg)]
+    z0, _, _, y0 = rows[0]
+    z1, _, _, y1 = rows[-1]
+    return rings_mesh(Vector((0, y0, z0 - 0.8)), Vector((0, y1, z1 + 0.8)), [ring(*r) for r in rows])
+
+
+class Build:
+    """Collects shapes into one mesh: each face has a material and a body part, each point its bone weights."""
+
+    def __init__(self):
+        self.verts, self.faces, self.fmat, self.fpart, self.weights = [], [], [], [], []
+
+    def add(self, shape, mat, part, weight):
+        """mat: a name, or (face middle) -> name. weight: a bone name, or (point, index) -> {bone: weight}."""
+        verts, faces = shape[0], shape[1]
+        base = len(self.verts)
+        self.verts += verts
+        for i, v in enumerate(verts):
+            self.weights.append({weight: 1.0} if isinstance(weight, str) else weight(v, i))
+        for f in faces:
+            self.faces.append(tuple(base + i for i in f))
+            mid = sum((verts[i] for i in f), Vector()) / len(f)
+            self.fmat.append(mat if isinstance(mat, str) else mat(mid))
+            self.fpart.append(PARTS[part])
+
+    def make(self, name):
+        me = bpy.data.meshes.new(name)
+        me.from_pydata([v * U for v in self.verts], [], self.faces)
+        names = list(MATS)
+        for n in names:
+            me.materials.append(materials[n])
+        bake = me.color_attributes.new("bake", "FLOAT_COLOR", "CORNER")
+        for p in me.polygons:
+            p.use_smooth = True
+            p.material_index = names.index(self.fmat[p.index])
+            for li in p.loop_indices:
+                bake.data[li].color = (MAT_ID[self.fmat[p.index]] / 16, self.fpart[p.index] / 16, 0, 1)
+        me.update()
+        o = bpy.data.objects.new(name, me)
+        scene.collection.objects.link(o)
+        groups = {}
+        for i, w in enumerate(self.weights):
+            for bone, x in w.items():
+                if x > 0.001:
+                    if bone not in groups:
+                        groups[bone] = o.vertex_groups.new(name=bone)
+                    groups[bone].add([i], x, "REPLACE")
+        return o
+
+
+def hexrgb(h):
+    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    return [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c] + [1]
+
+
+materials = {}
+for n, (_region, colour) in MATS.items():
+    m = bpy.data.materials.new(n)
+    m.diffuse_color = hexrgb(colour)
+    materials[n] = m
+
+# ---------------------------------------------------------------- the kid, standing in a T
+# Joints (his left is +X; the right side is mirrored).
+HIP, KNEE, ANKLE = Vector((6, 0, 30)), Vector((6.5, -0.8, 17.5)), Vector((7, 0, 5))
+BALL_OF_FOOT, TOE_TIP = Vector((7, -6.5, 1.5)), Vector((7, -10.5, 1.5))
+SHOULDER, ELBOW, WRIST, HAND_TIP = Vector((12, 0, 52)), Vector((25, 0.8, 52)), Vector((36.5, 0, 52)), Vector((41.5, 0, 52))
+SPINE = [33, 40, 47, 54]  # where spine_01, spine_02, spine_03 and the neck start
+HEAD_Z = 59
+mx = lambda v, s: Vector((v.x * s, v.y, v.z))
+
+
+def smooth(t):
+    t = min(1, max(0, t))
+    return t * t * (3 - 2 * t)
+
+
+def torso_weights(v, _i):
+    """Blends pelvis, spine_01, spine_02, spine_03 by height, so the body bends as one piece."""
+    t = [smooth((v.z - z) / 5 + 0.5) for z in SPINE[:3]]
+    return {"pelvis": 1 - t[0], "spine_01": t[0] * (1 - t[1]), "spine_02": t[0] * t[1] * (1 - t[2]), "spine_03": t[0] * t[1] * t[2]}
+
+
+def scoop(p, grow=0.0):
+    """Bare skin above the singlet: his neck, a shallow scoop at the back and a deeper one at the front."""
+    return p.z > 55.3 - grow or (p.z > (53.4 if p.y >= 0 else 52.4) - grow and abs(p.x) < (3.8 if p.y >= 0 else 4.2) + grow)
+
+
+def torso_paint(p):
+    if p.z < 33.6:
+        return "jersey" if abs(p.y) < 2.2 and abs(p.x) > 6 else "team"  # shorts, a pale stripe down each side
+    if scoop(p):
+        return "skin"
+    if scoop(p, 1.3) or (p.z > 50.5 and abs(p.x) > 9.8):
+        return "team"  # trim round the collar and the armholes
+    return "jersey"
+
+
+kid = Build()
+kid.add(loft([(24.5, 6.6, 5.0, 0.3), (27, 9.8, 6.6, 0.3), (30, 10.3, 6.9, 0.3), (33, 9.9, 6.7, 0.2), (34.5, 10.0, 6.6, 0.1), (37, 9.2, 6.1, 0), (41, 9.3, 6.1, 0),
+                (45, 10.0, 6.3, 0), (49, 10.6, 6.3, 0), (52, 10.3, 5.9, 0), (54.3, 7.6, 4.9, 0), (56, 3.8, 3.4, 0)]), torso_paint, "torso", torso_weights)
+kid.add(capsule((0, 1.4, 54), (0, 3.2, 63), 3.0, 3.0), "skin", "torso", "neck")  # set back under his head, so his chin and jaw stand clear of it
+# The head: a kid's. A big round skull over a small jaw and chin, with ears. The face itself (eyes, brows,
+# mouth) is too small to model: bake_toon.py stamps a drawn one at FACE, a point between his eyes.
+if HEAD3D:
+    kid.add(ellipsoid((0, 0.3, 72.6), (8.7, 11.2, 10.0), seg=24, rings=13), "skin", "head", "head")  # skull: deeper than it is wide, most of it behind his ears
+if HEAD3D:
+    # His face, as his first drawing has it: flat sides straight down from the temples to his mouth, then a
+    # strong jaw angling in to a small square chin (no puffed cheeks). Stacked ovals: (height, half-width, half-depth, middle).
+    kid.add(loft([(58.4, 4.8, 3.4, -6.6), (59.3, 6.2, 4.9, -5.3), (60.4, 7.5, 6.4, -4.0), (61.8, 8.3, 8.1, -2.5), (63.4, 8.6, 9.6, -1.1), (65.4, 8.7, 10.5, -0.3), (68.0, 8.7, 11.0, 0.3), (72.0, 8.7, 11.1, 0.3)], seg=32),
+            "skin", "head", "head")
+for s in ((-1, 1) if HEAD3D else ()):
+    kid.add(ellipsoid((9.5 * s, 2.6, 66.2), (1.9, 2.6, 3.4)), "skin", "head", "head")  # ear
+if HEAD3D:
+    kid.add(ellipsoid((0, -10.7, 65.0), (1.2, 1.6, 1.3), seg=10, rings=5), "skin", "head", "head")  # a small nose, for his profile
+FACE = Vector((0, -10.3, 67.6))
+# Where his features sit on his head (so they turn with it; bake_toon.py draws each one where it lands):
+# eyes halfway up his head and a little apart, brows on the brow ridge, the mouth a third of the way from nose to chin.
+SKULL_C, SKULL_R = Vector((0, 0.3, 72.6)), Vector((8.9, 11.2, 10.6))
+FEATURES = {"eyeL": (3.9, -9.4, 67.6), "eyeR": (-3.9, -9.4, 67.6), "browL": (3.5, -8.5, 71.0), "browR": (-3.5, -8.5, 71.0),
+            "nose": (0, -11.5, 64.2), "mouth": (0, -9.8, 61.2), "earL": (10.9, 2.6, 66.4), "earR": (-10.9, 2.6, 66.4)}
+
+
+# Hair like Orson's first drawing: a big thatch, wider and taller than his head, that grows out from a crown
+# high at the back. It reads as clumps, not strands (flow first, then clumps, then the outline): a smooth
+# shell painted in strands along the flow, and on it rings of locks that lie along the same flow, thick at
+# the root and pointed, their tips lifting off his head so the outline is soft spikes all pointing the way
+# the hair grows. Low at the back and under the locks it's the dark tone. (Under a cap: the same hair, only what shows below its rim.)
+HAIR_C = Vector((0, 1.3, 73.4))
+HAIR_R = Vector((10.0, 12.4, 12.4)) if CAP else Vector((12.2, 13.2, 12.4))  # (a cap presses his hair close)
+under_cap = lambda p: p.z < 74.8  # below the cap's rim: the little of his hair a deep cap leaves showing, at the back and behind his ears
+CROWN = Vector((0.2, 0.5, 0.84)).normalized()
+CROWN_U = CROWN.orthogonal().normalized()
+CROWN_V = CROWN.cross(CROWN_U)
+SWIRL = 0.55  # how far the hair turns as it runs out from the crown
+STRANDS = "0210120021022010020120210120012021002102"  # round the crown: 1 a darker strand, 2 a lighter one
+
+
+def strand(d):
+    """Where a direction from the middle of his hair lies in the flow: (which strand, 0..2pi; how far from the crown)."""
+    far = CROWN.angle(d)
+    return (math.atan2(d.dot(CROWN_V), d.dot(CROWN_U)) + SWIRL * far) % (2 * math.pi), far
+
+
+def hair_dir(p):
+    d = p - HAIR_C
+    return Vector((d.x / HAIR_R.x, d.y / HAIR_R.y, d.z / HAIR_R.z)).normalized()
+
+
+def hair_at(d, out=0.0):
+    """The point of the hair's shell in direction d (a unit vector), `out` art pixels off it."""
+    s, far = strand(d)
+    swell = 0 if CAP else smooth(far / 0.9) * (0.05 * math.sin(5 * s) + 0.03 * math.sin(11 * s + 1.3))
+    return HAIR_C + Vector((d.x * HAIR_R.x, d.y * HAIR_R.y, d.z * HAIR_R.z)) * (1 + swell) + d * out
+
+
+def flow(s, far):
+    """The direction, from the middle of his hair, of the point `far` radians from the crown along strand s."""
+    a = s - SWIRL * far
+    return math.cos(far) * CROWN + math.sin(far) * (math.cos(a) * CROWN_U + math.sin(a) * CROWN_V)
+
+
+def hairline(p):
+    """Over the forehead (lower on his left: the fringe sweeps across), up and over the ears, down to the nape."""
+    front = smooth((-p.y + 2) / 7.5)
+    ear = (1 - smooth(abs(p.y - 2.6) / 5)) * (1 - front)
+    if CAP and not under_cap(p):
+        return False
+    back = smooth((p.y - 5.5) / 5)
+    return p.z > 64.5 + (9.9 - 0.08 * p.x + 0.9 * math.sin(p.x * 1.25 + 0.8)) * front + 8.5 * ear - 3.5 * back  # (and well down the back of his head)
+
+
+def hair_tone(p, tone):
+    """Dark low at the back and behind his ears, where the light doesn't reach."""
+    return "hairdark" if p.z < 69.5 + 0.35 * (p.y - 3) and p.y > 0.5 else tone
+
+
+def hair_paint(p):
+    if abs(p.x - 3.5) < 1.0 and p.y < 3.5 and p.z > 71:
+        return "hairdark"  # the part
+    s, far = strand(hair_dir(p))
+    return hair_tone(p, ("hair", "hairshade", "hairlight")[int(STRANDS[int(s / (2 * math.pi) * len(STRANDS)) % len(STRANDS)])] if far > 0.2 else "hair")
+
+
+def hair_shell(seg=64, rings=34):
+    lat = [math.pi * (k + 1) / (rings + 1) - math.pi / 2 for k in range(rings)]
+    ring = lambda t: [hair_at(Vector((math.cos(t) * math.cos(2 * math.pi * i / seg), math.cos(t) * math.sin(2 * math.pi * i / seg), math.sin(t)))) for i in range(seg)]
+    verts, faces = rings_mesh(hair_at(Vector((0, 0, -1))), hair_at(Vector((0, 0, 1))), [ring(t) for t in lat])
+    mid = lambda f: sum((verts[i] for i in f), Vector()) / len(f)
+    return verts, [f for f in faces if hairline(mid(f))]
+
+
+if HEAD3D:
+    kid.add(hair_shell(), hair_paint, "hair", "head")
+if HEAD3D:
+    LOCKS = [(0.15, 5), (0.5, 9), (0.88, 12), (1.26, 14), (1.64, 14), (2.0, 11)]  # rings out from the crown: (how far, how many)
+    PART_X = 3.5  # the part: this far to his left of the middle
+    REACH = 0.66  # how far along the flow a lock runs, in radians (about 6 art pixels)
+    i = 0
+    for r, (far, n) in enumerate(LOCKS):
+        for k in range(n):
+            s = 2 * math.pi * (k + 0.5 * (r % 2) + 0.13 * math.sin(i * 2.4)) / n
+            i += 1
+            a, m, b = (hair_at(flow(s, far + REACH * t), lift) for t, lift in ((0, -0.6), (0.6, 0.4), (1, 1.8 + (i * 7 % 3) * 0.8)))
+            fringe = m.y < -4 and m.z < 80
+            tip = hair_at(flow(s, far + REACH * 1.1))
+            over_ear = abs(tip.y - 2.6) < 5.5 and tip.z < 73 and abs(tip.x) > 6
+            if not hairline(m) or over_ear or not (fringe or hairline(tip)):
+                continue  # (it would lie on his face or his ears; only the fringe hangs over the hairline)
+            if CAP:
+                continue  # (no loose locks under a cap)
+            if m.y < 2.5 and m.z > 72:
+                # In front of his crown the hair is parted, a little to his left: each side is brushed away
+                # from the part and down, the long side across his forehead.
+                away = -1 if m.x < PART_X else 1
+                reach = 0.62 if away < 0 else 0.42
+                at = lambda t, lift: hair_at((hair_dir(a) + Vector((away * reach, -0.22, -0.3 if away < 0 else -0.34)) * t).normalized(), lift)
+                m, b = at(0.6, 0.4), at(1, 1.6 + (i * 7 % 3) * 0.7)
+                tip = at(1.1, 0)
+                if a.x * away < PART_X * away + 1.3 or not hairline(at(0.45, 0)) or (abs(tip.y - 2.6) < 5.5 and tip.z < 74.5 and abs(tip.x) > 6):
+                    continue
+                fringe = True
+            elif fringe or m.y > 5:
+                b = hair_at(flow(s, far + REACH), 0.7)  # the fringe lies on his forehead and the back lies close: his head is no deeper than it is tall
+            if not fringe or (m.z > 80 and b.z > a.z - 1):
+                b += Vector((0, 0, 2.0 * smooth((m.z - 70) / 9)))  # up top the tips stand up: his hair sticks up, it doesn't hang
+            high = far < 1.1
+            tone = (("hair", "hairshade", "hairlight", "hair", "hairshade", "hair", "hairlight") if high else ("hair", "hairshade", "hair", "hairdark", "hairlight", "hairshade", "hair"))[(i * 3 + r) % 7]
+            # (each lock has a streak of the next tone along it: finer strands than the locks themselves)
+            streak = {"hairlight": "hair", "hair": "hairshade", "hairshade": "hair", "hairdark": "hairshade"}[tone]
+            axis = (b - a).normalized()
+            side_x = axis.orthogonal().normalized()
+            side_y = axis.cross(side_x)
+            turn0 = i * 1.7
+
+            def lock_paint(p, tone=tone, streak=streak, a=a, sx=side_x, sy=side_y, t0=turn0):
+                around = (math.atan2((p - a).dot(sy), (p - a).dot(sx)) + t0) % (2 * math.pi)
+                return hair_tone(p, streak if around % (math.pi) < 1.0 else tone)
+            kid.add(capsule(a, b, 2.5, 0.4, seg=12, hemi=3), lock_paint, "hair", "head")
+    # The spikes that stand up along the top of his head, as his drawing has them: thin, pointed, each a
+    # different length, all leaning a little back and out from the middle. (across, front to back, how long)
+    SPIKES = [(-0.78, -0.05, 3.6), (-0.55, -0.3, 5.0), (-0.3, 0.1, 4.2), (-0.05, -0.28, 5.6), (0.18, 0.12, 3.8), (0.42, -0.22, 4.8), (0.66, 0.05, 3.4),
+              (-0.45, 0.5, 4.4), (0.0, 0.55, 5.0), (0.4, 0.5, 3.8), (-0.2, 0.82, 3.6), (0.25, 0.8, 3.2)]
+    for i, (sx, sy, long) in enumerate(() if CAP else SPIKES):
+        if abs(sx * HAIR_R.x - PART_X) < 1.8 and sy < 0.3:
+            continue  # (none standing in the part)
+        d = Vector((sx, sy, math.sqrt(max(0.05, 1 - sx * sx - sy * sy)))).normalized()
+        root = hair_at(d, -1.0)
+        way = (d * 0.55 + Vector((0, 0.22, 0.75))).normalized()
+        kid.add(capsule(root, root + way * (long + 1.0), 1.9, 0.3, seg=10, hemi=3), ("hair", "hairlight", "hairshade", "hairlight")[i % 4], "hair", "head")
+
+for side, s in (("L", 1), ("R", -1)):
+    hip, knee, ankle = mx(HIP, s), mx(KNEE, s), mx(ANKLE, s)
+    leg, arm = "leg" + side, "arm" + side
+    twist = lambda bone: (lambda along: (lambda v, i: {bone: 1.0} if along[i] < 0.5 else {bone.replace(".", "_twist."): 1.0}))
+    # Shorts legs: part of the same skin, painted the team colour, a little wider than the thigh.
+    kid.add(capsule(hip, hip.lerp(knee, 0.86), 5.5, 5.1, flat_b=True), lambda p: "jersey" if abs(p.y) < 2.2 and p.x * s > hip.x * s + 3 else "team", leg, f"upper_leg.{side}")
+    c = capsule(hip, knee, 4.0, 3.3)
+    kid.add(c, "skin", leg, twist(f"upper_leg.{side}")(c[2]))
+    kid.add(capsule(knee, ankle, 3.3, 2.6), "skin", leg, f"lower_leg.{side}")
+    kid.add(capsule(knee.lerp(ankle, 0.6), ankle, 3.1, 3.0, flat_a=True), "sock", leg, f"lower_leg.{side}")
+    # Sneakers: an upper, a collar round the ankle and a pale sole.
+    kid.add(ellipsoid((ankle.x, -3.4, 3.6), (4.3, 7.6, 3.5)), "shoes", leg, f"foot.{side}")
+    kid.add(ellipsoid((ankle.x, 0.6, 5.2), (3.9, 4.0, 3.5)), "shoes", leg, f"foot.{side}")
+    kid.add(ellipsoid((ankle.x, -3.4, 1.2), (4.5, 7.9, 1.2)), "sole", leg, f"foot.{side}")
+    # Arms: bare (a singlet), a round shoulder, and a mitten hand with a thumb.
+    sh, el, wr = mx(SHOULDER, s), mx(ELBOW, s), mx(WRIST, s)
+    kid.add(ellipsoid(sh, (3.5, 3.4, 3.5)), "skin", arm, f"upper_arm.{side}")
+    c = capsule(sh, el, 3.0, 2.7)
+    kid.add(c, "skin", arm, twist(f"upper_arm.{side}")(c[2]))
+    kid.add(capsule(el, wr, 2.7, 2.3), "skin", arm, f"lower_arm.{side}")
+    # A flat hand (thin from back to palm; the palm faces down in the T): palm, fingers held together and
+    # curling a little towards the palm, and a thumb in front.
+    kid.add(ellipsoid(wr + Vector((2.7 * s, 0, 0)), (3.2, 3.0, 1.7)), "skin", arm, f"hand.{side}")
+    kid.add(ellipsoid(wr + Vector((5.7 * s, 0.1, -0.5)), (2.9, 2.8, 1.4), rot=Matrix.Rotation(math.radians(14 * s), 3, "Y")), "skin", arm, f"hand.{side}")
+    kid.add(ellipsoid(wr + Vector((2.9 * s, -3.1, -0.4)), (1.9, 1.3, 1.1), seg=10, rings=5), "skin", arm, f"hand.{side}")
+body = kid.make("kid")
+
+# The cap: its own small model, worn on the head bone (gear1 the crown, gear2 the peak and button).
+cap_b = Build()
+# A snapback cap: a structured crown with nearly upright sides and a flat top (boxy, not a dome), pulled down
+# deep (its rim just over his brows and the tops of his ears); a flat brim that follows the front of the
+# crown and sticks out a little wider than it; six panels, their seams a darker line up to the button; and
+# an opening at the back over the strap. One colour, with a darker shade (gear2) for the seams, the button,
+# the strap and under the brim. No logo: made-up gear only.
+CAP_RIM = 74.2
+CAP_MID = Vector((0, 0.8, 0))
+crown_v, crown_f = loft([(CAP_RIM, 10.4, 12.5, 0.7), (77.0, 10.7, 12.8, 0.7), (81.0, 10.7, 12.6, 0.8), (84.0, 10.2, 11.8, 0.9), (85.7, 8.6, 9.8, 1.0), (86.5, 5.4, 6.0, 1.0)], seg=36)
+crown_mid = lambda f: sum((crown_v[i] for i in f), Vector()) / len(f)
+cap_gap = lambda p: p.y > 8 and abs(p.x) < 4.6 and 75.8 < p.z < 79.4  # the opening at the back
+
+
+def crown_paint(p):
+    if p.y > 8 and abs(p.x) < 5.4 and p.z < 75.8:
+        return "gear2"  # the strap
+    column = int((math.atan2(p.y - CAP_MID.y, p.x) % (2 * math.pi)) / (2 * math.pi) * 36)
+    return "gear2" if column % 6 == 3 and p.z > CAP_RIM + 0.6 else "gear1"  # a seam between two panels (one runs up the middle of the front)
+
+
+cap_b.add((crown_v, [f for f in crown_f if not cap_gap(crown_mid(f))]), crown_paint, "cap", "head")
+BRIM_Z = CAP_RIM + 1.2
+cap_b.add(ellipsoid((0, -13.6, BRIM_Z), (11.9, 8.6, 0.8), seg=32, rings=5, rot=Matrix.Rotation(math.radians(12), 3, "X")),
+          lambda p: "gear2" if p.z < BRIM_Z - 0.2 + (-13.6 - p.y) * 0.21 else "gear1", "brim", "head")  # the brim (darker underneath), tipped up as far as the camera looks down, so it's seen edge on from the front and doesn't hide his eyes
+cap_b.add(ellipsoid((0, 1.0, 87.1), (1.5, 1.5, 0.7), seg=10, rings=5), "gear2", "cap", "head")  # the button on top
+cap = cap_b.make("cap")
+cap.vertex_groups.clear()
+cap.hide_render = cap.hide_viewport = not CAP
+cap.visible_shadow = False  # the peak would put his whole face in shadow: at this size the face has to stay readable
+
+ball_b = Build()
+BALL_R = 7.45  # with SIZE and its outline it comes out 16 art pixels across (measure it in a baked frame, don't trust this number).
+# The game draws the ball in the air BALL_R * PX_PER_M * 2.6 court pixels across (play/scene.js): on the gym that is about
+# 84 court pixels of ball, 16.8 art pixels. But the game also rounds a pixel sheet to a whole number of screen pixels per
+# art pixel and doesn't round the ball, so on most window sizes the two can't match however this is set (see the skill).
+ball_b.add(ellipsoid((0, 0, 0), (BALL_R,) * 3, seg=24, rings=13), "ball", "ball", "root")
+for rot in (Matrix.Rotation(math.radians(90), 3, "X"), Matrix.Rotation(math.radians(90), 3, "Y") @ Matrix.Rotation(math.radians(25), 3, "X")):
+    n = 28
+    ring = lambda r, h: [rot @ Vector((r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n), h)) for i in range(n)]
+    ball_b.add(rings_mesh(rot @ Vector((0, 0, -0.6)), rot @ Vector((0, 0, 0.6)), [ring(BALL_R + 0.25, -0.6), ring(BALL_R + 0.25, 0.6)]), "line", "ball", "root")
+ball = ball_b.make("ball")
+ball.vertex_groups.clear()
+
+# ---------------------------------------------------------------- the rig
+arm_data = bpy.data.armatures.new("rig")
+rig = bpy.data.objects.new("rig", arm_data)
+scene.collection.objects.link(rig)
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.mode_set(mode="EDIT")
+EB = arm_data.edit_bones
+UP, FWD = Vector((0, 0, 1)), Vector((0, -1, 0))
+
+
+def bone(name, head, tail, parent=None, deform=True, roll_to=None):
+    b = EB.new(name)
+    b.head, b.tail = Vector(head) * U, Vector(tail) * U
+    b.parent = EB[parent] if parent else None
+    b.use_deform = deform
+    if roll_to is not None:
+        b.align_roll(roll_to)
+    else:
+        b.roll = 0
+    return b
+
+
+ctrl = lambda name, at, parent="root": bone(name, at, Vector(at) + Vector((0, 4, 0)), parent, deform=False)  # its axes are the root's
+ctrl("root", (0, 0, 0), None)
+bone("pelvis", (0, 0, 30), (0, 4, 30), "root")
+for i, name in enumerate(("spine_01", "spine_02", "spine_03")):
+    bone(name, (0, 0, SPINE[i]), (0, 0, SPINE[i + 1]), "pelvis" if i == 0 else f"spine_0{i}", roll_to=FWD)
+bone("neck", (0, 0, SPINE[3]), (0, 0, HEAD_Z), "spine_03", roll_to=FWD)
+bone("head", (0, 0, HEAD_Z), (0, 0, 83), "neck", roll_to=FWD)
+POLE_ELBOW, POLE_KNEE = Vector((18, 45, 30)), Vector((7, -60, 18))  # elbows back and down, knees forward
+REST = {}
+for side, s in (("L", 1), ("R", -1)):
+    m = lambda v: mx(v, s)
+    bone(f"clavicle.{side}", (2.5 * s, 0, 52.5), m(SHOULDER), "spine_03", roll_to=UP)
+    bone(f"upper_arm.{side}", m(SHOULDER), m(ELBOW), f"clavicle.{side}")
+    bone(f"upper_arm_twist.{side}", m(SHOULDER.lerp(ELBOW, 0.5)), m(ELBOW), f"upper_arm.{side}")
+    bone(f"lower_arm.{side}", m(ELBOW), m(WRIST), f"upper_arm.{side}")
+    bone(f"hand.{side}", m(WRIST), m(HAND_TIP), f"lower_arm.{side}")
+    bone(f"upper_leg.{side}", m(HIP), m(KNEE), "pelvis")
+    bone(f"upper_leg_twist.{side}", m(HIP.lerp(KNEE, 0.5)), m(KNEE), f"upper_leg.{side}")
+    bone(f"lower_leg.{side}", m(KNEE), m(ANKLE), f"upper_leg.{side}")
+    bone(f"foot.{side}", m(ANKLE), m(BALL_OF_FOOT), f"lower_leg.{side}", roll_to=UP)
+    bone(f"toe.{side}", m(BALL_OF_FOOT), m(TOE_TIP), f"foot.{side}", roll_to=UP)
+    for name, at in ((f"ik_hand.{side}", m(WRIST)), (f"pole_elbow.{side}", m(POLE_ELBOW)), (f"ik_foot.{side}", m(ANKLE)), (f"pole_knee.{side}", m(POLE_KNEE))):
+        ctrl(name, at)
+        REST[name] = Vector(at)
+    bone(f"ik_foot_rot.{side}", m(ANKLE), m(BALL_OF_FOOT), f"ik_foot.{side}", deform=False, roll_to=UP)
+    bone(f"ik_hand_rot.{side}", m(WRIST), m(HAND_TIP), f"ik_hand.{side}", deform=False)  # the way the hand lies, when a key says (else it follows the forearm)
+
+
+def pole_angle(base, ik, pole):
+    """The IK constraint's pole angle that makes the joint point at the pole (the usual formula)."""
+    pole_normal = (ik.tail - base.head).cross(pole - base.head)
+    axis = pole_normal.cross(base.tail - base.head)
+    n = base.tail - base.head
+    a = base.x_axis.angle(axis)
+    return -a if base.x_axis.cross(axis).angle(n) < 1 else a
+
+
+POLE = {}
+for side in "LR":
+    POLE[f"lower_arm.{side}"] = pole_angle(EB[f"upper_arm.{side}"], EB[f"lower_arm.{side}"], EB[f"pole_elbow.{side}"].head)
+    POLE[f"lower_leg.{side}"] = pole_angle(EB[f"upper_leg.{side}"], EB[f"lower_leg.{side}"], EB[f"pole_knee.{side}"].head)
+bpy.ops.object.mode_set(mode="POSE")
+PB = rig.pose.bones
+for b in PB:
+    b.rotation_mode = "XYZ"
+for side in "LR":
+    for lower, target, pole in ((f"lower_arm.{side}", f"ik_hand.{side}", f"pole_elbow.{side}"), (f"lower_leg.{side}", f"ik_foot.{side}", f"pole_knee.{side}")):
+        c = PB[lower].constraints.new("IK")
+        c.target, c.subtarget, c.pole_target, c.pole_subtarget = rig, target, rig, pole
+        c.chain_count, c.pole_angle, c.use_stretch = 2, POLE[lower], False
+    c = PB[f"foot.{side}"].constraints.new("COPY_ROTATION")  # feet stay flat (or as keyed) whatever the shin does
+    c.target, c.subtarget = rig, f"ik_foot_rot.{side}"
+    c = PB[f"hand.{side}"].constraints.new("COPY_ROTATION")  # the wrist bends to lay the hand as keyed (palmR, palmL)
+    c.name, c.target, c.subtarget, c.influence = "palm", rig, f"ik_hand_rot.{side}", 0
+    # (the twist bones are in the skeleton and skinned, but nothing drives them yet: round limbs on IK
+    # with poles don't turn along their length in these moves)
+bpy.ops.object.mode_set(mode="OBJECT")
+body.modifiers.new("rig", "ARMATURE").object = rig
+body.parent = rig  # (so the whole kid can be sized as one: SIZE)
+for o, bname in ((cap, "head"), (ball, "root")):  # rigid things ride on a bone
+    o.parent, o.parent_type, o.parent_bone = rig, "BONE", bname
+    b = arm_data.bones[bname]
+    o.matrix_parent_inverse = (rig.matrix_world @ b.matrix_local @ Matrix.Translation((0, b.length, 0))).inverted()
+
+# ---------------------------------------------------------------- poses and moves, keyed by hand
+# A key sets any of these (art pixels and degrees, in the root's space: his right is -X, forward is -Y):
+#   lift            how far the root is off the floor
+#   pelvis (x,y,z)  the hips, from where they stand; pelvis_rot, spine, head: (lean forward, turn left, bend right)
+#   shrugR, shrugL  shoulders up
+#   handR, handL    where the wrists are; elbR, elbL where the elbows point
+#   footR, footL    where the ankles are; pitchR, pitchL toes down; toeR, toeL toes turned out
+#   kneeR, kneeL    where the knees point
+#   palmR, palmL    how the hand lies: (the way the fingers point, the way the palm faces), 6 numbers; None: along the forearm
+#   ball            where the ball is, or None for no ball
+NEUTRAL = dict(
+    lift=0, pelvis=(0, 0, 0), pelvis_rot=(0, 0, 0), spine=(0, 0, 0), head=(0, 0, 0), shrugR=0, shrugL=0,
+    handR=mx(WRIST, -1), handL=WRIST, elbR=mx(POLE_ELBOW, -1), elbL=POLE_ELBOW,
+    footR=mx(ANKLE, -1), footL=ANKLE, pitchR=0, pitchL=0, toeR=0, toeL=0, kneeR=mx(POLE_KNEE, -1), kneeL=POLE_KNEE, ball=None, palmR=None, palmL=None,
+)
+
+
+def apply(p, facing=0.0):
+    """Poses the rig. Returns the pose's lift after snapping to whole art pixels on the screen."""
+    p = {**NEUTRAL, **p}
+    k = math.cos(math.radians(ELEVATION))
+    lift = round(p["lift"] * k * SIZE) / (k * SIZE)  # one art pixel up the screen is 1 / cos(elevation) up in the world
+    PB["root"].location = (0, 0, lift * U)
+    PB["root"].rotation_euler = (0, 0, math.radians(facing))
+    rad = lambda v, f=1.0: [math.radians(a * f) for a in v]
+    PB["pelvis"].location = Vector(p["pelvis"]) * U
+    lean, turn, bend = p["pelvis_rot"]
+    PB["pelvis"].rotation_euler = rad((lean, -bend, turn))
+    for name, share in (("spine_01", 1 / 3), ("spine_02", 1 / 3), ("spine_03", 1 / 3)):
+        PB[name].rotation_euler = rad(p["spine"], share)
+    # He looks where he's going, at the hoop: his head faces the way his body does, turned a little back to the
+    # camera three-quarters on (so his far eye isn't lost off the edge of his face); his eyes do the looking (bake_toon.py).
+    look = (p["head"][0], p["head"][1] + (-facing / 2 if abs(facing) <= 45 else 0), p["head"][2])
+    PB["neck"].rotation_euler = rad(look, 0.4)
+    PB["head"].rotation_euler = rad(look, 0.6)
+    for side in "LR":
+        PB[f"clavicle.{side}"].rotation_euler = (math.radians(p["shrug" + side]), 0, 0)
+        for key, name in (("hand", "ik_hand"), ("elb", "pole_elbow"), ("foot", "ik_foot"), ("knee", "pole_knee")):
+            PB[f"{name}.{side}"].location = (Vector(p[key + side]) - REST[f"{name}.{side}"]) * U
+        palm = p["palm" + side]
+        PB[f"hand.{side}"].constraints["palm"].influence = 0 if palm is None else 1
+        if palm is not None:
+            sx = 1 if side == "L" else -1
+            f = Vector(palm[:3]).normalized()
+            n = Vector(palm[3:])
+            n = (n - f * n.dot(f)).normalized()
+            f0, n0 = Vector((sx, 0, 0)), Vector((0, 0, -1))
+            to = Matrix((f, n, f.cross(n))).transposed() @ Matrix((f0, n0, f0.cross(n0)))
+            PB[f"ik_hand.{side}"].rotation_euler = to.to_euler("XYZ")
+        PB[f"ik_foot.{side}"].rotation_euler = (math.radians(p["pitch" + side]), 0, math.radians(p["toe" + side]) * (1 if side == "L" else -1))
+    ball.hide_render = ball.hide_viewport = p["ball"] is None
+    if p["ball"] is not None:
+        ball.location = Vector(p["ball"]) * U
+        ball.rotation_euler = (-p["ball"][2] * 0.08, 0, 0.3)  # it turns as it goes up and down
+    return lift
+
+
+def lerp(a, b, t):
+    if a is None or b is None:
+        return a if t < 1 else b
+    if isinstance(a, (int, float)):
+        return a + (b - a) * t
+    return tuple(x + (y - x) * t for x, y in zip(a, b))
+
+
+def pose_at(move, f):
+    """The pose at frame f: each channel eased between the keys that set it (a key may say how it
+    arrives: ("lin", value) for a straight line, as a ball hitting the floor)."""
+    out = {}
+    channels = {c for k in move["keys"].values() for c in k}
+    for c in channels:
+        ks = sorted((kf, k[c]) for kf, k in move["keys"].items() if c in k)
+        prev = [k for k in ks if k[0] <= f]
+        nxt = [k for k in ks if k[0] > f]
+        val = lambda v: v[1] if isinstance(v, tuple) and len(v) == 2 and v[0] in ("lin", "in", "out") else v
+        if not prev:
+            out[c] = val(nxt[0][1])
+        elif not nxt:
+            out[c] = val(prev[-1][1])
+        else:
+            (f0, a), (f1, b) = prev[-1], nxt[0]
+            t = (f - f0) / (f1 - f0)
+            how = b[0] if val(b) is not b else "ease"
+            t = {"lin": t, "in": t * t, "out": 1 - (1 - t) ** 2, "ease": smooth(t)}[how]
+            out[c] = lerp(val(a), val(b), t)
+    return out
+
+
+V = lambda *a: Vector(a)
+add = lambda a, b: tuple(x + y for x, y in zip(a, b))
+
+
+
+def palm_down(pitch, turn=8, side=-1):
+    """A hand lying palm down, fingers forward: pitch is how far the fingers dip (below 0: the wrist cocked back)."""
+    a, t = math.radians(pitch), math.radians(turn)
+    return (-side * math.sin(t) * math.cos(a), -math.cos(t) * math.cos(a), -math.sin(a), 0, math.sin(a), -math.cos(a))
+
+
+def grip(off, fingers):
+    """A hand flat on the ball: off is the wrist from the ball's middle, so the palm faces back along it."""
+    n = -Vector(off).normalized()
+    return (*fingers, *n)
+
+
+mix = lambda a, b, t: tuple(x + (y - x) * t for x, y in zip(a, b))
+LOOSE_L = (-0.2, -0.8, -0.55, -0.7, 0, -0.7)  # the free hand: relaxed, fingers forward and down
+
+# The four rig-test poses (the 3D boy broke in raised arms and never crouched).
+STANCE = dict(footR=(-9.5, -2, 5), footL=(9.5, 2, 5), toeR=16, toeL=16)  # his feet, the same in the dribble and the shot so they never slide between them
+RELEASE_BALL = (-16.8, -12.5, 91)
+TESTS = {
+    "tpose": {},
+    "armsup": dict(handR=(-13, -1, 79.5), handL=(13, -1, 79.5), elbR=(-40, 10, 66), elbL=(40, 10, 66), shrugR=18, shrugL=18),
+    "crouch": dict(**STANCE, pelvis=(0, 6, -14), pelvis_rot=(22, 0, 0), spine=(24, 0, 0), head=(-30, 0, 0),
+                   handR=(-10, -16, 18), handL=(10, -16, 18), elbR=(-26, 12, 22), elbL=(26, 12, 22)),
+    "release": dict(lift=9, pelvis=(0, 0, 1), spine=(-4, 0, 0), head=(-8, 0, 0), shrugR=22, pitchR=38, pitchL=38, footR=(-8.5, 1.5, 6.5), footL=(8.5, -1.5, 6.5),
+                    handR=add(RELEASE_BALL, (1, 3.5, -11.5)), elbR=(-20, -40, 60), handL=(8, -17, 68), elbL=(16, -30, 20), ball=RELEASE_BALL,
+                    palmR=grip((1, 3.5, -11.5), (0, 0.6, 0.8)), palmL=(0, -0.2, 1, -1, 0, 0)),  # the wrist cocked back under the ball
+}
+
+# The dribble loop: 15 frames at 24 a second, like Orson's. A low, wide stance leaning over the ball,
+# the right hand pushing it to the floor out in front of him and riding it back up.
+DB = lambda z: (-14.5, -17, z)  # the ball's line: beside his right foot, a little in front
+hand_on = lambda z, up=9.3: add(DB(z), (-0.3, 4.2, up))  # the wrist when the flat of the hand is on top of the ball
+DRIBBLE_BASE = dict(footR=(-9.5, -2, 5), footL=(9.5, 2, 5), toeR=16, toeL=16, elbL=(15, 60, 34), elbR=(-18, 60, 34), kneeR=(-20, -60, 18), kneeL=(20, -60, 18))
+# Shoulders stay nearly level and square, elbows back (not out); his weight rocks a little towards the
+# ball as he pushes it down, and his head stays up (tilting back against the lean) so his face shows.
+# The hand lies flat on top of the ball; the wrist bends to push it down (fingers last to leave it), hangs
+# loose while the ball is away, and cocks back to meet it coming up.
+# His whole body dribbles, not just his arm: the ball comes up to his hip, and as he pushes it down he sinks,
+# leans and turns his shoulders into it, his ball-side shoulder dropping; as it comes back up he rises and
+# squares up again. His head stays looking ahead (it turns against his shoulders, a beat late), and his free
+# arm swings the other way to balance.
+DRIBBLE = dict(n=15, fps=24, loop=True, keys={
+    0: dict(**DRIBBLE_BASE, pelvis=(0.5, 2, -4), pelvis_rot=(5, 2, 0), spine=(8, 1, -1), head=(-10, -1, 1), handR=hand_on(30), ball=DB(30),
+            handL=(14, -7, 26.5), shrugR=6, shrugL=0, palmR=palm_down(4), palmL=LOOSE_L),
+    2: dict(handR=hand_on(28), ball=DB(28), pelvis=(0, 2, -5), spine=(10, -3, 1), palmR=palm_down(10), shrugR=3),
+    3: dict(head=(-11, 0, 0)),
+    4: dict(handR=hand_on(21), ball=("in", DB(21)), spine=(15, -9, 4), pelvis=(-1.5, 2, -7.5), pelvis_rot=(8, -3, 0), palmR=palm_down(24), shrugR=-4, handL=(16.5, -1, 23)),
+    5: dict(handR=hand_on(18, 11.5), palmR=palm_down(40), head=(-15, 6, -3)),
+    7: dict(ball=("lin", DB(BALL_R + 0.2)), handR=hand_on(17, 12.5), pelvis=(-1.5, 2, -8), spine=(16, -10, 4), palmR=palm_down(55), handL=(17, 0, 22.5), shrugL=3),
+    8: dict(head=(-16, 7, -3)),
+    9: dict(palmR=palm_down(10), handR=hand_on(19, 11)),
+    10: dict(ball=("out", DB(21.5)), handR=hand_on(21.5), spine=(13, -6, 2), pelvis=(-0.5, 2, -6.5), pelvis_rot=(7, -1, 0), palmR=palm_down(-16), shrugR=0, handL=(16, -3, 24)),
+    11: dict(head=(-14, 4, -2)),
+    13: dict(handR=hand_on(28.5), ball=DB(28.5), spine=(8, 0, -1), pelvis=(0.5, 2, -4), pelvis_rot=(5, 2, 0), handL=(14, -7, 26.5), palmR=palm_down(-6), shrugR=6, shrugL=0),
+    14: dict(head=(-10, -1, 1)),
+    15: dict(pelvis=(0.5, 2, -4), pelvis_rot=(5, 2, 0), spine=(8, 1, -1), head=(-10, -1, 1), handR=hand_on(30), ball=DB(30), palmR=palm_down(4), handL=(14, -7, 26.5), shrugR=6, shrugL=0),
+})
+
+# His guide hand can't reach a ball that high over his other shoulder (his arms are short): it steadies the ball
+# to chest height, then comes off and stays up in front of his chin. Aiming it at the ball anyway only stretched
+# his arm straight through his cap.
+# The jump shot, in the game's three parts of 7 frames. The ball goes up out in front of his face and to his
+# right, never through where a cap's brim and crown are: on the way up it passes outside the end of the brim, within his arm's reach. Two hands on the ball: the right under and
+# behind it, the left on its side.
+two_hands = lambda b: dict(ball=b, handR=add(b, (-10, 5.5, 4.5)), handL=add(b, (10, 5.5, 4.5)), palmR=grip((-10, 5.5, 4.5), (0, -1, 0)), palmL=grip((10, 5.5, 4.5), (0, -1, 0)))
+shoot_R = lambda under: (-10 + 11 * under, 5.5 - 2 * under, 4.5 - 16 * under)
+shoot_L = lambda under: (10.0, 2.5 - 4.5 * under, 4.5 - 7 * under)
+shooting = lambda b, under=1.0: dict(ball=b, handR=add(b, shoot_R(under)), handL=add(b, shoot_L(under)),
+                                     palmR=grip(shoot_R(under), mix((0, -1, 0), (0, 0.6, 0.8), under)), palmL=grip(shoot_L(under), mix((0, -1, 0), (0, -0.2, 1), under)))
+LOW = dict(elbR=(-30, 14, 24), elbL=(30, 14, 24), kneeR=(-24, -60, 18), kneeL=(24, -60, 18))
+SET = dict(elbR=(-24, -40, 40), elbL=(16, -30, 16))  # the shooting elbow under the ball, pointing at the hoop
+GATHER = dict(n=7, keys={
+    # (starts close to the dribble: the ball low at his right, the left hand coming across to it)
+    0: dict(**STANCE, **LOW, ball=(-12.5, -17, 27), handR=(-12.8, -12.8, 36.8), handL=(0, -12, 30), palmR=palm_down(4), palmL=grip((10, 5.5, 4.5), (0, -1, 0)), pelvis=(0, 2, -5.5), pelvis_rot=(7, 0, 0), spine=(12, -3, 1), head=(-12, 1, 0)),
+    2: dict(**two_hands((-3, -16, 20)), pelvis=(0, 6, -12), pelvis_rot=(18, 0, 0), spine=(28, 0, 0), head=(-24, 0, 0)),
+    3: dict(**two_hands((-3, -16, 18)), pelvis=(0, 7, -14), pelvis_rot=(20, 0, 0), spine=(30, 0, 0), head=(-28, 0, 0)),
+    6: dict(**two_hands((-7, -15, 29)), pelvis=(0, 6, -12), pelvis_rot=(16, 0, 0), spine=(20, -6, 0), head=(-20, 4, 0)),
+})
+JUMP = dict(n=7, keys={
+    0: dict(**STANCE, **LOW, **two_hands((-8, -15, 32)), pelvis=(0, 6, -11), pelvis_rot=(15, 0, 0), spine=(18, -6, 0), head=(-18, 4, 0), lift=0, pitchR=0, pitchL=0),
+    1: dict(**shooting((-12, -16, 50), 0.3), **SET, pelvis=(0, 5, -9), spine=(12, -8, 0)),
+    2: dict(**{**shooting((-20.5, -21, 66), 0.7), "handL": (-2, -17, 56.5), "palmL": (-0.15, -1, 0.25, -1, 0, 0)}, pelvis=(0, 3, -6), pelvis_rot=(8, 0, 0), spine=(5, -8, 0), head=(-8, 4, 0), shrugR=8),
+    3: dict(**{**shooting((-21, -20.5, 79), 1.0), "handL": (1, -18, 66), "palmL": (-0.15, -1, 0.25, -1, 0, 0)}, pelvis=(0, 1, -2), pelvis_rot=(2, 0, 0), spine=(0, -6, 0), shrugR=14, shrugL=8),
+    4: dict(**{**shooting((-20.5, -17.5, 84), 1.0), "handL": (3, -17, 68), "palmL": (-0.15, -1, 0.25, -1, 0, 0)}, pelvis=(0, 0, 1), pelvis_rot=(0, 0, 0), spine=(-3, -5, 0), head=(-6, 3, 0), lift=1, pitchR=24, pitchL=24,
+            footR=(-8, 0.5, 6), footL=(8, 0, 6), shrugR=18),
+    5: dict(**{**shooting((-19, -15.5, 87.5), 1.0), "handL": (5, -17, 68), "palmL": (-0.15, -1, 0.25, -1, 0, 0)}, lift=4, pitchR=36, pitchL=36, footR=(-7.5, 1, 6.5), footL=(7.5, -1, 6.5), shrugR=20),
+    6: dict(**{**shooting((-17.3, -13.5, 89.5), 1.0), "handL": (7, -17, 68), "palmL": (-0.15, -1, 0.25, -1, 0, 0)},
+            lift=7, spine=(-4, -3, 0), shrugR=22),
+})
+RELEASE = dict(n=7, keys={
+    0: {**STANCE, **TESTS["release"], "toeR": 10, "toeL": 10},
+    1: dict(ball=None, lift=10, handR=(-16.8, -14, 81), handL=(11, -15, 56), elbL=(34, 10, 34), spine=(-2, 0, 0), shrugL=0, palmR=(0, -0.95, 0.3, 0, -0.3, -0.95)),
+    2: dict(lift=10, handR=(-16.8, -15.5, 80.5), handL=(12, -11, 45), palmR=(0, -0.75, -0.65, 0, 0.65, -0.75)),
+    4: dict(lift=7, handR=(-16.8, -15.5, 79), handL=(12, -6, 36), elbL=(24, 40, 22), head=(-6, 0, 0), shrugR=18, palmL=LOOSE_L),
+    5: dict(lift=3, pitchR=22, pitchL=22, pelvis=(0, 0, 0.5), handR=(-16.8, -15, 75)),
+    6: dict(lift=0, pitchR=0, pitchL=0, pelvis=(0, 1, -3), footR=STANCE["footR"], footL=STANCE["footL"], toeR=16, toeL=16, spine=(4, 0, 0), handR=(-13, -13, 52), elbR=(-34, 10, 40),
+            handL=(12, -6, 34), shrugR=8, head=(-4, 0, 0), palmR=palm_down(35)),
+})
+
+# The jog: one stride (two steps) in 10 frames at 12 a second, like Orson's, jogging on the spot (the game
+# moves him) and dribbling once a stride. Walk-cycle keys for each step: contact, down (hips lowest),
+# passing, up (hips highest). The game plays a footstep on frames 0 and 5 and the bounce on frame 0.
+JOG_N = 10
+FOOT_PATH = [  # the right foot through a stride: (frame, ankle forward-back and height, toes down)
+    (0, (-12, 6), -18),  # contact: heel first, out in front
+    (1, (-4, 5), 0),  # down: flat, taking his weight
+    (2.5, (3, 5), 0),  # passing under him
+    (4, (9, 7), 35),  # up: pushing off
+    (5, (14, 11), 58),  # toe off, behind (the other foot lands)
+    (6, (11, 19), 68),  # kicked up behind: a real heel flick
+    (7.5, (-1, 15), 25),  # swinging through, knee up and forward
+    (9, (-11, 10), -8),  # reaching for the floor
+    (10, (-12, 6), -18),
+]
+
+
+def foot_at(frame):
+    f = frame % JOG_N
+    (f0, a, pa), (f1, b, pb) = next((k0, k1) for k0, k1 in zip(FOOT_PATH, FOOT_PATH[1:]) if k0[0] <= f <= k1[0])
+    t = (f - f0) / (f1 - f0)
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), pa + (pb - pa) * t
+
+
+JB = lambda z: (-14, -17, z)  # the ball, out to his right and in front
+jog_hand = lambda z, up=9.3: add(JB(z), (-0.3, 4.2, up))
+JOG_KEYS = {f: {} for f in range(JOG_N + 1)}
+for f in range(JOG_N + 1):  # the feet, a frame at a time along the path (the left foot half a stride behind)
+    (ry, rz), rp = foot_at(f)
+    (ly, lz), lp = foot_at(f + JOG_N / 2)
+    JOG_KEYS[f].update(footR=("lin", (-6, ry, rz)), pitchR=("lin", rp), footL=("lin", (6, ly, lz)), pitchL=("lin", lp))
+for f, k in {
+    # A bouncy jog. Hips: lowest just after each foot lands, highest as it pushes off, and over the foot he's
+    # on; they turn with the leading leg while his shoulders turn and tip the other way. His free arm pumps
+    # (forward as his right leg goes back), his head nods a beat behind his body, and the ball comes up to
+    # his hip and is driven down again in time with his right foot.
+    0: dict(pelvis=(0, 0, -3.5), pelvis_rot=(9, 10, 0), spine=(14, -15, -2), head=(-18, 6, 1), handL=(13, -14, 38), elbL=(18, 60, 30), elbR=(-18, 60, 34),
+            kneeR=(-8, -60, 18), kneeL=(8, -60, 18), toeR=4, toeL=4, ball=JB(BALL_R + 0.2), handR=jog_hand(16, 12.5), palmR=palm_down(52), palmL=LOOSE_L,
+            shrugR=-3, shrugL=5),
+    1: dict(pelvis=(-1.5, 0, -6.5), head=(-20, 5, 1)),
+    1.5: dict(palmR=palm_down(8)),
+    2.5: dict(pelvis=(-1.5, 0, -4), pelvis_rot=(8, 0, 0), spine=(12, 0, 3), handL=(16, -3, 31), shrugR=2, shrugL=1),
+    3: dict(ball=("out", JB(26)), handR=jog_hand(26), palmR=palm_down(-14), head=(-15, 0, 0)),
+    4: dict(pelvis=(-0.5, 0, -0.5)),
+    5: dict(pelvis=(0, 0, -3.5), pelvis_rot=(9, -10, 0), spine=(14, 13, 2), head=(-18, -5, -1), handL=(16.5, 9, 30), ball=JB(30), handR=jog_hand(30), palmR=palm_down(0),
+            shrugR=6, shrugL=-2),
+    6: dict(pelvis=(1.5, 0, -6.5), head=(-20, -4, -1)),
+    7: dict(ball=JB(27), handR=jog_hand(27), palmR=palm_down(18)),
+    7.5: dict(pelvis=(1.5, 0, -4), pelvis_rot=(8, 0, 0), spine=(13, 0, -3), handL=(16, -3, 31), shrugR=2, shrugL=1),
+    8: dict(head=(-15, 0, 0)),
+    8.5: dict(handR=jog_hand(17, 11.5), palmR=palm_down(38), ball=("in", JB(17))),
+    9: dict(pelvis=(0.5, 0, -0.5)),
+    10: dict(pelvis=(0, 0, -3.5), pelvis_rot=(9, 10, 0), spine=(14, -15, -2), head=(-18, 6, 1), handL=(13, -14, 38), ball=("lin", JB(BALL_R + 0.2)), handR=jog_hand(16, 12.5), palmR=palm_down(52),
+             shrugR=-3, shrugL=5),
+}.items():
+    JOG_KEYS.setdefault(f, {}).update(k)
+JOG = dict(n=JOG_N, fps=12, loop=True, keys=JOG_KEYS)
+
+# Between the shot and the dribble (the game plays release, recover, start, dribble). Recover: he lands,
+# sinks a little and brings both hands down in front, ready for the ball. Start: the ball is in his hands
+# and goes down into the dribble's first frame. Each begins exactly where the one before ends.
+READY_BALL = (-9, -15, 27)
+READY = dict(**DRIBBLE_BASE, pelvis=(0, 2, -5), pelvis_rot=(6, 0, 0), spine=(10, -3, 1), head=(-12, 2, 0), shrugR=0, shrugL=0, lift=0, pitchR=0, pitchL=0,
+             handR=add(READY_BALL, (-6, 4, 9)), handL=add(READY_BALL, (10, 5.5, 4.5)), palmR=grip((-6, 4, 9), (0.1, -1, 0)), palmL=grip((10, 5.5, 4.5), (0, -1, 0)))
+RECOVER = dict(n=7, keys={
+    0: {**pose_at(RELEASE, 6), "ball": None},
+    3: dict(pelvis=(0, 2, -6.5), pelvis_rot=(8, 0, 0), spine=(12, -1, 0), head=(-10, 1, 0), handR=(-13, -12, 38), elbR=(-18, 60, 34), handL=(13, -9, 30),
+            elbL=(15, 60, 34), shrugR=0, shrugL=0, kneeR=(-20, -60, 18), kneeL=(20, -60, 18)),
+    6: {**READY, "ball": None},
+})
+START = dict(n=6, fps=12, keys={
+    0: {**READY, "ball": READY_BALL},
+    6: {k: (v[1] if isinstance(v, tuple) and len(v) == 2 and isinstance(v[0], str) else v) for k, v in DRIBBLE["keys"][0].items()},  # the dribble's first frame
+})
+# Standing with the ball before a game, facing you: both hands on it at his waist, feet wide, breathing. A slow
+# loop (8 frames at 4 a second): his chest rises, his shoulders lift a touch, the ball rides up and down with
+# them, and his weight drifts from one foot to the other. Only this one view: the game shows it for every
+# direction until he turns to the hoop.
+IDLE_BALL = (0, -16, 31.5)
+IDLE_POSE = dict(**STANCE, kneeR=(-20, -60, 18), kneeL=(20, -60, 18), elbR=(-20, 30, 30), elbL=(20, 30, 30), pelvis=(0, 1, -3), pelvis_rot=(3, 0, 0), spine=(5, 0, 0),
+                 head=(-5, 0, 0), shrugR=0, shrugL=0, lift=0, pitchR=0, pitchL=0, **two_hands(IDLE_BALL))
+IDLE = dict(n=8, fps=4, loop=True, dirs=("f",), keys={
+    0: IDLE_POSE,
+    2: dict(pelvis=(0.5, 1, -3.4), head=(-5, 1, 0)),
+    4: dict(pelvis=(0.4, 1, -3.8), spine=(6.5, 0, 0), shrugR=3, shrugL=3, head=(-6, 0, 0), **two_hands(add(IDLE_BALL, (0, -0.4, 1.2)))),
+    6: dict(pelvis=(-0.5, 1, -3.4), head=(-5, -1, 0)),
+    8: IDLE_POSE,
+})
+# Turning to the hoop: from that stand, his whole body comes round to the way he's going to face (the root turns
+# through the move, the short way), while he drops into his dribbling crouch and takes the ball in his right
+# hand. It ends exactly on the dribble's first frame. His head leads the turn; his shoulders follow.
+TURN = dict(n=7, turning=True, keys={
+    0: IDLE_POSE,
+    2: dict(head=(-7, 10, 0), spine=(7, 4, 0)),
+    3: dict(**two_hands((-7, -16.5, 32)), pelvis=(0, 1.5, -4)),
+    6: {k: (v[1] if isinstance(v, tuple) and len(v) == 2 and isinstance(v[0], str) else v) for k, v in DRIBBLE["keys"][0].items()},  # the dribble's first frame
+})
+MOVES = {"idle": IDLE, "turn": TURN, "dribble": DRIBBLE, "jog": JOG, "gather": GATHER, "jump": JUMP, "release": RELEASE, "recover": RECOVER, "start": START}
+
+# ---------------------------------------------------------------- camera, light and passes
+cam_data = bpy.data.cameras.new("cam")
+cam_data.type = "ORTHO"
+cam_data.ortho_scale = max(FW, FH) * U  # one render pixel is one art pixel
+cam = bpy.data.objects.new("cam", cam_data)
+scene.collection.objects.link(cam)
+scene.camera = cam
+el = math.radians(ELEVATION)
+cam_up, cam_back = Vector((0, math.sin(el), math.cos(el))), Vector((0, -math.cos(el), math.sin(el)))
+# the root (0, 0, 0) lands on FOOT, a pixel corner
+cam.location = cam_up * ((FOOT[1] - FH / 2) * U) + Vector(((FW / 2 - FOOT[0]) * U, 0, 0)) + cam_back * CAM_DIST
+cam.rotation_euler = (math.radians(90 - ELEVATION), 0, 0)
+
+sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+scene.collection.objects.link(sun)
+sun.data.energy = 1.0
+sun.data.angle = 0  # a point of light: hard shadow edges
+sun.rotation_euler = SUN.to_track_quat("-Z", "Y").to_euler()
+world = bpy.data.worlds.new("world")
+world.use_nodes = True
+for n in world.node_tree.nodes:
+    if n.type == "BACKGROUND":
+        n.inputs["Strength"].default_value = 0
+scene.world = world
+
+
+def node_material(name, build):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(build(nt), out.inputs["Surface"])
+    return m
+
+
+def data_nodes(nt):
+    """Red and green from the mesh's "bake" colours (material and body part), blue the depth."""
+    attr = nt.nodes.new("ShaderNodeAttribute")
+    attr.attribute_name = "bake"
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    camd = nt.nodes.new("ShaderNodeCameraData")
+    rng = nt.nodes.new("ShaderNodeMapRange")
+    rng.inputs["From Min"].default_value, rng.inputs["From Max"].default_value = DEPTH
+    comb = nt.nodes.new("ShaderNodeCombineColor")
+    emit = nt.nodes.new("ShaderNodeEmission")
+    nt.links.new(attr.outputs["Color"], sep.inputs["Color"])
+    nt.links.new(camd.outputs["View Z Depth"], rng.inputs["Value"])
+    nt.links.new(sep.outputs["Red"], comb.inputs["Red"])
+    nt.links.new(sep.outputs["Green"], comb.inputs["Green"])
+    nt.links.new(rng.outputs["Result"], comb.inputs["Blue"])
+    nt.links.new(comb.outputs["Color"], emit.inputs["Color"])
+    return emit.outputs["Emission"]
+
+
+def light_nodes(nt):
+    d = nt.nodes.new("ShaderNodeBsdfDiffuse")
+    d.inputs["Color"].default_value = (1, 1, 1, 1)
+    return d.outputs["BSDF"]
+
+
+PASS = {"data": node_material("pass_data", data_nodes), "light": node_material("pass_light", light_nodes)}
+scene.render.engine = "CYCLES"
+scene.cycles.device = "CPU"
+scene.cycles.samples = 1
+scene.cycles.use_adaptive_sampling = False
+scene.cycles.use_denoising = False
+scene.cycles.pixel_filter_type = "BOX"
+scene.cycles.filter_width = 0.01  # the smallest: each pixel is one ray through its middle, so no smoothing
+scene.cycles.max_bounces = 0
+scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = FW * SS, FH * SS, 100
+scene.render.film_transparent = True
+scene.render.use_persistent_data = False
+scene.view_settings.view_transform = "Raw"
+scene.view_settings.look = "None"
+scene.render.image_settings.file_format = "PNG"
+scene.render.image_settings.color_mode = "RGBA"
+scene.render.image_settings.color_depth = "8"
+scene.render.image_settings.compression = 15
+
+
+def screen(p):
+    """A point of the world (Blender units), in art pixels of the frame."""
+    v = world_to_camera_view(scene, cam, p)
+    return [round(v.x * FW, 2), round((1 - v.y) * FH, 2)]
+
+
+def FACE_YAW():
+    """Degrees his face is turned from straight at the camera: below 0 looking to the left of the screen."""
+    m = rig.matrix_world @ PB["head"].matrix @ PB["head"].bone.matrix_local.inverted()
+    f = m.to_3x3() @ Vector((0, -1, 0))
+    return round(math.degrees(math.atan2(f.x, -f.y)), 1)
+
+
+def shoot(name, pose, facing):
+    lift = apply(pose, facing)
+    bpy.context.view_layer.update()
+    for kind, mat in PASS.items():
+        bpy.context.view_layer.material_override = mat
+        scene.render.filepath = os.path.join(OUT, f"{name}_{kind}.png")
+        bpy.ops.render.render(write_still=True)
+    w = lambda bone, tail=False: screen(rig.matrix_world @ (PB[bone].tail if tail else PB[bone].head))
+    face = rig.matrix_world @ PB["head"].matrix @ PB["head"].bone.matrix_local.inverted() @ (FACE * U)
+    head_m = rig.matrix_world @ PB["head"].matrix @ PB["head"].bone.matrix_local.inverted()
+    look = cam.matrix_world.to_3x3() @ Vector((0, 0, -1))
+    feats = {}
+    for fname, at in FEATURES.items():
+        at = Vector(at)
+        out = Vector(((at.x - SKULL_C.x) / SKULL_R.x ** 2, (at.y - SKULL_C.y) / SKULL_R.y ** 2, (at.z - SKULL_C.z) / SKULL_R.z ** 2)).normalized()
+        feats[fname] = [*screen(head_m @ (at * U)), round(-(head_m.to_3x3() @ out).normalized().dot(look), 3)]  # (x, y, how much it faces the camera)
+    crown = head_m @ (Vector((0, -0.5, 72.5)) * U)  # the middle of his head, where a drawn one goes
+    fwd = head_m.to_3x3() @ Vector((0, -1, 0))
+    drawn = {"head_at": screen(crown), "head_depth": round((world_to_camera_view(scene, cam, crown).z - CAM_DIST) / U, 2), "head_up": round(math.degrees(math.asin(max(-1, min(1, fwd.normalized().z)))), 1)}
+    info = {**drawn, "lift": lift, "face": screen(face), "face_yaw": FACE_YAW(), "features": feats, "root": screen(rig.matrix_world @ PB["root"].head), "handR": w("hand.R", True), "handL": w("hand.L", True),
+            "head": w("head", True), "ball": None if ball.hide_render else screen(ball.matrix_world.translation), "ball_r": BALL_R}
+    return info
+
+
+rig.scale = (SIZE, SIZE, SIZE)
+meta = {"frame": [FW, FH], "foot": list(FOOT), "ss": SS, "mats": {n: [MAT_ID[n], MATS[n][0], MATS[n][1]] for n in MATS}, "parts": PARTS,
+        "depth_px": [(d - CAM_DIST) / U for d in DEPTH], "dirs": DIRS, "frames": {}, "moves": {}}
+if WHAT in ("rigtest", "all"):
+    for name, pose in TESTS.items():
+        for d, facing in ((d, DIRS[d]) for d in TEST_DIRS):
+            meta["frames"][f"test-{name}-{d}"] = shoot(f"test-{name}-{d}", pose, facing)
+if WHAT == "capcheck":
+    # How close his hands, forearms and the ball come to the cap in every frame of every move (art pixels of
+    # clear space; below 0 they pass through it). Looking at frames misses this; measuring doesn't.
+    cap.hide_render = cap.hide_viewport = False
+    worst = {}
+    for name, move in MOVES.items():
+        for f in range(move["n"]):
+            p = pose_at(move, f)
+            apply(p, 0)
+            bpy.context.view_layer.update()
+            to_cap = cap.matrix_world.inverted()
+            def clear(world, radius):
+                ok, at, _n, _i = cap.closest_point_on_mesh(to_cap @ world)
+                return ((cap.matrix_world @ at) - world).length / (U * SIZE) - radius
+            gaps = {}
+            for side in "LR":
+                a, b, c = (rig.matrix_world @ v for v in (PB[f"lower_arm.{side}"].head, PB[f"hand.{side}"].head, PB[f"hand.{side}"].tail))
+                gaps["hand" + side] = min(clear(b.lerp(c, t), 2.6) for t in (0, 0.5, 1, 1.5))
+                gaps["arm" + side] = min(clear(a.lerp(b, t), 2.6) for t in (0.25, 0.5, 0.75))
+            if p.get("ball") is not None:
+                gaps["ball"] = clear(ball.matrix_world.translation, BALL_R)
+            for side in "LR":  # (and how far short of where it's keyed each hand falls: over 0, the key is out of his reach)
+                if p.get("ball") is not None:  # (only while he holds the ball: a follow-through reaches on purpose)
+                    gaps["reach" + side] = 3 - (PB[f"hand.{side}"].head - PB[f"ik_hand.{side}"].head).length / U
+            for k, v in gaps.items():
+                if v < worst.get((name, k), (9e9,))[0]:
+                    worst[(name, k)] = (round(v, 1), f)
+    for (name, k), (v, f) in sorted(worst.items()):
+        if k.startswith("reach"):
+            if v < 2.5:
+                print(f"capcheck {name} hand{k[-1]}: keyed {round(3 - v, 1)} px out of his reach at frame {f}")
+        elif v < 3:
+            print(f"capcheck {name} {k}: {v} px clear at frame {f}" + ("  THROUGH THE CAP" if v < 0 else ""))
+    print("capcheck done: closest", min(v for (_n, k), (v, _f) in worst.items() if not k.startswith("reach")))
+if WHAT == "heads":  # his head from every side, standing: seconds to bake, for working on his face and hair
+    for d, facing in DIRS.items():
+        meta["frames"][f"head-{d}"] = shoot(f"head-{d}", dict(**STANCE, handR=(-15, -1, 28), handL=(15, -1, 28)), facing)
+if WHAT in ("moves", "all"):
+    for name, move in MOVES.items():
+        meta["moves"][name] = {"n": move["n"], "fps": move.get("fps"), "loop": move.get("loop", False)}
+        for d, facing in DIRS.items():
+            if d not in move.get("dirs", DIRS):
+                continue
+            for f in range(move["n"]):
+                turn = smooth(f / (move["n"] - 1)) if move.get("turning") else 1  # (a turning move starts facing you and ends facing this way)
+                meta["frames"][f"{name}-{d}-{f}"] = shoot(f"{name}-{d}-{f}", pose_at(move, f), (-180 if d == "b" else facing) * turn)
+json.dump(meta, open(os.path.join(OUT, f"frames-{WHAT}.json"), "w"), indent=1)
+
+# ---------------------------------------------------------------- kid.blend: the moves as keyframes, to open and look at
+if WHAT in ("moves", "all") and SS == 1:
+    bpy.context.view_layer.material_override = None
+    start = 1
+    for name, move in MOVES.items():
+        scene.timeline_markers.new(name, frame=start)
+        for f in range(move["n"]):
+            apply(pose_at(move, f), DIRS["fl"])
+            for b in PB:
+                b.keyframe_insert("location", frame=start + f)
+                b.keyframe_insert("rotation_euler", frame=start + f)
+            ball.keyframe_insert("location", frame=start + f)
+            ball.keyframe_insert("hide_render", frame=start + f)
+            ball.keyframe_insert("hide_viewport", frame=start + f)
+        start += move["n"]
+    scene.frame_start, scene.frame_end = 1, start - 1
+    scene.render.fps = 24
+    refs = os.path.join(OUT, "..", "ref")  # Orson's frames behind the camera, to pose against by eye
+    for fname in sorted(os.listdir(refs)) if os.path.isdir(refs) else []:
+        if fname.startswith("orson-dribble-fl"):
+            cam_data.show_background_images = True
+            bg = cam_data.background_images.new()
+            bg.image = bpy.data.images.load(os.path.join(refs, fname))
+            bg.alpha = 0.5
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "kid.blend"))
+print("baked", len(meta["frames"]), "frames to", OUT)
