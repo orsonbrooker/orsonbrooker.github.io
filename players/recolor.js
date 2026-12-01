@@ -63,9 +63,17 @@ export function useDrawnKids() {
   basesList = null;
 }
 
+let hiddenBodies = [];
+/** Leaves these bodies out of the list: ones behind a flag that's off (shared/flags.js `bodies`). Call before loadBases. */
+export function hideBodies(ids) {
+  hiddenBodies = ids;
+  basesList = null;
+}
+
 export function loadBases(root = "/") {
   basesList ??= fetch(`${root}assets/characters/bases/index.json`)
     .then((r) => r.json())
+    .then((list) => list.filter((b) => !hiddenBodies.includes(b.id)))
     .then((list) => (drawnKids ? list.map((b) => (b.video && DRAWN_KIDS[b.id] ? { id: b.id, name: b.name, pronoun: b.pronoun, ...DRAWN_KIDS[b.id] } : b)) : list));
   return basesList;
 }
@@ -131,10 +139,13 @@ export function loadBase(full, root = "/", size = null, progress = null) {
   return loaded.get(key);
 }
 
+/** The move a body's card shows: its own card pose if its sheet has one (a kid baked from 3D), else the idle. */
+export const cardAnim = (b) => (b.meta.frames.card ? "card" : "idle");
+
 // A still picture's worth of a body: its first frame of `anim` as a loaded base of its own, so drawing
 // it (recolor) reads only that frame's pixels, never the whole sheet's. A card on the builder's wall.
 // `src`: a loaded base, or one whose colour map is still an image (`regionsImg`).
-export function stillOf(src, anim = "idle") {
+export function stillOf(src, anim = cardAnim(src)) {
   const f = src.meta.frames[anim][0];
   const [x, y, w, h] = f;
   const atlas = document.createElement("canvas");

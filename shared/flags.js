@@ -27,6 +27,12 @@ export const FLAGS = Object.freeze([
     name: "Layered players",
     hides: "Builder players drawn on Orson's moving body with a head of their own (once a body has a head made for it). Off, they keep their hand-drawn sheet.",
   },
+  {
+    key: "baked",
+    name: "Baked kid",
+    hides: "A builder body baked from our own 3D kid (tools/art3d/): pixel art, turning all the way round, his number on his jersey, and a cap as gear with ?gear=cap. A proof, not ready for players.",
+    bodies: ["baked"],
+  },
   { key: "freeplay", name: "Free play", hides: "Free play (move around and shoot from anywhere): its card on Choose a game.", modes: ["free"] },
 ]);
 

@@ -23,6 +23,7 @@ frame. The rules below each exist to avoid one of those, or something that cost 
 | The kid: model, rig, moves, camera, passes | `tools/art3d/bake_kid.py` (run by Blender) |
 | Shading, outlines, his face, check sheets, GIFs, the game's sheet | `tools/art3d/bake_toon.py` |
 | Run it | `sh tools/art3d/bake.sh head <work-dir> [reference.png] [cap]` (his head from 8 sides, 2 seconds)<br>`sh tools/art3d/bake.sh all <work-dir> [id] [cap]` (everything, about a minute, packed into `assets/characters/<id>`) |
+| An item of gear as a layer | `sh tools/art3d/bake.sh gear <work-dir> [id]` (after `all`) |
 | Does he shoot as well as Orson? | `node tools/dev/play_as.mjs "<game url>?debug" "<name>" timed 70` |
 
 Work files go outside the repo (`/Users/lukebrooker/Documents/Work/Shootaround/bake-proof/`). Blender is
@@ -147,6 +148,12 @@ asking Luke. The character needs an entry in `assets/characters/index.json` firs
   the shot. Stills looked fine while the ball and both hands were going through the brim.
 - **Under a cap little hair shows:** a close shell, only below the rim (the back and behind his ears), and no
   loose locks. His full hair pushing out under it was too much.
+- **An item is a layer, not a second kid.** `sh tools/art3d/bake.sh gear <work-dir> [id]` bakes him again wearing
+  it and keeps only what changes in each frame (`gear_layer` in `bake_toon.py`): the item's pixels (greys, tinted
+  with the player's colour), the body pixels it hides, and the bits of him that look different under it (flat
+  hair under a cap), marked with their body region so they recolour. It goes in
+  `assets/characters/gear/<item>/<id>.*`; his own frames are packed with room for it. It prints how many pixels
+  changed below his head: more than a handful means the item changed his body.
 - Body-hugging items (socks, sleeves, trim, stripes) are painted on.
 - Made-up brands only, never real logos.
 
@@ -177,12 +184,11 @@ second kid, not by copying the script.
 ## Not built yet
 
 - A faster run (it uses the jog) and a spin (one standing frame).
-- Gear as its own layer per body in the format `players/gear.js` reads: the cap is baked into a second
-  sheet (`baked-cap`).
 - Smaller copies for phones (`tools/pixelart/sheet_sizes.py`).
-- A place in the builder's bodies list (`assets/characters/bases/index.json`), behind a flag: the recolour test
-  (1 Dec) added him only inside a test browser. As a builder body he recolours, takes a shorts colour and gets
-  his number; a pixel sheet with a number isn't kept on the device (`players/built.js`), so it's built each time.
+- The builder shows him (flag `baked`, `?flags=baked`) but its preview scales him up smooth, his card is a
+  big head, and there's no number in the preview or cap in its Gear tab: `?gear=cap` on the game puts it on.
+  A pixel sheet with a number isn't kept on the device (`players/built.js`), so it's built each time.
+- More gear than the cap, and the second kid `baked-cap` taken out once Luke has seen the cap as gear.
 - Twist bones are in the skeleton but nothing drives them. No lag on head or hair.
 - A kid per file (above).
 

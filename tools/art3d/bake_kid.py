@@ -807,7 +807,7 @@ START = dict(n=6, fps=12, keys={
 IDLE_BALL = (0, -16, 31.5)
 IDLE_POSE = dict(**STANCE, kneeR=(-20, -60, 18), kneeL=(20, -60, 18), elbR=(-20, 30, 30), elbL=(20, 30, 30), pelvis=(0, 1, -3), pelvis_rot=(3, 0, 0), spine=(5, 0, 0),
                  head=(-5, 0, 0), shrugR=0, shrugL=0, lift=0, pitchR=0, pitchL=0, **two_hands(IDLE_BALL))
-IDLE = dict(n=8, fps=4, loop=True, dirs=("f",), keys={
+IDLE = dict(n=8, fps=4, loop=True, dirs=("f", "fl"), keys={  # (fl: only for his card in the builder, where every body stands that way)
     0: IDLE_POSE,
     2: dict(pelvis=(0.5, 1, -3.4), head=(-5, 1, 0)),
     4: dict(pelvis=(0.4, 1, -3.8), spine=(6.5, 0, 0), shrugR=3, shrugL=3, head=(-6, 0, 0), **two_hands(add(IDLE_BALL, (0, -0.4, 1.2)))),

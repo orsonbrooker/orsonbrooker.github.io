@@ -19,13 +19,14 @@ import { fillIcons, icon } from "../ui/icons.js";
 import { ballFrame, ballPicture, makeBallSprites } from "../engine/draw.js";
 import { buyBall, hasProgress, onProgress, owns, progress, refreshProgress, useBall } from "../progress.js";
 import { BALL_STYLES, DEFAULT_BALL, ballStyle } from "../shared/shop.js";
-import { paletteSwapSliced } from "../players/pixelkit.js";
-import { loadTwin, prepareBuilt } from "../players/built.js";
+import { paletteSwapSliced, regionFaceLayersSteps } from "../players/pixelkit.js";
+import { kitOf, loadTwin, prepareBuilt } from "../players/built.js";
 import { Stale, runSliced } from "../players/slices.js";
 import { GEAR, SLOTS, gearParam, itemArt, loadGear, madeFor, readyGear, wearGearSliced } from "../players/gear.js";
 import { stretchedReleases, stretchFrame } from "../players/stretch.js";
 import { NORMAL } from "../shared/rules.js";
-import { DEFAULT_TEAM, loadBase, loadBases, loadStill, myPlayers, PALETTES, PARTS, pickSize, recolor, recolorSliced, saveMyPlayer, teamPicked, useDrawnKids } from "../players/recolor.js";
+import { cardAnim, DEFAULT_TEAM, loadBase, loadBases, loadStill, myPlayers, PALETTES, PARTS, pickSize, recolor, recolorSliced, saveMyPlayer, teamPicked, useDrawnKids, hideBodies } from "../players/recolor.js";
+import { FLAGS } from "../shared/flags.js";
 import { KIT_PARTS, kitColours, myTeams, newTeam, saveMyTeams, TEAMS } from "../players/teams.js";
 import { isOfficialTeam } from "../shared/teams.js";
 import { changeTeam, joinTeam, keptTeam, keptTeams, leaveTeam, listedTeams, myTeam, refreshTeams, setMyTeam } from "../players/community.js";
@@ -45,6 +46,8 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 // Kids from video aren't out until their flag is on (shared/flags.js). Until then Curly and Buns are
 // their drawn bodies, and there's no Body tab (only kids from video change size).
+// (bodies behind a flag that's off aren't in the list)
+hideBodies(FLAGS.filter((f) => f.bodies && !flagOn(f.key)).flatMap((f) => f.bodies));
 if (!flagOn("videokids")) {
   useDrawnKids();
   $("tab-body").remove();
@@ -187,6 +190,7 @@ const wall = $("bases");
 const cards = new Map(); // base id -> { base, button, canvas, loaded, frames: Map(frame -> canvas) }
 const CARD_W = 120;
 const CARD_H = 170;
+const PIXEL_CARD = 3; // a pixel-art body's card is this many times finer
 const CARD_SCALE = 0.6; // card pixels per full-sheet pixel, about (cardFrame)
 
 // The look a card shows: colours and size, without the number and team name (too small to read).
@@ -197,7 +201,7 @@ const HEIGHT_ROOM = 0.08; // how much taller the tallest setting makes a kid, ro
 
 // How tall a body stands: the drawn rows of its first idle frame, feet to the top of the hair.
 function standingHeight(b) {
-  const [x, y, w, h] = b.meta.frames.idle[0];
+  const [x, y, w, h] = b.meta.frames[cardAnim(b)][0];
   const c = el("canvas", { width: w, height: h });
   const g = c.getContext("2d", { willReadFrequently: true });
   g.drawImage(b.atlasImg, x, y, w, h, 0, 0, w, h);
@@ -217,21 +221,26 @@ function standingHeight(b) {
 // `cache` until the colours change.
 function cardFrame(b, i, cache) {
   if (cache.has(i)) return cache.get(i);
-  const f = b.meta.frames.idle[i];
+  const f = b.meta.frames[cardAnim(b)][i];
   const [x, y, w, h, ox, oy] = f;
   const art = recolor(b, { ...colours, number: "", teamName: "" }, [x, y, w, h]);
   const held = b.meta.balls?.[`${x},${y}`];
   const sized = b.video ? stretchFrame(art, [0, 0], b.regionsData, f, build, { ball: held }) : { canvas: art, w, h, dx: 0, dy: 0, ball: held };
-  const c = el("canvas", { width: CARD_W, height: CARD_H });
+  // (pixel art, a kid baked from 3D: a whole number of pixels to each of its own, never smoothed, on a card
+  // PIXEL_CARD times finer so that whole number still fills it)
+  const pixel = !!b.meta.pixel;
+  const K = pixel ? PIXEL_CARD : 1;
+  const c = el("canvas", { width: CARD_W * K, height: CARD_H * K });
   const g = c.getContext("2d");
-  g.imageSmoothingEnabled = true;
+  g.imageSmoothingEnabled = !pixel;
   g.imageSmoothingQuality = "high";
   // Room for the tallest player standing, feet on the card's floor.
   // Every character the same standing height on its card (kids from video are drawn at a different
   // scale from the hand-drawn bodies), with room above for the tallest size.
   b.standing ??= standingHeight(b); // (in that sheet's own pixels: sizes differ)
-  const s = (CARD_H - 12) / (1 + HEIGHT_ROOM) / b.standing;
-  const at = [CARD_W / 2 + (ox - sized.dx) * s, CARD_H - 5 + (oy - sized.dy) * s];
+  const fit = (K * (CARD_H - 12)) / (1 + HEIGHT_ROOM) / b.standing;
+  const s = pixel ? Math.max(1, Math.floor(fit)) : fit;
+  const at = [(K * CARD_W) / 2 + (ox - sized.dx) * s, K * (CARD_H - 5) + (oy - sized.dy) * s].map((v) => (pixel ? Math.round(v) : v));
   if (sized.ball) {
     const d = 2 * sized.ball[2] * s * 1.04;
     g.drawImage(ball(sized.ball), at[0] + sized.ball[0] * s - d / 2, at[1] + sized.ball[1] * s - d / 2, d, d);
@@ -265,8 +274,8 @@ function paintCard(card, i = 0) {
   const b = chosen ? current : card.loaded;
   if (!b) return;
   const g = card.canvas.getContext("2d");
-  g.clearRect(0, 0, CARD_W, CARD_H);
-  g.drawImage(chosen ? cardFrame(b, i % b.meta.frames.idle.length, chosenFrames.frames) : cardFrame(b, 0, card.frames), 0, 0);
+  g.clearRect(0, 0, card.canvas.width, card.canvas.height);
+  g.drawImage(chosen ? cardFrame(b, i % b.meta.frames[cardAnim(b)].length, chosenFrames.frames) : cardFrame(b, 0, card.frames), 0, 0);
   if (chosen) card.bar.hidden = true;
 }
 
@@ -308,7 +317,7 @@ setInterval(() => {
 
 function setupWall() {
   for (const base of bases) {
-    const c = el("canvas", { width: CARD_W, height: CARD_H, className: "card-art" });
+    const c = el("canvas", { width: CARD_W * (base.baked ? PIXEL_CARD : 1), height: CARD_H * (base.baked ? PIXEL_CARD : 1), className: base.baked ? "card-art pixel-art" : "card-art" });
     const bar = loadingBar(`Loading ${base.name}`);
     bar.classList.add("card-loading");
     bar.set(null); // (sliding while it waits its turn, then filling as it loads)
@@ -1170,9 +1179,11 @@ async function paintNow() {
     if (before && !before.stretch && before.img !== d2.img) letGo(before.img, d2.img); // a drawn body's sheet before
   } else {
     const img = await recolorSliced(body, cols, undefined, { keep: true, wanted });
+    // (a kid baked from 3D: his number and team name on the chest patches his sheet carries, as in the game)
+    const prints = body.meta.faces ? await runSliced(regionFaceLayersSteps(body.meta, img.pixels, body.regionsData, { ...body.colours, ...cols }, kitOf(cols, body.meta)), wanted) : null;
     img.pixels = null;
     const before = sheet;
-    sheet = { meta: body.meta, img, prints: null };
+    sheet = { meta: body.meta, img, prints };
     if (before && !before.stretch && before !== dressedFor?.dressed) letGo(before.img, sheet.img);
     for (const f of before?.stretch?.frames.values() ?? []) letGo(f.img);
   }
@@ -1297,7 +1308,8 @@ function draw(now) {
   // stand in the middle, and a shot flies on up to the stage's edge.
   const dpr = canvas.width / Math.max(1, canvas.clientWidth);
   const tallest = 520 * res;
-  const s = Math.max(0.05, Math.min((canvas.height - 26 * dpr) / tallest, 1.3 * dpr * (0.6 / res)));
+  const fitS = Math.max(0.05, Math.min((canvas.height - 26 * dpr) / tallest, 1.3 * dpr * (0.6 / res)));
+  const s = meta.pixel ? Math.max(1, Math.floor(fitS)) : fitS; // (pixel art: whole screen pixels to each of its own)
   const groundX = canvas.width / 2;
   const groundY = Math.min(canvas.height - 14 * dpr, canvas.height / 2 + (tallest * s) / 2);
   // The pose changes about a dozen times a second, the screen 60: draw only when something on the stage
@@ -1311,7 +1323,7 @@ function draw(now) {
   ctx.beginPath();
   ctx.ellipse(groundX, groundY, 70 * s * res, 22 * s * res, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingEnabled = !meta.pixel;
   ctx.imageSmoothingQuality = "high";
   const at = [Math.round(groundX + ox * s), Math.round(groundY + oy * s)];
   // a kid from video holds the game's own ball, drawn behind them

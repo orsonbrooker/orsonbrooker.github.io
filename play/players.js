@@ -15,13 +15,16 @@ import { Progress, loadImage } from "../engine/download.js";
 import { load, save } from "../engine/storage.js";
 import { ANIM_FPS, JUMP_APEX, JUMP_FRAME_TIME, player } from "../play/state.js";
 import { buildPlayer, loadHeads } from "../players/layered.js";
-import { paletteSwapSliced } from "../players/pixelkit.js";
+import { paletteSwapSliced, regionFaceLayersSteps } from "../players/pixelkit.js";
 import { kitOf, loadBuilt, loadTwin, partsOf, twinPrints } from "../players/built.js";
-import { breather } from "../players/slices.js";
-import { DEFAULT_TEAM, gameScale, loadBase, loadBases, loadStill, myPlayers, pickSize, pixelsSliced, recolor, recolorSliced, sized, stillOf, thumbnail, useDrawnKids } from "../players/recolor.js";
+import { breather, runSliced } from "../players/slices.js";
+import { DEFAULT_TEAM, gameScale, loadBase, loadBases, loadStill, myPlayers, pickSize, pixelsSliced, recolor, recolorSliced, sized, stillOf, thumbnail, useDrawnKids, hideBodies } from "../players/recolor.js";
+import { FLAGS } from "../shared/flags.js";
 
 // Kids from video and their gear aren't out until their flags are on (shared/flags.js): until then
 // Curly and Buns play with their drawn bodies.
+// (bodies behind a flag that's off aren't in the list)
+hideBodies(FLAGS.filter((f) => f.bodies && !flagOn(f.key)).flatMap((f) => f.bodies));
 if (!flagOn("videokids")) useDrawnKids();
 
 const PLAYERS_API = `${API}/players`;
@@ -67,9 +70,15 @@ function toCanvas(img) {
 // number, teamName }. `twin`: the twin already loading.
 async function withKit(meta, img, entry, colours = {}, twin) {
   const parts = partsOf(colours);
-  if (meta.prints || meta.faces) {
+  if ((meta.prints || meta.faces) && meta.palette) {
     const c = await paletteSwapSliced(img, meta, parts, kitOf(colours));
     return { meta, img: Object.assign(c, { prints: c.printLayers }) };
+  }
+  if (meta.faces && meta.regionsFile) {
+    // a kid baked from 3D (tools/art3d/), as he was baked: his number on the chest patches his sheet carries
+    const [regionsData, pixels] = await Promise.all([loadImage(meta.regionsFile, new Progress()).then((r) => pixelsSliced(r)), pixelsSliced(img)]);
+    const prints = await runSliced(regionFaceLayersSteps(meta, pixels, regionsData, meta.colours, kitOf(colours)));
+    return { meta, img: Object.assign(toCanvas(img), { prints }) };
   }
   if (meta.printsFrom) {
     const [prints, regions] = await Promise.all([twinPrints(meta, colours, twin), Object.keys(parts).length ? loadImage(meta.regionsFile, new Progress()) : null]);

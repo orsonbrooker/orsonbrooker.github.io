@@ -423,10 +423,70 @@ def check(src, out, dirs="fl,br"):
 
 
 # ---------------------------------------------------------------- the game's sheet
-def pack(src, out, cid="baked"):
-    """sprites.webp, regions.png and sprites.json, laid out like a kid from video's sheet."""
+def gear_layer(kid, worn, placed, out, item, cid):
+    """An item of gear as its own layer over the kid's sheet (players/gear.js): what changes in each frame when
+    he's baked wearing it. <item>/<id>.webp is its pixels (a tinted part's are greys: its light and shade),
+    <id>.png says what each is (red: 1 for the item, which takes the player's colour; blue: the body region of
+    a pixel of him that shows differently under it, like flat hair under a cap; green: the body's own pixel
+    here is hidden), <id>.json where each frame's piece is. `placed`: frame name -> (sheet x, y, left, top)."""
+    ids = {n: i for i, (n, _r, _c) in worn.mats.items()}
+    tinted = [ids[n] for n in ("gear1", "gear2") if n in ids]
+    lum = lambda rgb: 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
+    ref = float(lum(np.array(worn.ramps[ids["gear1"]](3.0), float)))
+    pieces, frames, x, y, rowh, wide, stray = [], {}, 0, 0, 0, 0, 0
+    for name, (sx, sy, l, t) in placed.items():
+        body, _region, _owner = kid.frame(name)
+        art, region, owner = worn.frame(name)
+        diff = (body != art).any(axis=2)
+        if not diff.any():
+            continue
+        ys, xs = np.nonzero(diff)
+        stray += int((ys > kid.meta["frames"][name]["head"][1] + 34).sum())  # (changes below his head: there should be none)
+        t0, b0, l0, r0 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+        a, d = art[t0:b0, l0:r0].copy(), diff[t0:b0, l0:r0]
+        is_item = np.isin(owner[t0:b0, l0:r0], tinted) & d & (a[..., 3] > 0)
+        grey = np.clip(np.rint(lum(a[..., :3].astype(float)) * 150 / ref), 0, 255).astype(np.uint8)
+        a[is_item, 0] = a[is_item, 1] = a[is_item, 2] = grey[is_item]
+        a[~d] = 0
+        part = np.zeros((*d.shape, 4), np.uint8)
+        part[..., 0] = is_item
+        part[..., 1] = np.where(d, 255, 0)
+        part[..., 2] = np.where(d & ~is_item & (a[..., 3] > 0), region[t0:b0, l0:r0], 0)
+        part[..., 3] = np.where(d, 255, 0)
+        w, h = int(r0 - l0), int(b0 - t0)
+        if x + w > 1024:
+            x, y, rowh = 0, y + rowh + 1, 0
+        frames[f"{sx},{sy}"] = [x, y, int(w), int(h), int(l0 - l), int(t0 - t)]
+        pieces.append((x, y, a, part))
+        x += w + 1
+        rowh, wide = max(rowh, h), max(wide, x)
+    sheet = np.zeros((y + rowh, wide, 4), np.uint8)
+    parts = np.zeros((y + rowh, wide, 4), np.uint8)
+    for px, py, a, part in pieces:
+        sheet[py:py + a.shape[0], px:px + a.shape[1]] = a
+        parts[py:py + a.shape[0], px:px + a.shape[1]] = part
+    d = os.path.join(out, item)
+    os.makedirs(d, exist_ok=True)
+    Image.fromarray(sheet).save(os.path.join(d, f"{cid}.webp"), lossless=True, exact=True)
+    Image.fromarray(parts).save(os.path.join(d, f"{cid}.png"), optimize=True)
+    json.dump({"refs": {"gear1": 150, "gear2": 150}, "frames": frames}, open(os.path.join(d, f"{cid}.json"), "w"), separators=(",", ":"))
+    import hashlib
+    stamp = hashlib.sha1(b"".join(open(os.path.join(d, f"{cid}.{e}"), "rb").read() for e in ("webp", "png", "json"))).hexdigest()[:8]
+    index = os.path.join(out, "index.json")
+    made = json.load(open(index))
+    made.setdefault(item, {})[cid] = stamp
+    open(index, "w").write(json.dumps(made, indent=1) + "\n")
+    print(f"gear {item}: {len(frames)} frames, layer {wide} x {y + rowh}, {stray} changed pixels below his head")
+
+
+def pack(src, out, cid="baked", *gear):
+    """sprites.webp, regions.png and sprites.json, laid out like a kid from video's sheet. `gear`: item=<moves-dir>
+    for each item baked on him (bake.sh gear): its layer goes in assets/characters/gear, and his frames are
+    packed with room for it."""
     os.makedirs(out, exist_ok=True)
     kid = Kid(src)
+    worn = {g.split("=")[0]: Kid(g.split("=")[1]) for g in gear}
+    placed = {}
     fx, fy = kid.meta["foot"]
     frames, cells, faces, x, y, rowh, wide = {}, [], {}, 0, 0, 0, 0
     shorts_id = next((i for i, (n, _r, _c) in kid.mats.items() if n == "shorts"), -1)
@@ -439,6 +499,10 @@ def pack(src, out, cid="baked"):
             for f in range(info["n"]):
                 rgba, region, owner = kid.frame(f"{move}-{d}-{f}")
                 l, t, r, b = Image.fromarray(rgba).getbbox()
+                for w in worn.values():  # (room for what he wears: a cap's brim reaches past his hair)
+                    wl, wt, wr, wb = Image.fromarray(w.frame(f"{move}-{d}-{f}")[0]).getbbox()
+                    l, t, r, b = min(l, wl), min(t, wt), max(r, wr), max(b, wb)
+                placed[f"{move}-{d}-{f}"] = (x if x + r - l <= MAX_W else 0, y if x + r - l <= MAX_W else y + rowh + 1, l, t)
                 if x + r - l > MAX_W:
                     x, y, rowh = 0, y + rowh + 1, 0
                 frames[f"{move}-{d}"].append([x, y, r - l, b - t, l - fx, t - fy])
@@ -474,6 +538,8 @@ def pack(src, out, cid="baked"):
     for name in ("turn", "dribble", "gather", "jump", "release", "jog", "run", "recover", "start"):
         frames[name] = frames[f"{name}-fl"]
     frames["idle"] = frames.pop("idle-f")  # he stands facing you whichever way he'll turn
+    if "idle-fl" in frames:
+        frames["card"] = frames.pop("idle-fl")  # the builder's card: standing a little side on, like the drawn bodies
     frames["spin"] = [frames["idle"][0]]
     res = 0.2  # 5 court pixels to an art pixel, like the other pixel sheets
     # Where the ball leaves his hands, from his feet, in court pixels: the ball on the hand bone in the
@@ -507,6 +573,16 @@ def pack(src, out, cid="baked"):
             c.update(atlas=f"assets/characters/{cid}/sprites.webp?v={stamp('sprites.webp')}", meta=f"assets/characters/{cid}/sprites.json?v={stamp('sprites.json')}",
                      thumb=f"assets/characters/{cid}/thumb.webp?v={stamp('thumb.webp')}", pixels=int(sheet.shape[0] * sheet.shape[1]))
     open(index, "w").write(json.dumps(roster, indent=1) + "\n")
+    # the same kid as a builder body (assets/characters/bases/index.json), if he's listed there
+    bases_at = os.path.join(REPO, "assets", "characters", "bases", "index.json")
+    bases = json.load(open(bases_at))
+    for b in bases:
+        if b["id"] == cid:
+            b.update(atlas=f"assets/characters/{cid}/sprites.webp?v={stamp('sprites.webp')}", meta=f"assets/characters/{cid}/sprites.json?v={stamp('sprites.json')}",
+                     regions=meta["regionsFile"], thumb=f"assets/characters/{cid}/thumb.webp?v={stamp('thumb.webp')}", colours=colours)
+    open(bases_at, "w").write(json.dumps(bases, indent=1) + "\n")
+    for item, w in worn.items():
+        gear_layer(kid, w, placed, os.path.join(REPO, "assets", "characters", "gear"), item, cid)
     print("sheet", sheet.shape[1], "x", sheet.shape[0], "release", offsets)
     Image.fromarray(sheet).save(os.path.join(src, "..", "sheet-preview.png"))
 

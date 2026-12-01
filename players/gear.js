@@ -239,6 +239,49 @@ function paint(layer, piece, tints, d, w, h, px, py) {
 }
 
 /**
+ * Gear on a kid baked from 3D (tools/art3d/, bake.sh gear), put on before the colours: a loaded base
+ * (players/recolor.js) with each item's pieces in its sheet and region map, so recolouring then does his
+ * hair under a cap like the rest of him. A baked layer's part map also says, in blue, which body region a
+ * pixel of him belongs to; his frames already have room for the item, so nothing is repacked.
+ */
+export function* patchGearSteps(loaded, worn, colours) {
+  if (!worn.length) return loaded;
+  const { width: W, height: H } = loaded.regionsData;
+  const c = Object.assign(document.createElement("canvas"), { width: W, height: H });
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(loaded.atlasImg, 0, 0);
+  const data = g.getImageData(0, 0, W, H);
+  const regions = new ImageData(new Uint8ClampedArray(loaded.regionsData.data), W, H);
+  const rects = new Map();
+  for (const list of Object.values(loaded.meta.frames)) for (const f of list) rects.set(`${f[0]},${f[1]}`, f);
+  for (const layer of worn) {
+    const tints = tintsOf(layer, colours);
+    const part = layer.part.data, pw0 = layer.part.width, art = layer.art.data;
+    for (const [key, [fx, fy]] of rects) {
+      const piece = layer.meta.frames[key];
+      if (!piece) continue;
+      const [ax, ay, pw, ph, dx, dy] = piece;
+      hide(layer, piece, data.data, W, H, fx + dx, fy + dy);
+      paint(layer, piece, tints, data.data, W, H, fx + dx, fy + dy);
+      for (let y = 0; y < ph; y++)
+        for (let x = 0; x < pw; x++) {
+          const i = ((ay + y) * pw0 + ax + x) * 4;
+          const tx = fx + dx + x, ty = fy + dy + y;
+          if (part[i + 1] < 128 || tx < 0 || ty < 0 || tx >= W || ty >= H) continue;
+          const o = (ty * W + tx) * 4;
+          const on = art[i + 3] >= 128;
+          regions.data[o] = on ? part[i + 2] : 0;
+          regions.data[o + 1] = 0;
+          regions.data[o + 3] = on ? 255 : 0;
+        }
+      yield;
+    }
+  }
+  g.putImageData(data, 0, 0);
+  return { ...loaded, atlasImg: c, regionsData: regions };
+}
+
+/**
  * The sheet with the gear on. sheet: { meta, img, prints, regions } (regions: the region map's
  * ImageData, at the sheet's places); worn: from loadGear(); colours: the player's (each item takes the
  * ones its entry names). Returns the same shape, repacked, with the prints drawn in.

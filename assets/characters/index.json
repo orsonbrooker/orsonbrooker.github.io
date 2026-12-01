@@ -23,10 +23,10 @@
   "id": "baked",
   "name": "Baked kid",
   "pronoun": "he",
-  "atlas": "assets/characters/baked/sprites.webp?v=6c2f914c",
-  "meta": "assets/characters/baked/sprites.json?v=2629dda0",
+  "atlas": "assets/characters/baked/sprites.webp?v=a7c44ca8",
+  "meta": "assets/characters/baked/sprites.json?v=a4d61f3e",
   "thumb": "assets/characters/baked/thumb.webp?v=fd1ae8bf",
-  "pixels": 2029848
+  "pixels": 2212444
  },
  {
   "id": "baked-cap",

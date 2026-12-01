@@ -6,6 +6,8 @@
 #                                                                  (about a minute), packed into assets/characters/<id>
 #   sh tools/art3d/bake.sh capcheck <work-dir>                     how close his hands, arms and the ball come to the cap in
 #                                                                  every frame (art pixels; below 0 they pass through it)
+#   sh tools/art3d/bake.sh gear <work-dir> [character id]          after `all`: bakes him again in his cap and packs the cap as
+#                                                                  a gear layer over his sheet (assets/characters/gear/cap/<id>.*)
 # The character must already have an entry in assets/characters/index.json (id, name, pronoun); `all` fills in its
 # files and stamps. Needs Blender (/Applications/Blender.app) and uv (pillow and numpy come from its cache).
 set -e
@@ -18,6 +20,11 @@ blender() { "$BL" -b --factory-startup -P tools/art3d/bake_kid.py -- "$@" 2>&1 |
 toon() { uv run --offline --with pillow --with numpy python3 tools/art3d/bake_toon.py "$@"; }
 if [ "$what" = capcheck ]; then
   "$BL" -b --factory-startup -P tools/art3d/bake_kid.py -- "$W/capcheck" capcheck 1 cap 2>&1 | grep "capcheck\|Error\|Traceback"
+elif [ "$what" = gear ]; then
+  id=${3:-baked}
+  rm -rf "$W/moves-cap"
+  blender "$W/moves-cap" moves 1 cap
+  toon pack "$W/moves" "$R/assets/characters/$id" "$id" "cap=$W/moves-cap"
 elif [ "$what" = head ]; then
   ref=$3; cap=$4
   [ "$ref" = cap ] && { ref=; cap=cap; }

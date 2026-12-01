@@ -8,7 +8,7 @@ import { flagOn } from "../flags.js";
 import { regionFeet } from "../engine/draw.js";
 import { Progress, loadImage } from "../engine/download.js";
 import { isKept, keepPlayer, keptPlayer } from "../play/kept.js";
-import { gearParam, gearStamps, loadGear, readyGear, wearGearSliced } from "./gear.js";
+import { gearParam, gearStamps, loadGear, patchGearSteps, readyGear, wearGearSliced } from "./gear.js";
 import { paletteSwapSliced, regionFaceLayersSteps } from "./pixelkit.js";
 import { DEFAULT_TEAM, gameScale, loadBase, loadBases, pickSize, recolorSliced, sized } from "./recolor.js";
 import { stretchSheetSliced } from "./stretch.js";
@@ -71,13 +71,13 @@ function gearOf(base, entry) {
 // of each gear layer.
 async function keyOf(base, entry, size, gear) {
   const files = sized(base, size);
-  return { size: files.size, sheets: [files.atlas, files.meta, files.regions], base: base.colours, colours: entry.colours, build: entry.build, gear: base.video ? await gearStamps(base.id, gear, "/", files.size) : {} };
+  return { size: files.size, sheets: [files.atlas, files.meta, files.regions], base: base.colours, colours: entry.colours, build: entry.build, gear: base.video || base.baked ? await gearStamps(base.id, gear, "/", files.size) : {} };
 }
 
 /** A builder player ({ base, colours, build, gear }) at a sheet size, ready to draw: kept from before, or built now. */
 export async function loadBuilt(entry, size, progress, { keepNow = false } = {}) {
   const base = (await loadBases()).find((b) => b.id === entry.base);
-  const gear = base.video ? gearOf(base, entry) : {};
+  const gear = base.video || base.baked ? gearOf(base, entry) : {};
   const key = await keyOf(base, entry, size, gear);
   const kept = await keptPlayer(key);
   performance.mark(kept ? "player-kept" : "player-built"); // (verify perf reports which)
@@ -97,10 +97,13 @@ async function build(base, entry, gear, size, progress) {
   if (!base.video) {
     // (with where the shoes are, from the region map: a kept copy has no region map, and guessing from the
     // pixels puts the shoe fire in the wrong place)
-    const img = await recolorSliced(loaded, entry.colours);
-    // (a kid baked from 3D says where his chest is in each frame: his number and name go on a layer over it)
-    if (loaded.meta.faces) img.prints = await runSliced(regionFaceLayersSteps(loaded.meta, img.pixels, loaded.regionsData, { ...base.colours, ...entry.colours }, kitOf(entry.colours, loaded.meta)));
-    return { meta: { ...loaded.meta, feet: await runSliced(feetFromSteps(loaded.regionsData, loaded.meta.frames)) }, img };
+    // (a kid baked from 3D wears his gear before he's coloured: patchGearSteps)
+    const all = { ...base.colours, ...entry.colours };
+    const dressed = base.baked ? await runSliced(patchGearSteps(loaded, await loadGear(base.id, gear, "/", loaded.size).catch(() => []), all)) : loaded;
+    const img = await recolorSliced(dressed, entry.colours);
+    // (and says where his chest is in each frame: his number and name go on a layer over it)
+    if (loaded.meta.faces) img.prints = await runSliced(regionFaceLayersSteps(loaded.meta, img.pixels, dressed.regionsData, all, kitOf(entry.colours, loaded.meta)));
+    return { meta: { ...loaded.meta, feet: await runSliced(feetFromSteps(dressed.regionsData, loaded.meta.frames)) }, img };
   }
   const [prints, worn] = await Promise.all([twinPrints(loaded.meta, entry.colours), loadGear(base.id, gear, "/", loaded.size).catch(() => [])]);
   const img = await recolorSliced(loaded, partsOf(entry.colours));
@@ -126,6 +129,6 @@ export async function prepareBuilt(entry) {
   const base = (await loadBases()).find((b) => b.id === entry.base);
   if (!base) return;
   const size = pickSize(base, gameScale(courtWidth()));
-  if (await isKept(await keyOf(base, entry, size, base.video ? gearOf(base, entry) : {}))) return; // ready already
+  if (await isKept(await keyOf(base, entry, size, base.video || base.baked ? gearOf(base, entry) : {}))) return; // ready already
   await loadBuilt(entry, size, null, { keepNow: true });
 }
