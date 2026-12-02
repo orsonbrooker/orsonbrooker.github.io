@@ -3,6 +3,11 @@ name: flow-images
 description: Make game art in Luke's Google Flow project (Shootaround) on this Mac with agent-browser — repaint a video kid's hair, ball or gear in key colours on grids of their frames, start frames for new kids' videos, heads, courts — then bring the images back, check them and build them. Use when Luke asks to make or remake art with Flow / Nano Banana, or to add gear to a kid.
 ---
 
+> **2 Dec 2026:** kids from video (except Orson) and their gear were retired; players and gear are now baked
+> from 3D (the `bake-player` skill). The parts below about repainting a kid's hair, ball or gear, and the tools
+> they name (`key_hair.py`, `ball_key.py`, `gear_key.py`, `tidy_regions.py`), are history. Flow is still used
+> for courts, props and reference drawings.
+
 # Making art in Google Flow
 
 Luke's Flow project **Shootaround** (flow.google.com) holds the game's references and past generations.

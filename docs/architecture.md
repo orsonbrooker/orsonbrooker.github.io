@@ -63,8 +63,8 @@ flowchart LR
   sites are never touched (so feature flags, `/api/flags`, always come from the server, or the copy
   `flags.js` kept). After the title screen the game asks it to keep every player's and builder body's
   sheets, at the size this device draws them, and the announcer's and sounds' clips, so any player can be
-  chosen offline. Only what's out is kept ahead: the lists already follow the flags (drawn Curly and Buns
-  until `videokids`, Orson's old art until `orsonvideo`), and gear and heads are only fetched when worn. A score from an offline game says
+  chosen offline. Only what's out is kept ahead: the lists already follow the flags (Orson's old art until
+  `orsonvideo`, the baked kid only with `baked`), and gear is only fetched when worn. A score from an offline game says
   "Scores need the internet." instead of sending.
 
 ```mermaid
@@ -105,7 +105,7 @@ flowchart LR
 | Leaderboard | `leaderboard.js` | Start tokens, the end-of-round board, sending scores, the board and player cards. |
 | Sound | `audio.js`, `phrases.js`, `assets/voice/`, `assets/sfx/` | Music that builds, synthesised effects, recorded bounces, a sneaker squeak and footsteps (`tools/build_sfx.py` packs `art/sfx/`), announcer clips (device voice as fallback); lines about the player in he and she versions. |
 | Effects | `fx.js`, `effects/`, `vendor/pixelfx/` | Chunky pixel effects layer over the court. |
-| Players | `assets/characters/`, `players/recolor.js`, `players/builder.js`, `players/built.js`, `players/pixelkit.js`, `players/stretch.js`, `players/slices.js` | Built-in sprites; builder bodies recoloured from region maps; sheets made from video (Orson): which way he faces the hoop from each spot (`faceHoop()` in `play/players.js`), his number and team name warped onto a face on his jersey (`pixelkit.js`). The work over a whole sheet (recolouring, the number, gear, height and build) is written once as steps (`slices.js`) and run either straight through or a slice of about 25 ms at a time with the page let in between, so a phone never freezes on a body, a colour or Play; the same code either way, so the same pixels. A builder player made ready for the game (`built.js`) is shared by the game and the builder, which makes it ahead while the kid is still choosing. Sprite sheets decode to ImageBitmaps, off the main thread (`loadImage` in `engine/download.js`). |
+| Players | `assets/characters/`, `players/recolor.js`, `players/builder.js`, `players/built.js`, `players/pixelkit.js`, `players/gear.js`, `players/slices.js` | Built-in sprites; builder bodies recoloured from region maps; sheets made from video (Orson): which way he faces the hoop from each spot (`faceHoop()` in `play/players.js`), his number and team name warped onto a face on his jersey (`pixelkit.js`). The work over a whole sheet (recolouring, the number, gear, height and build) is written once as steps (`slices.js`) and run either straight through or a slice of about 25 ms at a time with the page let in between, so a phone never freezes on a body, a colour or Play; the same code either way, so the same pixels. A builder player made ready for the game (`built.js`) is shared by the game and the builder, which makes it ahead while the kid is still choosing. Sprite sheets decode to ImageBitmaps, off the main thread (`loadImage` in `engine/download.js`). |
 | Shared UI | `ui/` | Nav (the site bar on every page but the game), icons, styled dialogs, form helpers. |
 | Ideas widget | `feedback/` | The "Got an idea?" button on each page. |
 | Server address | `api.js` | Where the API is: this site's `/api`, the local Worker on localhost, or the live site from the iOS app. |
@@ -259,13 +259,12 @@ Terms used across the code:
   or 1 (0 is the body as drawn). Sent with the player (`build`), kept in the `players` table's `height` and
   `bulk` (null when none was sent) and returned as `build` (or null) by `GET /api/players`, so an approved
   player is the same size for everyone; own players keep it on the device.
-- **Builder** (`players/`): four tabs under a preview that stays on screen: *Character* (skin and hair
-  colour, with every body below as a card in those colours and size, so kids compare them before picking),
-  *Body* (height and build, for kids made from video), *Team* (`players/teams.js`: the teams everyone has,
+- **Builder** (`players/`): three tabs under a preview that stays on screen: *Character* (skin and hair
+  colour, with every body below as a card in those colours, so kids compare them before picking),
+  *Team* (`players/teams.js`: the teams everyone has,
   Kings first, and community teams, below; each has a home and an away kit of jersey, shorts and trim; plus
-  the player's number) and *Gear* (shoe colour, and the shop's ball styles
-  through `progress.js`: owned ones are picked straight away, others are tried on in a kid from video's hands
-  with Buy or Cancel covering the gear). *Done* opens a sheet with
+  the player's number) and *Gear* (shoe colour, and what a kid baked from 3D can wear; the shop's ball styles are in the code but
+  hidden, since no builder body holds a ball of its own to try one on). *Done* opens a sheet with
   the nickname and "Play now" (nothing is sent, so no robot check); under it, "Send to Orson" opens the step that sends them to Orson, and only then loads Turnstile. The cards load every body in the background. Own players have an edit pencil in the game's picker:
   `/players/?edit=<id>` loads them (body, colours, team and kit, number, size) and saving keeps their id, even
   under a new name; one already sent (`sent` in the save) is told that sending again sends the new look. A send carries the own
@@ -543,17 +542,14 @@ the ones switched on or off, and which idea each delivers. A flag with no row is
   game's links drop the query; `?flags=server` ends it), whatever the server has on, and `?debug` turns on all of them unless it has a `?flags=` of its own
   (`?debug&flags=none` is test mode with everything off); the server still refuses what they'd send.
 - **Server:** the Worker refuses a score, a preview or coins for a mode whose flag is off
-  (`requireModeOut`), a builder player with a hidden body (`requireBodyOut`), and a player with a size while
-  `videokids` is off. It reads the table at most every 10 s per isolate.
+  (`requireModeOut`), a builder player with a hidden body (`requireBodyOut`), and a player with a size (no
+  body changes size). It reads the table at most every 10 s per isolate.
 
 The flags now:
 - `threepoint` (the 3-point contest) and `freeplay` (Free play): their cards, tabs and help.
-- `videokids` (Curly and Buns from video, with their sizes, shirt prints and jogging): off,
-  `useDrawnKids()` in `players/recolor.js` gives them their earlier drawn bodies and the builder has no Body tab.
-- `gear` (what kids from video wear; only shows with `videokids`).
+- `gear` (what kids baked from 3D wear: a cap so far; only shows with `baked`).
 - `orsonvideo` (Orson from video, with turning, jogging between shots and picking the dribble back up): off,
   `loadRoster()` in `play/players.js` gives him `assets/sprites.webp`, his earlier art.
-- `layered` (builder bodies on Orson's moving body, `players/layered.js`).
 - `baked` (the kid baked from our own 3D model, `tools/art3d/`): Orson is drawn as him (`loadRoster()` gives Orson
   the `baked` entry's sheet, which is never a player of its own), and so is the builder body Spiky
   (`useBakedKid()`: the `baked` entry in the bodies list has `as: "spiky"` and takes Spiky's place). Off, both are
@@ -561,8 +557,8 @@ The flags now:
   on patches the bake wrote (`faces`).
 
 Jogging between shots, facing the hoop from each side and the extra moves aren't flagged on their own: the
-game only does them when the player's sheet has those moves (`canJog()`, `hasMove()`), so with `videokids`
-and `orsonvideo` off every player moves as before. To retire a flag once something is out for good, take out
+game only does them when the player's sheet has those moves (`canJog()`, `hasMove()`), so with `orsonvideo`
+and `baked` off every player moves as before. To retire a flag once something is out for good, take out
 its checks, then its entry. Anything a flag reveals that scores or shows on a card still follows
 `FEATURE_FROM` in `worker/src/scores.ts`: it counts from when it went live.
 
@@ -765,124 +761,59 @@ flowchart LR
   so black hair keeps its curls and blonde stays blonde. Skin, kit and shoes keep the plain scaling, which
   leaves eyes and freckles drawn on the skin as they are.
 
-### Layered players
+### Kids baked from 3D
 
-Builder players move like Orson by sharing his body: his pixel-art frames with his head taken off, plus
-a head per style, at a build (taller or shorter, bulkier or thinner). A head is drawn in ten views: five
-facings (front, front-right, right, back-right, back; the left ones are flipped), each normal and looking
-up (used in the jump and release of a shot).
-
-```mermaid
-flowchart LR
-  PX["orson-pixel/"] --> RIG["tools/pixelart/rig.py"]
-  RIG --> BODY["rig/: body.png (no head)<br/>rig.json: head spot, facing, looking up, per frame"]
-  RIG --> T["art/heads/template-orson.png<br/>(the guide for new heads)"]
-  H["art/heads/head-&lt;style&gt;.png<br/>16:9, 2 rows of 5 views on green"] --> HT["tools/pixelart/heads.py"]
-  HT --> HS["heads/&lt;style&gt;.png + index.json"]
-  BODY & HS --> L["players/layered.js<br/>in the browser: body + head + build"]
-  L --> K["players/pixelkit.js<br/>colours, number, team name"]
-```
-
-- **Which players:** a builder body whose id has a head in `assets/characters/heads/index.json` becomes
-  layered (`loadBuiltPlayers()` in `play/players.js`); the others keep their hand-drawn sheet. So a head
-  replaces a body as soon as it's built. `?head=<style>&height=&bulk=` (each -1 to 1) tries one on Orson.
-- **Putting one together** happens once when the player loads: each frame is copied into a cell with room
-  round it (so long hair isn't cut off), rows added or taken between neck and feet and columns across the
-  middle for the build, the head drawn under the body (his shoulders, arms and the ball stay in front), and
-  the jersey faces moved to match. About 7 MB in memory per player (Orson's full-detail sheet is about
-  100 MB), and a fraction of a second.
-- **Taking his head off:** his hair, and the skin joined to it under his hair without crossing a line
-  (his face), inside a head-sized circle and the head's usual shape for that view. A raised arm or hand
-  by his face is drawn with a line between, so it stays, and is drawn in front of the new head.
-- **Heads' placement:** each view's square sits at a fixed offset from the middle of his hair (from a
-  guide frame per view); a new head is lined up by its neck with Orson's in the same view.
-- **Heads' colours:** hair and skin become the rig's palette slots, shaded with the same share of each
-  tone as Orson's own head in that view, so they recolour and shade like the body. Shading browns his art
-  shares with the ball are folded into skin and hair (`fold_into_parts()` in `rig.py`).
-- **Build** is looks only: the jump, timing and scoring are the same for everyone.
-
-### Kids from video
-
-The builder's Curly and Buns bodies are kids made from their own videos, like Orson (`art/video/curly.json`,
-`buns.json`; `curly-detail/`, `buns-detail/`). Their entry in `assets/characters/bases/index.json` has
-`video: true` and a `card` (the frame and square for their card picture). The other bodies stay hand-drawn
-until each has its videos. Until the `videokids` flag is on (see Feature flags), the builder and the game use
-Curly's and Buns' earlier drawn bodies instead (`assets/characters/bases/curly/`, `buns/`).
+The way new players and gear are made (`tools/art3d/`, the `bake-player` skill). A kid is a file of numbers
+(`tools/art3d/kids/<id>.py`: colours, build, head, hair); `bake_kid.py` models him in Blender, rigs and poses
+him, and renders two passes a frame; `bake_toon.py` turns them into shaded, outlined pixel art.
 
 ```mermaid
 flowchart LR
-  V["7 videos per kid"] --> B["video_body.py"] --> T["tidy_regions.py<br/>skin edges, the ball's shades"]
-  G["grids of their frames<br/>repainted by Flow:<br/>hair, then ball, in magenta"] --> H["key_hair.py"] & K["ball_key.py"]
-  T --> H --> K --> S["sheet: hair at a mid-tone (meta.art),<br/>held ball cut out (meta.balls)"]
-  S --> C["check_regions.py --fix"] --> VB["video_bases.py<br/>bodies list: sheet, card, thumb"]
-  VB --> SM["sheet_sizes.py<br/>smaller sizes: sheet, regions, gear"]
+  K["kids/&lt;id&gt;.py<br/>numbers"] --> B["bake_kid.py (Blender)<br/>model, rig, moves, 8 directions"]
+  B --> T["bake_toon.py<br/>toon shading, outlines, face"]
+  T --> S["assets/characters/&lt;id&gt;/<br/>sheet, region map, sprites.json"]
+  B -- "again, wearing an item" --> G["gear layer<br/>assets/characters/gear/&lt;item&gt;/&lt;kid&gt;"]
 ```
 
-- **Sheet sizes** (`<kid>-detail/sprites@<size>.*`, `gear/<item>/<kid>@<size>.*` stamped in
-  `gear/index@<size>.json`, the index entry's `sizes`, `pixels` and `maxPixels`): the same frames at `small`
-  (2/3) and, for a sheet too big for an iOS canvas with gear and the biggest build (Curly, Buns), `medium`:
-  the largest fraction (its `frac`) whose sheet still fits there. `maxPixels` is each sheet's worst case,
-  the canvas `wearGear()` then `stretchSheet()` make from it with every gear item on and height and bulk at
-  their most, worked out exactly from its meta, region map and gear layouts. Made by
-  `sheet_sizes.py` at the end of `video_bases.py` (and of `gear_key.py` for a layer), so they never go
-  stale. A size is only used where it loses nothing: `pickSize()` in `players/recolor.js` takes `k`, the
-  screen pixels per full-sheet pixel where it's drawn, and picks the smallest size whose pixels aren't drawn
-  enlarged (scale >= k), else full. The game works `k` out from its court's canvas (`gameScale()`; a full
-  sheet pixel is 1/0.6 court pixels; `COURT_ZOOM` for a court drawn bigger) and checks again when the court
-  is resized (`recheckSheet()`); the builder from its preview (`previewScale()`), its cards always small. On
-  iOS a canvas holds at most 16.7 megapixels, so there a sheet whose `maxPixels` can't fit takes the largest
-  size that can; `npm run check` fails if any sheet iOS could load is over. `meta.fullRes` keeps the full sheet's `res`. `?small`, `?medium` and `?full` try a size.
-- **Building a player** (`loadBuilt()` in `play/players.js`, `repaint()` in the builder) works on pixels
-  already on the CPU: `recolor()` leaves its `ImageData` on its canvas for `wearGear()`, and print layers
-  and region canvases are `willReadFrequently`, because drawing a GPU canvas into a CPU one reads the whole
-  sheet back each time. Picker and leaderboard faces recolour only their card frame (`thumbnail()`), never
-  the whole sheet. The shoes for the fire are found per frame when first needed (`feetIn()` in
-  `engine/draw.js`), from the region map, or `meta.feet` on a stretched sheet.
+- **So far:** one kid, `baked`, behind the `baked` flag: Orson is drawn as him, and so is the builder's Spiky
+  (his entry in `assets/characters/bases/index.json` has `baked: true` and `as: "spiky"`). The other nine
+  builder bodies are still hand-drawn sheets, and Orson without the flag is still his sheet from video.
+- **The sheet** is true pixel art (`meta.pixel`, 5 court pixels to an art pixel), small enough that it needs
+  no smaller copies for phones. Its region map marks skin, hair, jersey, team and shoes in red and his shorts
+  in green (`shortsMap`), so they recolour like any builder body.
+- **Number and team name** print on chest and back patches the bake wrote for each frame (`faces` in
+  `sprites.json`; `regionFaceLayersSteps` in `players/pixelkit.js`), on a layer finer than the art.
+- **Gear** (`content/gear.json`) is a layer over the kid, never part of the body: he's baked again wearing the
+  item and only what changes is kept (the item's pixels, the body pixels it hides, and bits of him that look
+  different under it). `patchGearSteps` in `players/gear.js` puts worn items into his sheet and region map
+  before he's recoloured. Picked in the builder's Gear tab (only items `ready` for that kid; the `gear` flag);
+  `?gear=cap` tries one.
+- **Moves:** idle, turn, dribble, run, gather, jump, release, recover, start, in 8 directions. The game uses
+  the extra moves when a sheet has them (`canJog()`, `hasMove()` in `play/players.js`).
+
+### Sheets of every kind
+
+- **Sheet sizes** (the roster entry's `sizes`, `pixels`, `maxPixels`; made by `tools/pixelart/sheet_sizes.py`
+  at the end of `video_bases.py`): Orson's sheet from video also comes at `small` (2/3). A size is only used
+  where it loses nothing: `pickSize()` in `players/recolor.js` takes `k`, the screen pixels per full-sheet
+  pixel where it's drawn, and picks the smallest size whose pixels aren't drawn enlarged, else full. The game
+  works `k` out from its court's canvas (`gameScale()`) and checks again when the court is resized
+  (`recheckSheet()`). On iOS a canvas holds at most 16.7 megapixels; `npm run check` fails if any sheet iOS
+  could load is over. `?small` and `?full` try a size.
+- **Orson's number and team name** come from his pixel twin's jersey faces (`printsFrom`,
+  `assets/characters/orson-pixel/`), placed per frame by `video_body.py`.
+- **The held ball:** where a sheet has `meta.balls` (Orson from video), the game draws its own ball in his
+  hands, behind his fingers (`drawPlayer()` in `play/scene.js`), so the shop's ball styles show. A drawn or
+  baked body's ball is part of its art.
+- **Building a player** (`loadBuilt()` in `players/built.js`, `repaint()` in the builder) works on pixels
+  already on the CPU. Picker and leaderboard faces recolour only their card frame (`thumbnail()`), never the
+  whole sheet. The shoes for the fire are found per frame from the region map (`feetIn()` in `engine/draw.js`).
 - **Boot** shows the title while the chosen player's sheet loads (`playerReady` in `game.js`); choosing a
   player waits for it, and only the latest one asked for is used.
-- **Hair** is stored at a mid-tone with full light and shade, whatever colour the video drew it, so any
-  hair colour recolours cleanly; `meta.art.hair` tells `recolor()` the stored colour differs from the kid's
-  own. It comes from Flow repainting the hair in shaded magenta on 24-frame grids (free images).
-- **The held ball** is the game's own ball: `meta.balls` gives each frame's ball (centre and radius, in the
-  frame), cut out of the body and drawn behind it (`drawPlayer()` in `play/scene.js`), so the shop's ball
-  styles show in their hands and fingers stay in front. Where Flow moved the ball when repainting it, the
-  cut goes on the frame's own ball instead (its colours learnt from the kid's other frames), and a frame
-  Flow left unpainted beside one holding the ball is cut too, so the ball never switches between the drawn
-  one and the game's.
-- **Number and team name** come from the pixel twin's jersey faces (`printsFrom`), placed per frame by
-  `video_body.py`: the back's number a set share of the way from shoulders to shorts (a config's
-  `face_rows`), a turned move's print moved onto the chest (`face_x`), and a frame whose chest the ball
-  hides takes its neighbour's face, so the print doesn't blink.
-- **Size:** `players/stretch.js` doubles or drops rows between the jersey's top and the feet and columns
-  across the jersey (6% taller or shorter, 10% wider or slimmer at the ends), with the number, team name and
-  held ball moved to match. Saved with the player on the device (`build` in `shared/save.js`).
-- **Gear** (`content/gear.json`: shoes, head, face, jersey, arms and legs items) is a layer over the kid,
-  never part of the body. Flow paints one item per pass onto grids of the kid's frames (greyed shoes and
-  shorts, the ball painted back in, from `gear_key.py grids`), its main part in shaded magenta and a second
-  colour in shaded bright blue; `gear_key.py build` turns that into `assets/characters/gear/<item>/<kid>`:
-  the item's pixels per frame (packed), a part map (gear1, gear2, recoloured from light and shade like
-  hair, in the player colours the item names) and the body pixels it hides (hair under a hat).
-  `players/gear.js` puts the worn items on the recoloured sheet before height and build, growing frames
-  where an item reaches outside them. Items behind the held ball are cut where the ball is; arm items go
-  over it; jersey prints go over stripes and under a hoodie. Saved with the player (`gear` in
-  `shared/save.js`), picked in the builder's Gear tab ("What you wear", only items made for that kid,
-  listed in `assets/characters/gear/index.json`); `?gear=beanie,stripes` tries items in the builder and
-  the game.
-- Each grid Flow paints holds whole moves (`frame_grids.py --moves`), and a finished grid of the same item
-  goes with every prompt as a look reference, so an item can't change shape within a move. A frame Flow
-  didn't paint borrows the item from the closest frame facing the same way. Hats hide the hair above them
-  (`"hides": "hair"`), so Buns' buns go under a cap or beanie.
-- **Kept between visits** (`play/kept.js`): building a builder player in their colours, gear and size takes
-  seconds on a phone, so the finished sheet (number and team name drawn in, as a PNG: WebP changes a video
-  kid's soft edges) and its frame list go in Cache Storage (`built-players`, the newest 6). The builder makes
-  and keeps it ahead (`prepareBuilt` in `players/built.js`, a moment after the last change; Play waits for
-  one that's nearly done), so the game finds it ready. It's named by a hash of the sheet size and that size's
-  sheets' stamps, the colours, build, gear (with each layer's stamp, from that size's gear index) and the code that
-  builds players (filled in by `vite.config.js`), with keys in a fixed order so either page names it the same. The frame list carries where the feet are in every frame
-  (from the region map, if not stretched), so a kept player needs no region map. A later visit decodes that
-  one image off the main thread instead of downloading and building.
-- **Moves:** their sheets add `start` (picking the dribble back up) and `recover` (arms down after a shot),
-  which the game uses when a sheet has them (`hasMove()` in `play/players.js`).
+- **Kept between visits** (`play/kept.js`): a finished builder player's sheet and frame list go in Cache
+  Storage (`built-players`, the newest 6), named by a hash of the sheets' stamps, the colours, the gear and the
+  code that builds players. The builder makes it ahead (`prepareBuilt` in `players/built.js`), so the game
+  finds it ready. A pixel sheet with a number layer is built each time instead (the layer is finer than the art).
 
 ## How work gets from a session to live
 

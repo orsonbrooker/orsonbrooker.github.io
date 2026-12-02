@@ -1,5 +1,5 @@
-// A builder player made ready for the game: their body's sheet in their colours, with (for a kid from
-// video) their number and team name, gear, height and build. The game draws it (play/players.js), and the
+// A builder player made ready for the game: their body's sheet in their colours, with (for a kid baked
+// from 3D) their number and team name and their gear. The game draws it (play/players.js), and the
 // builder makes it ahead (prepareBuilt) while they're still choosing, so pressing Play doesn't wait for it.
 // Every step runs a slice at a time (players/slices.js), so it never freezes the page, and the finished
 // sheet is kept on this device (play/kept.js) under a name made from everything that went into it.
@@ -8,10 +8,9 @@ import { flagOn } from "../flags.js";
 import { regionFeet } from "../engine/draw.js";
 import { Progress, loadImage } from "../engine/download.js";
 import { isKept, keepPlayer, keptPlayer } from "../play/kept.js";
-import { gearParam, gearStamps, loadGear, patchGearSteps, readyGear, wearGearSliced } from "./gear.js";
+import { gearParam, gearStamps, loadGear, patchGearSteps, readyGear } from "./gear.js";
 import { paletteSwapSliced, regionFaceLayersSteps } from "./pixelkit.js";
 import { DEFAULT_TEAM, gameScale, loadBase, loadBases, pickSize, recolorSliced, sized } from "./recolor.js";
-import { stretchSheetSliced } from "./stretch.js";
 import { runSliced } from "./slices.js";
 
 // The parts of a player's colours that recolour the body, and their number and team name.
@@ -60,24 +59,24 @@ function* feetFromSteps(regions, frames) {
   return feet;
 }
 
-// Their gear: saved with them (?gear=beanie,stripes tries some on every kid from video), only items ready
+// Their gear: saved with them (?gear=cap tries some on), only items ready
 // for this kid, and only with the gear flag on.
 function gearOf(base, entry) {
   const test = new URLSearchParams(location.search).get("gear");
   return test ? gearParam(test) : flagOn("gear") ? readyGear(base.id, entry.gear) : {};
 }
 
-// The name it's kept under: the sheets of the size used, the size, the colours, build, and the version
+// The name it's kept under: the sheets of the size used, the size, the colours, and the version
 // of each gear layer.
 async function keyOf(base, entry, size, gear) {
   const files = sized(base, size);
-  return { size: files.size, sheets: [files.atlas, files.meta, files.regions], base: base.colours, colours: entry.colours, build: entry.build, gear: base.video || base.baked ? await gearStamps(base.id, gear, "/", files.size) : {} };
+  return { size: files.size, sheets: [files.atlas, files.meta, files.regions], base: base.colours, colours: entry.colours, gear: base.baked ? await gearStamps(base.id, gear, "/", files.size) : {} };
 }
 
-/** A builder player ({ base, colours, build, gear }) at a sheet size, ready to draw: kept from before, or built now. */
+/** A builder player ({ base, colours, gear }) at a sheet size, ready to draw: kept from before, or built now. */
 export async function loadBuilt(entry, size, progress, { keepNow = false } = {}) {
   const base = (await loadBases()).find((b) => b.id === entry.base);
-  const gear = base.video || base.baked ? gearOf(base, entry) : {};
+  const gear = base.baked ? gearOf(base, entry) : {};
   const key = await keyOf(base, entry, size, gear);
   const kept = await keptPlayer(key);
   performance.mark(kept ? "player-kept" : "player-built"); // (verify perf reports which)
@@ -90,30 +89,18 @@ export async function loadBuilt(entry, size, progress, { keepNow = false } = {})
   return built;
 }
 
-// Building one: a drawn body is recoloured; a kid from video also gets the number from their twin, their
-// gear, and their height and build (the frames stretched, with the number and gear on them).
+// Building one: the body recoloured; a kid baked from 3D also wears their gear and gets their number.
 async function build(base, entry, gear, size, progress) {
   const loaded = await loadBase(base, "/", size, progress);
-  if (!base.video) {
-    // (with where the shoes are, from the region map: a kept copy has no region map, and guessing from the
-    // pixels puts the shoe fire in the wrong place)
-    // (a kid baked from 3D wears his gear before he's coloured: patchGearSteps)
-    const all = { ...base.colours, ...entry.colours };
-    const dressed = base.baked ? await runSliced(patchGearSteps(loaded, await loadGear(base.id, gear, "/", loaded.size).catch(() => []), all)) : loaded;
-    const img = await recolorSliced(dressed, entry.colours);
-    // (and says where his chest is in each frame: his number and name go on a layer over it)
-    if (loaded.meta.faces) img.prints = await runSliced(regionFaceLayersSteps(loaded.meta, img.pixels, dressed.regionsData, all, kitOf(entry.colours, loaded.meta)));
-    return { meta: { ...loaded.meta, feet: await runSliced(feetFromSteps(dressed.regionsData, loaded.meta.frames)) }, img };
-  }
-  const [prints, worn] = await Promise.all([twinPrints(loaded.meta, entry.colours), loadGear(base.id, gear, "/", loaded.size).catch(() => [])]);
-  const img = await recolorSliced(loaded, partsOf(entry.colours));
-  const dressed = await wearGearSliced({ meta: loaded.meta, img, prints, regions: loaded.regionsData }, worn, { ...base.colours, ...entry.colours });
-  img.pixels = null; // (only needed by wearGear)
-  const s = await stretchSheetSliced(dressed, dressed.regions, entry.build);
-  // the shoes: a stretched sheet carries its own feet; otherwise they're found in the region map now, so a
-  // kept copy has them too
-  const meta = s.meta.feet ? s.meta : { ...s.meta, feet: await runSliced(feetFromSteps(dressed.regions, s.meta.frames)) };
-  return { meta, img: Object.assign(s.img, { prints: s.prints }) };
+  // (with where the shoes are, from the region map: a kept copy has no region map, and guessing from the
+  // pixels puts the shoe fire in the wrong place)
+  // (a kid baked from 3D wears his gear before he's coloured: patchGearSteps)
+  const all = { ...base.colours, ...entry.colours };
+  const dressed = base.baked ? await runSliced(patchGearSteps(loaded, await loadGear(base.id, gear, "/", loaded.size).catch(() => []), all)) : loaded;
+  const img = await recolorSliced(dressed, entry.colours);
+  // (and says where his chest is in each frame: his number and name go on a layer over it)
+  if (loaded.meta.faces) img.prints = await runSliced(regionFaceLayersSteps(loaded.meta, img.pixels, dressed.regionsData, all, kitOf(entry.colours, loaded.meta)));
+  return { meta: { ...loaded.meta, feet: await runSliced(feetFromSteps(dressed.regionsData, loaded.meta.frames)) }, img };
 }
 
 // The court's width on this screen, as the game page lays it out (styles.css, .game-page --court): the
@@ -129,6 +116,6 @@ export async function prepareBuilt(entry) {
   const base = (await loadBases()).find((b) => b.id === entry.base);
   if (!base) return;
   const size = pickSize(base, gameScale(courtWidth()));
-  if (await isKept(await keyOf(base, entry, size, base.video || base.baked ? gearOf(base, entry) : {}))) return; // ready already
+  if (await isKept(await keyOf(base, entry, size, base.baked ? gearOf(base, entry) : {}))) return; // ready already
   await loadBuilt(entry, size, null, { keepNow: true });
 }

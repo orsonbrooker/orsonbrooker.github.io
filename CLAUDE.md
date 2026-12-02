@@ -193,22 +193,11 @@ main checkout.
   `tools/dev/check_prints.mjs` on `?pixel`, restamp his `?v=` in `assets/characters/index.json`, then
   `video_bases.py orson` (his smaller copy for phones; see below).
   `?old` plays his earlier art.
-- **Layered players** (builder bodies on Orson's moving body, `players/layered.js`): a new head is
-  `art/heads/head-<style>.png` (16:9, two rows of five views; brief in `art/heads/README.md`), built with
-  `python tools/pixelart/heads.py <style>` (check `art/heads/preview-<style>.png`), tried with
-  `?debug&head=<style>`. Naming it after a builder body id replaces that body for every player who chose it.
-  After rebuilding Orson's video sheets, run `tools/pixelart/rig.py` then `heads.py` (all heads) again.
-- **Kids from video** (the builder's Curly and Buns, `art/video/<kid>.json`): rebuild in this order,
-  `video_body.py`, then `tidy_regions.py`, `key_hair.py` and `ball_key.py` on `<kid>-detail` (those two need
-  Flow's magenta hair and ball repaints of the kid's frame grids), then `check_regions.py <dir> <out.png> --fix`
-  and again without `--fix`: it must say 0 frames with issues, and its contact sheet (every frame in clashing
-  colours) must show nothing changing with the wrong part. Last, `video_bases.py curly buns` points the
-  builder's bodies at the new sheets (`?v=` stamps, card picture from `recover-fl` frame 6, thumbs) and makes
-  their smaller sizes and gear for phones and tablets (`sheet_sizes.py`, also run by `gear_key.py`); if frame
-  picks move that frame, check the cards. `?small`, `?medium`, `?full` on the game or builder try a size. Videos and Flow references get names
-  unique to the kid (Flow's project already holds older `grid-NN.jpg` files), and every downloaded repaint is
-  matched to its grid by picture before it's used. Make kids' videos with mid-brown hair, so any colour
-  recolours well.
+- **Kids baked from 3D** (`tools/art3d/`, the `bake-player` skill) are how new players and gear are made: a kid
+  is a file of numbers (`tools/art3d/kids/<id>.py`), baked by `sh tools/art3d/bake.sh all <work-dir> <id>` and
+  then `gear` for what he wears. Work files go outside the repo. Blender's PNGs differ in bytes between bakes
+  even when no pixel does: compare the packed sheet. Kids from video (Curly, Buns), their gear, layered
+  players and the art lab were retired on 2 Dec 2026; their art and tools are in git history only.
 - **Picker order** comes from `assets/characters/index.json` (Orson first); rebuilding a
   character can move it, so check.
 - **Ideas board data:** the `apps` table holds categories (`basketball` = Shootaround, `new-game`,

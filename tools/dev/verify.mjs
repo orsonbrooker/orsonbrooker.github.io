@@ -366,7 +366,7 @@ async function perf() {
   const chrome = await launchChrome({ port: option("--port") });
   const out = dirFor("perf");
   const vp = { width: 390, height: 844, scale: 3, mobile: true };
-  const today = { play: null, builder: null, builderChange: null, builderStep: null, builderSwitch: null, builderColour: null, doneToPlayable: null, size: null, firstLoad: null };
+  const today = { play: null, builder: null, builderChange: null, builderSwitch: null, builderColour: null, doneToPlayable: null, size: null, firstLoad: null };
   try {
     // 20 s of Time attack as Orson, phone, 4x slower CPU
     const tab = await openTab(chrome.port);
@@ -382,13 +382,13 @@ async function perf() {
     await tab.screenshot(join(out, "play.png"));
     await tab.close();
 
-    // the builder: Curly (a kid from video, the heaviest body), one colour change, then the preview (on the
-    // Body tab: on a phone the Character tab covers it) and one step of the height slider
+    // the builder: Spiky as the kid baked from 3D (the heaviest body), one colour change, then the preview (on
+    // the Team tab: on a phone the Character tab covers it)
     const b = await openTab(chrome.port);
     await b.send("Page.addScriptToEvaluateOnNewDocument", { source: FRAME_TIMER });
     await b.viewport(vp.width, vp.height, vp);
-    await b.goto(`${srv.base}/players/?flags=videokids`, 4000);
-    await b.run(`document.querySelector('.character-card[aria-label="Curly"]')?.click(); return 1;`);
+    await b.goto(`${srv.base}/players/?flags=baked,gear`, 4000);
+    await b.run(`document.querySelector('.character-card[aria-label="Spiky"]')?.click(); return 1;`);
     await wait(8000);
     await b.throttle(4);
     const freeze = async (step) => {
@@ -398,10 +398,9 @@ async function perf() {
       return Math.round(Math.max(0, ...f.gaps, ...f.work));
     };
     today.builderChange = await freeze(`const s = [...document.querySelectorAll("#look-swatches .swatch")].find((x) => x.getAttribute("aria-pressed") !== "true"); s?.click();`);
-    await b.run(`document.getElementById("tab-body").click(); return 1;`);
+    await b.run(`document.getElementById("tab-team").click(); return 1;`);
     await wait(2000);
     today.builder = await measureFrames(b, 10);
-    today.builderStep = await freeze(`const h = document.getElementById("height"); h.value = String(Number(h.value) + 1); h.dispatchEvent(new Event("input", { bubbles: true })); h.dispatchEvent(new Event("change", { bubbles: true }));`);
     await b.throttle(1);
     await b.screenshot(join(out, "builder.png"));
     await b.close();
@@ -413,7 +412,7 @@ async function perf() {
     await k.send("Page.bringToFront");
     await k.send("Page.addScriptToEvaluateOnNewDocument", { source: LONG_TASKS });
     await k.viewport(vp.width, vp.height, vp);
-    await k.goto(`${srv.base}/players/?flags=videokids`, 9000);
+    await k.goto(`${srv.base}/players/?flags=baked,gear`, 9000);
     await k.throttle(4);
     const timed = async (step, mark, ms = 9000) => {
       const t0 = await k.run(`window.__long.length = 0; performance.clearMarks(${JSON.stringify(mark)}); ${step} return performance.now();`);
@@ -428,8 +427,8 @@ async function perf() {
     const colours = [];
     for (let i = 0; i < 3; i++) colours.push(await timed(`[...document.querySelectorAll("#look-swatches .swatch")].find((x) => x.getAttribute("aria-pressed") !== "true")?.click();`, "builder-painted", 4000));
     today.builderColour = worst(colours);
-    // Done with Curly (a team picked, a name typed): to the game, until their player is in
-    await k.run(`document.querySelector('.character-card[aria-label="Curly"]')?.click(); return 1;`);
+    // Done with Spiky, the baked kid (a team picked, a name typed): to the game, until their player is in
+    await k.run(`document.querySelector('.character-card[aria-label="Spiky"]')?.click(); return 1;`);
     await wait(9000);
     await k.run(`document.getElementById("tab-team").click(); return 1;`);
     await wait(1500);
@@ -473,14 +472,14 @@ async function perf() {
       `${got.longGaps} gaps over 50 ms, longest ${got.worstGap} ms. Budget: p50 ${max.p50}, p95 ${max.p95}, worst ${max.worst}, gaps ${max.longGaps}` +
       (bad.length ? `\nover budget: ${bad.join(", ")}` : ""), [join(out, `${where}.png`)]);
   }
-  for (const [name, what] of [["builderSwitch", "switching bodies (Curly, Buzz, Buns, Spiky)"], ["builderColour", "a colour change"], ["doneToPlayable", "Done to playable, with Curly"]]) {
+  for (const [name, what] of [["builderSwitch", "switching bodies (Curly, Buzz, Buns, Spiky)"], ["builderColour", "a colour change"], ["doneToPlayable", "Done to playable, with Spiky (baked)"]]) {
     const got = today[name], max = budget[name] ?? {};
     const bad = [over(got.time ?? Infinity, max.time) && "time", over(got.longest, max.longest) && "longest freeze"].filter(Boolean);
     record(`${what}`, !bad.length || flag("--keep"),
       `(4x slower CPU) ${got.time === null ? "never shown" : `shown after ${got.time} ms`} (budget ${max.time}); longest freeze ${got.longest} ms (budget ${max.longest})` + (bad.length ? `\nover budget: ${bad.join(", ")}` : ""));
   }
-  record("builder changes", (!over(today.builderChange, budget.builderChange) && !over(today.builderStep, budget.builderStep)) || flag("--keep"),
-    `longest freeze (4x slower CPU) after one colour change: ${today.builderChange} ms (budget ${budget.builderChange}); after one height step: ${today.builderStep} ms (budget ${budget.builderStep})`);
+  record("builder changes", !over(today.builderChange, budget.builderChange) || flag("--keep"),
+    `longest freeze (4x slower CPU) after one colour change: ${today.builderChange} ms (budget ${budget.builderChange})`);
   for (const path of PAGES) {
     const s = today.size[path], max = budget.size[path] ?? {}, l = today.firstLoad[path], lmax = budget.firstLoad[path] ?? {};
     const bad = [over(s.js, max.js) && "js", over(s.css, max.css) && "css", over(l.all, lmax.all) && "first load", over(l.images, lmax.images) && "images"].filter(Boolean);
@@ -501,7 +500,6 @@ function seedBudget(t) {
     note: "Limits for `node tools/dev/verify.mjs perf`: frame work in ms at 4x slower CPU on a 390x844 phone screen, sizes in KB gzipped, first-load KB in the first 6 s. Seeded from the numbers on " + new Date().toISOString().slice(0, 10) + " plus headroom; lower them as things get faster, never raise them without saying why.",
     frames: { play: frames(t.play), builder: frames(t.builder) },
     builderChange: Math.ceil(t.builderChange * 1.5),
-    builderStep: Math.ceil(t.builderStep * 1.5),
     // time to shown, and the longest freeze: nothing over about 100 ms
     builderSwitch: { time: Math.ceil(t.builderSwitch.time * 1.5), longest: 120 },
     builderColour: { time: Math.ceil(t.builderColour.time * 1.5), longest: 120 },
@@ -600,8 +598,6 @@ const KEY_SCREENS = {
   lost: { path: "/404.html" },
   ideas: { path: "/ideas/" },
   "builder-character": { path: "/players/" },
-  // a new character, so the sliders can move
-  "builder-body": { path: "/players/", steps: [click(".character-card:nth-child(2)"), click("#tab-body")] },
   "builder-team": { path: "/players/", steps: [click("#tab-team")] },
   "builder-team-editor": { path: "/players/", steps: [click("#tab-team"), click(".make-team")] },
   "builder-gear": { path: "/players/", steps: [click("#tab-gear")] },

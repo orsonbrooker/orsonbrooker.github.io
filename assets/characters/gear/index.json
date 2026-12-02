@@ -1,35 +1,5 @@
 {
- "backcap": {
-  "curly": "4f49d3d5",
-  "buns": "da6a1d54"
- },
- "beanie": {
-  "curly": "e048e76a",
-  "buns": "387b7bb0"
- },
  "cap": {
-  "curly": "d0ebae56",
-  "buns": "2a5e2795",
   "spiky": "66fe2efc"
- },
- "flames": {
-  "curly": "03ac3eac",
-  "buns": "f3cf6d35"
- },
- "goggles": {
-  "curly": "a907464f"
- },
- "headband": {
-  "curly": "1f9f71a3",
-  "buns": "70b2844d"
- },
- "hightops": {
-  "curly": "8630a86b"
- },
- "hoodie": {
-  "buns": "10a34b12"
- },
- "wrist": {
-  "buns": "6a9d60ec"
  }
 }

@@ -129,7 +129,7 @@ test("a builder player with a body that isn't out is refused, and allowed once i
 	assert.equal(await refusal(createPlayer(post("/api/players", body), env)), null);
 });
 
-test("a player with a size (kids from video) waits for the videokids flag", async () => {
+test("a player with a size is refused: no body changes size", async () => {
 	const { env } = fakeEnv();
 	const body = {
 		name: "Tally",
@@ -139,10 +139,7 @@ test("a player with a size (kids from video) waits for the videokids flag", asyn
 		turnstileToken: "ok",
 	};
 	assert.equal(await refusal(createPlayer(post("/api/players", body), env)), "That isn't out yet.");
-	// Without a size it's an ordinary drawn Curly, out already.
 	assert.equal(await refusal(createPlayer(post("/api/players", { ...body, build: undefined }), env)), null);
-	await setFlag(env, { key: "videokids", on: true });
-	assert.equal(await refusal(createPlayer(post("/api/players", body), env)), null);
 });
 
 const addIdea = (db: ReturnType<typeof fakeEnv>["db"], title: string, status = "planned", doneAt: string | null = null) =>

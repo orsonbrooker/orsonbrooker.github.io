@@ -36,7 +36,7 @@ SLOTS = 5  # palette slots per part: outline, dark, shadow, mid, light
 
 def ramp(hexcol):
     """Five tones from one colour: outline, dark, shadow, mid, light. Shadows lean cooler and redder,
-    light leans warmer, like hand-picked pixel-art ramps. ramp() in play/artlab.js does the same."""
+    light leans warmer, like hand-picked pixel-art ramps."""
     r, g, b = (int(hexcol[i:i + 2], 16) / 255 for i in (1, 3, 5))
     h, l, s = colorsys.rgb_to_hls(r, g, b)
     def tone(dh, lk, sk, lift=0):

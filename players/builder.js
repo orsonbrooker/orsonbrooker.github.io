@@ -1,7 +1,6 @@
 // The player builder, in four tabs under a preview that's always on screen:
 //   Character: skin and hair colour first, with every character below in those colours (and size),
 //              so kids can compare them before picking one.
-//   Body:      height and build (kids made from video).
 //   Team:      a team from the list or one of your own, its home or away kit, and your number.
 //   Gear:      what a kid from video wears (one item per slot), shoe colour and the ball.
 // Done opens a sheet with the nickname and "Play now"; under it, a step to send them to Orson.
@@ -19,13 +18,12 @@ import { fillIcons, icon } from "../ui/icons.js";
 import { ballFrame, ballPicture, makeBallSprites } from "../engine/draw.js";
 import { buyBall, hasProgress, onProgress, owns, progress, refreshProgress, useBall } from "../progress.js";
 import { BALL_STYLES, DEFAULT_BALL, ballStyle } from "../shared/shop.js";
-import { paletteSwapSliced, regionFaceLayersSteps } from "../players/pixelkit.js";
-import { kitOf, loadTwin, prepareBuilt } from "../players/built.js";
+import { regionFaceLayersSteps } from "../players/pixelkit.js";
+import { kitOf, prepareBuilt } from "../players/built.js";
 import { Stale, runSliced } from "../players/slices.js";
-import { GEAR, SLOTS, gearParam, itemArt, loadGear, madeFor, patchGearSteps, readyGear, wearGearSliced } from "../players/gear.js";
-import { stretchedReleases, stretchFrame } from "../players/stretch.js";
+import { GEAR, SLOTS, gearParam, itemArt, loadGear, madeFor, patchGearSteps, readyGear } from "../players/gear.js";
 import { NORMAL } from "../shared/rules.js";
-import { cardAnim, DEFAULT_TEAM, loadBase, loadBases, loadStill, myPlayers, PALETTES, PARTS, pickSize, recolor, recolorSliced, saveMyPlayer, teamPicked, useDrawnKids, useBakedKid } from "../players/recolor.js";
+import { cardAnim, DEFAULT_TEAM, loadBase, loadBases, loadStill, myPlayers, PALETTES, PARTS, pickSize, recolor, recolorSliced, saveMyPlayer, teamPicked, useBakedKid } from "../players/recolor.js";
 import { KIT_PARTS, kitColours, myTeams, newTeam, saveMyTeams, TEAMS } from "../players/teams.js";
 import { isOfficialTeam } from "../shared/teams.js";
 import { changeTeam, joinTeam, keptTeam, keptTeams, leaveTeam, listedTeams, myTeam, refreshTeams, setMyTeam } from "../players/community.js";
@@ -43,14 +41,8 @@ const el = (tag, props = {}, ...children) => {
 const button = (props, ...children) => el("button", { type: "button", ...props }, ...children);
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-// Kids from video aren't out until their flag is on (shared/flags.js). Until then Curly and Buns are
-// their drawn bodies, and there's no Body tab (only kids from video change size).
-// (Spiky is the kid baked from 3D once his flag is on)
+// Spiky is the kid baked from 3D once his flag is on (shared/flags.js).
 if (flagOn("baked")) useBakedKid();
-if (!flagOn("videokids")) {
-  useDrawnKids();
-  $("tab-body").remove();
-}
 
 const builder = $("builder");
 const canvas = $("preview");
@@ -63,8 +55,6 @@ const message = $("message");
 const send = $("send");
 const play = $("play");
 const previewName = $("preview-name");
-const heightInput = $("height");
-const bulkInput = $("bulk");
 
 const params = new URLSearchParams(location.search);
 const gearTest = params.has("gear"); // a ?gear= test link: every item made, ready or not
@@ -82,10 +72,6 @@ if (ownPlayer) {
   params.set("teamName", c.teamName ?? DEFAULT_TEAM);
   params.set("name", ownPlayer.name);
   if (ownPlayer.gear) params.set("gear", Object.values(readyGear(ownPlayer.base, ownPlayer.gear)).join(","));
-  if (ownPlayer.build) {
-    params.set("height", String(ownPlayer.build.height ?? 0));
-    params.set("bulk", String(ownPlayer.build.bulk ?? 0));
-  }
 }
 let bases = [];
 let current; // the loaded base
@@ -104,7 +90,6 @@ const ballSet = () => {
 };
 const ball = (held) => ballFrame(ballSet(), held ? (held[1] / held[2]) * 0.6 : 0);
 const colours = {}; // skin, hair, jersey, shorts, team (the trim), shoes, number, teamName
-const build = { height: 0, bulk: 0 };
 const gear = gearParam(params.get("gear")); // { slot: item } (a test link, until the builder can pick gear)
 let worn = []; // the gear's layers for the current body
 let patched = null; // a baked kid's sheet with that gear on, before colours: { base, worn, key, body }
@@ -194,7 +179,7 @@ const PIXEL_CARD = 3; // a pixel-art body's card is this many times finer
 const CARD_SCALE = 0.6; // card pixels per full-sheet pixel, about (cardFrame)
 
 // The look a card shows: colours and size, without the number and team name (too small to read).
-const cardKey = () => JSON.stringify([LOOK.map((p) => colours[p]), kitColours(currentKit()), colours.shoes, build.height, build.bulk, ballId()]);
+const cardKey = () => JSON.stringify([LOOK.map((p) => colours[p]), kitColours(currentKit()), colours.shoes, ballId()]);
 let cardsKey = "";
 
 const HEIGHT_ROOM = 0.08; // how much taller the tallest setting makes a kid, roughly
@@ -225,7 +210,7 @@ function cardFrame(b, i, cache) {
   const [x, y, w, h, ox, oy] = f;
   const art = recolor(b, { ...colours, number: "", teamName: "" }, [x, y, w, h]);
   const held = b.meta.balls?.[`${x},${y}`];
-  const sized = b.video ? stretchFrame(art, [0, 0], b.regionsData, f, build, { ball: held }) : { canvas: art, w, h, dx: 0, dy: 0, ball: held };
+  const sized = { canvas: art, w, h, dx: 0, dy: 0, ball: held };
   // (pixel art, a kid baked from 3D: a whole number of pixels to each of its own, never smoothed, on a card
   // PIXEL_CARD times finer so that whole number still fills it)
   const pixel = !!b.meta.pixel;
@@ -322,7 +307,6 @@ function setupWall() {
     bar.classList.add("card-loading");
     bar.set(null); // (sliding while it waits its turn, then filling as it loads)
     const b = button({ className: "character-card", ariaLabel: base.name }, c, bar, el("span", { className: "card-name" }, base.name));
-    if (base.video) b.append(el("span", { className: "card-new" }, "NEW"));
     b.addEventListener("click", () => chooseBase(base));
     wall.append(b);
     cards.set(base.id, { base, button: b, canvas: c, bar, loaded: null, frames: new Map() });
@@ -409,16 +393,10 @@ async function chooseBase(base) {
   if (card?.loaded) card.bar.hidden = true; // (and one still waiting for its turn shows the chosen body: paintCard)
   if (ticket !== choosing) return; // they chose another one while this was loading
   current = next;
-  // a video kid's pixel-art twin, whose jersey faces print the number and team name (as in the game)
-  if (base.video && current.meta.printsFrom) current.twin ??= await loadTwin(current.meta.printsFrom).then(([pm, pimg]) => ({ pm, pimg })).catch(() => null);
-  heightInput.disabled = bulkInput.disabled = !current.video;
   showTurning();
-  $("size-hint").hidden = !!current.video;
-  // Only a kid from video holds a ball of its own (a drawn body's ball is part of its art), so only
-  // they can try one on here. Kids from video only show with the videokids flag on.
-  $("ball-pick").hidden = !current.video;
-  if (!current.video) cancelBall();
-  worn = current.video || current.baked ? await loadGear(base.id, gear, "/", current.size).catch(() => []) : [];
+  $("ball-pick").hidden = true; // (a body's ball is part of its art: none holds one of its own to try on)
+  cancelBall();
+  worn = current.baked ? await loadGear(base.id, gear, "/", current.size).catch(() => []) : [];
   repaint();
   paintWear();
 }
@@ -432,7 +410,7 @@ async function paintWear() {
   const token = ++wearToken;
   await painted(); // its pictures are drawn from the painted sheet (not worked out from scratch, all at once)
   if (token !== wearToken) return;
-  const kid = (current?.video || current?.baked) && flagOn("gear") ? current.id : null; // (a kid baked from 3D wears gear too)
+  const kid = current?.baked && flagOn("gear") ? current.id : null; // (a kid baked from 3D wears gear too)
   const made = kid ? await madeFor(kid, "/", gearTest).catch(() => ({})) : {}; // a ?gear= link shows every item made
   if (token !== wearToken) return; // a newer paint started
   const slots = SLOTS.filter(([id]) => made[id]?.length);
@@ -570,61 +548,6 @@ function setupBalls() {
   });
   paintBalls();
   if (hasProgress()) refreshProgress(); // coins from games on another device
-}
-
-// ---------- Size ----------
-
-function setupSize() {
-  // Height and build: pixel sliders with five big steps (a notch for each), snapping as they're dragged.
-  const STEPS = [-1, -0.5, 0, 0.5, 1];
-  const WORDS = { height: ["Shortest", "Shorter", "Middle", "Taller", "Tallest"], bulk: ["Slimmest", "Slimmer", "Middle", "Broader", "Broadest"] };
-  for (const [input, part] of [[heightInput, "height"], [bulkInput, "bulk"]]) {
-    const v = Number(params.get(part));
-    const start = Number.isFinite(v) && params.has(part) ? STEPS.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)) : 0;
-    const track = input.parentElement;
-    for (let i = 0; i < STEPS.length; i++) {
-      const notch = document.createElement("span");
-      notch.style.setProperty("--i", String(i));
-      track.prepend(notch);
-    }
-    const show = () => {
-      const i = Number(input.value);
-      build[part] = STEPS[i];
-      input.setAttribute("aria-valuetext", WORDS[part][i]);
-      track.style.setProperty("--i", String(i));
-    };
-    input.value = String(STEPS.indexOf(start));
-    show();
-    const choose = (i) => {
-      if (String(i) === input.value) return;
-      input.value = String(i);
-      show();
-      repaint();
-    };
-    input.addEventListener("input", () => {
-      show();
-      repaint();
-    });
-    // Dragging is done here, not left to the browser: phones (iPhone Safari especially) only drag a
-    // range input from exactly on its handle, so a finger anywhere on the slider moves it to the
-    // nearest step and follows sideways. Up-and-down still scrolls the page (touch-action in the CSS).
-    const stepAt = (x) => {
-      const r = input.getBoundingClientRect();
-      const thumb = 24; // --thumb in builder.css
-      const f = (x - r.left - thumb / 2) / Math.max(1, r.width - thumb);
-      return Math.max(0, Math.min(STEPS.length - 1, Math.round(f * (STEPS.length - 1))));
-    };
-    input.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 || input.disabled) return;
-      e.preventDefault();
-      input.focus();
-      input.setPointerCapture(e.pointerId);
-      choose(stepAt(e.clientX));
-    });
-    input.addEventListener("pointermove", (e) => {
-      if (input.hasPointerCapture(e.pointerId)) choose(stepAt(e.clientX));
-    });
-  }
 }
 
 // ---------- Teams ----------
@@ -1111,28 +1034,13 @@ function showSteps(frames, facing = null) {
     });
 }
 
-// A video kid's number and team name for each of their frames, from the twin's jersey faces (a slice at a time).
-async function twinPrints(body, colours, wanted) {
-  if (!body.twin) return null;
-  const parts = Object.fromEntries(PARTS.filter((p) => colours[p]).map((p) => [p, colours[p]]));
-  // (a smaller sheet's number is printed less finely: still at least as fine as its art)
-  const scale = body.meta.fullRes ? body.meta.res / body.meta.fullRes : 1;
-  const kitText = { number: colours.number ?? "", team: colours.teamName ?? DEFAULT_TEAM, fine: scale < 0.7 ? 2 : scale < 0.9 ? 3 : undefined };
-  const layers = (await paletteSwapSliced(body.twin.pimg, body.twin.pm, parts, kitText, wanted)).printLayers ?? new Map();
-  const prints = new Map();
-  for (const [key, pixelKey] of Object.entries(body.meta.printsFrom.frames)) if (layers.has(pixelKey)) prints.set(key, layers.get(pixelKey));
-  return prints;
-}
-
 // Frees a canvas that's been replaced (not one of `keep`): iPhones cap a page's canvas memory and leave a
 // canvas past the cap blank, and a dropped canvas only counts as freed once it's collected.
 function letGo(old, ...keep) {
   if (old instanceof HTMLCanvasElement && !keep.includes(old)) old.width = old.height = 0;
 }
 
-// The last coloured sheet with its gear on, so a change of height or build only re-stretches it.
-let dressedFor = null;
-// The preview (and the chosen card) in their body, colours, gear, height and build. The colouring runs a
+// The preview (and the chosen card) in their body, colours and gear. The colouring runs a
 // slice at a time (players/slices.js), so the page never freezes on a phone; one at a time, and anything
 // that changes while it runs is painted straight after (a newer body stops an older one's work).
 function repaint() {
@@ -1157,41 +1065,18 @@ async function paintNow() {
   if (!body) return; // the body is still loading: chooseBase() paints when it's in
   const cols = { ...colours };
   const wanted = () => current === body && !paintAgain;
-  if (body.video) {
-    // their gear on, then their height and build
-    const key = JSON.stringify(cols);
-    const d = dressedFor;
-    if (!d || d.base !== body || d.twin !== body.twin || d.worn !== worn || d.key !== key) {
-      const wornNow = worn;
-      const img = await recolorSliced(body, cols, undefined, { keep: true, wanted });
-      const dressed = await wearGearSliced({ meta: body.meta, img, prints: await twinPrints(body, cols, wanted), regions: body.regionsData }, wornNow, cols, wanted);
-      img.pixels = null; // (only needed by wearGear)
-      if (d) letGo(d.dressed.img, img, dressed.img);
-      dressedFor = { base: body, twin: body.twin, worn: wornNow, key, dressed };
-    }
-    // their height and build: each frame stretched as the preview first shows it (not the whole sheet at
-    // once, which froze a phone for seconds on every step of the slider)
-    const d2 = dressedFor.dressed;
-    const plain = !+build.height && !+build.bulk;
-    const before = sheet;
-    sheet = plain ? d2 : { ...d2, meta: { ...d2.meta, ...stretchedReleases(d2.meta, build) }, stretch: { build: { ...build }, frames: new Map() } };
-    for (const f of before?.stretch?.frames.values() ?? []) letGo(f.img);
-    if (before && !before.stretch && before.img !== d2.img) letGo(before.img, d2.img); // a drawn body's sheet before
-  } else {
-    // (a kid baked from 3D wears his gear before he's coloured, as in the game: players/built.js)
-    const gearKey = JSON.stringify([cols.jersey, cols.team]);
-    if (body.baked && worn.length && !(patched?.base === body && patched.worn === worn && patched.key === gearKey))
-      patched = { base: body, worn, key: gearKey, body: await runSliced(patchGearSteps(body, worn, { ...body.colours, ...cols }), wanted) };
-    const dressed = body.baked && worn.length ? patched.body : body;
-    const img = await recolorSliced(dressed, cols, undefined, { keep: true, wanted });
-    // (and his number and team name go on the chest patches his sheet carries)
-    const prints = body.meta.faces ? await runSliced(regionFaceLayersSteps(body.meta, img.pixels, dressed.regionsData, { ...body.colours, ...cols }, kitOf(cols, body.meta)), wanted) : null;
-    img.pixels = null;
-    const before = sheet;
-    sheet = { meta: body.meta, img, prints };
-    if (before && !before.stretch && before !== dressedFor?.dressed) letGo(before.img, sheet.img);
-    for (const f of before?.stretch?.frames.values() ?? []) letGo(f.img);
-  }
+  // (a kid baked from 3D wears his gear before he's coloured, as in the game: players/built.js)
+  const gearKey = JSON.stringify([cols.jersey, cols.team]);
+  if (body.baked && worn.length && !(patched?.base === body && patched.worn === worn && patched.key === gearKey))
+    patched = { base: body, worn, key: gearKey, body: await runSliced(patchGearSteps(body, worn, { ...body.colours, ...cols }), wanted) };
+  const dressed = body.baked && worn.length ? patched.body : body;
+  const img = await recolorSliced(dressed, cols, undefined, { keep: true, wanted });
+  // (and his number and team name go on the chest patches his sheet carries)
+  const prints = body.meta.faces ? await runSliced(regionFaceLayersSteps(body.meta, img.pixels, dressed.regionsData, { ...body.colours, ...cols }, kitOf(cols, body.meta)), wanted) : null;
+  img.pixels = null;
+  const before = sheet;
+  sheet = { meta: body.meta, img, prints };
+  if (before) letGo(before.img, sheet.img);
   paintedBody = body;
   performance.mark("builder-painted"); // (verify perf times body switches and colour changes by it)
   showName();
@@ -1288,23 +1173,10 @@ function draw(now) {
     }
     t -= s.length;
   }
-  let frame = step.list[Math.floor(t * step.fps) % step.list.length];
+  const frame = step.list[Math.floor(t * step.fps) % step.list.length];
   if (!frame) return;
-  // a stretched body (height and build): that frame, stretched once and kept (with its print and ball)
-  let stretched = null;
-  if (sheet.stretch) {
-    const key = `${frame[0]},${frame[1]},${frame[2]},${frame[3]}`;
-    stretched = sheet.stretch.frames.get(key);
-    if (!stretched) {
-      const [fx, fy] = frame;
-      const m = stretchFrame(sheet.img, [fx, fy], sheet.regions, frame, sheet.stretch.build, { print: sheet.prints?.get(`${fx},${fy}`), ball: sheet.meta.balls?.[`${fx},${fy}`] });
-      stretched = { img: m.canvas, frame: [0, 0, m.w, m.h, frame[4] - m.dx, frame[5] - m.dy], ball: m.ball };
-      sheet.stretch.frames.set(key, stretched);
-    }
-    frame = stretched.frame;
-  }
   const [x, y, w, h, ox, oy] = frame;
-  const art = stretched ? stretched.img : sheet.img;
+  const art = sheet.img;
   const meta = sheet.meta;
   const res = meta.res;
 
@@ -1335,7 +1207,7 @@ function draw(now) {
   const shooting = /^(gather|jump|release)/.test(step.anim);
   if (!shooting) shotGone = false;
   // once it's left their hands, a later frame of the shot that still has it doesn't bring it back
-  const held = shotGone ? null : stretched ? stretched.ball : meta.balls?.[`${x},${y}`];
+  const held = shotGone ? null : meta.balls?.[`${x},${y}`];
   if (held) {
     const d = 2 * held[2] * s * 1.04;
     ctx.drawImage(ball(held), at[0] + held[0] * s - d / 2, at[1] + held[1] * s - d / 2, d, d);
@@ -1355,9 +1227,8 @@ function draw(now) {
   const flying = flight && flightAt(flight, now);
   if (flying && !flying.front) ctx.drawImage(flying.img, flying.x - flying.r, flying.y - flying.r, 2 * flying.r, 2 * flying.r);
   ctx.drawImage(art, x, y, w, h, at[0], at[1], w * s, h * s);
-  // a kid from video: their number and team name, printed finer than the art (as in the game; a stretched
-  // frame has it already)
-  const print = stretched ? null : sheet.prints?.get(`${x},${y}`);
+  // their number and team name, printed finer than the art (as in the game)
+  const print = sheet.prints?.get(`${x},${y}`);
   if (print) ctx.drawImage(print, 0, 0, print.width, print.height, at[0], at[1], w * s, h * s);
   // a shot coming toward us flies in front of them
   if (flying?.front) ctx.drawImage(flying.img, flying.x - flying.r, flying.y - flying.r, 2 * flying.r, 2 * flying.r);
@@ -1521,8 +1392,7 @@ const look = () => ({
   base: current.id,
   colours: { ...colours, teamName: colours.teamName ?? DEFAULT_TEAM },
   teamPicked: true, // the kid chose it (needTeam makes sure); the game won't ask
-  build: current.video ? { ...build } : undefined,
-  gear: (current.video || current.baked) && flagOn("gear") && Object.keys(gear).length ? { ...gear } : undefined,
+  gear: current.baked && flagOn("gear") && Object.keys(gear).length ? { ...gear } : undefined,
 });
 
 // Before the body has loaded there's nothing to save yet (a fast tap on a slow connection).
@@ -1616,7 +1486,6 @@ form.addEventListener("submit", async (e) => {
         colours,
         number: numberInput.value,
         teamName: colours.teamName ?? DEFAULT_TEAM,
-        build: look().build,
         localId: same?.id,
         device,
         turnstileToken: token,
@@ -1693,7 +1562,6 @@ async function setup() {
   if (params.get("name")) nameInput.value = params.get("name").slice(0, 12);
 
   setupWall();
-  setupSize();
   setupTeams();
   setupBalls();
   setupTurning();

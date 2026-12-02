@@ -122,7 +122,7 @@ asking Luke. The character needs an entry in `assets/characters/index.json` firs
   and half way, and the bounce on frame 0.
 - The game plays `run` whenever he moves between spots (4.5 m a second) and never plays `jog`. The run is its
   own cycle: 8 frames at 16 a second, a longer stride, both feet off the floor after each push, a deeper lean.
-  `spin` is him standing from five sides (front round to back); only the art lab (`?artlab`) plays it.
+  `spin` is him standing from five sides (front round to back); nothing plays it yet (the art lab that did was retired).
   Blender's PNGs differ in bytes from one bake to the next even when no pixel does: compare pixels, or the packed sheet.
 - **The shot goes up in front of his face and to his right**, beyond the tip of a cap's brim, never past
   his ear.

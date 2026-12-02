@@ -15,7 +15,6 @@
     }
   },
   "builderChange": 300,
-  "builderStep": 300,
   "builderSwitch": {
     "time": 6500,
     "longest": 120

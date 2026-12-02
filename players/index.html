@@ -47,7 +47,6 @@
 
       <nav class="builder-tabs" role="tablist" aria-label="Make your player" data-keys="row">
         <button type="button" role="tab" id="tab-character" aria-controls="pane-character" data-tab="character"><span data-icon="player"></span>Character</button>
-        <button type="button" role="tab" id="tab-body" aria-controls="pane-body" data-tab="body"><span data-icon="size"></span>Body</button>
         <button type="button" role="tab" id="tab-team" aria-controls="pane-team" data-tab="team"><span data-icon="jersey"></span>Team</button>
         <button type="button" role="tab" id="tab-gear" aria-controls="pane-gear" data-tab="gear"><span data-icon="shoe"></span>Gear</button>
       </nav>
@@ -61,18 +60,6 @@
           </div>
           <p class="pane-title">Pick your character</p>
           <div class="character-wall" id="bases"></div>
-        </section>
-
-        <section id="pane-body" role="tabpanel" aria-labelledby="tab-body" data-pane="body" hidden>
-          <div class="steps-row">
-            <label for="height">Height</label>
-            <div class="pixel-slider" data-part="height"><i class="end lo"></i><div class="track"><input type="range" id="height" min="0" max="4" step="1" value="2" /></div><i class="end hi"></i></div>
-          </div>
-          <div class="steps-row">
-            <label for="bulk">Build</label>
-            <div class="pixel-slider" data-part="bulk"><i class="end lo"></i><div class="track"><input type="range" id="bulk" min="0" max="4" step="1" value="2" /></div><i class="end hi"></i></div>
-          </div>
-          <p class="fb-hint" id="size-hint" hidden>Only the NEW characters can change size for now.</p>
         </section>
 
         <section id="pane-team" role="tabpanel" aria-labelledby="tab-team" data-pane="team" hidden>

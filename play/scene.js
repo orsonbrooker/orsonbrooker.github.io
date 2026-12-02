@@ -3,7 +3,6 @@
 
 import { createLedBoard } from "../engine/ledboard.js";
 import { createPixelScoreboard } from "../engine/pixelboard.js";
-import { drawArtLab } from "../play/artlab.js";
 import { boxKey, boxShowing, drawBox, drawStreet, hasPanels, keepOpen, onBox, openBox, opening, showShut, waiting } from "../play/fold.js";
 import { BALL_R, COURT_PX, EV, HOOP_FRONT_AT, PX_PER_M, RIM, RIM_R, ROOM_U, ROOM_V, court, project } from "../engine/court.js";
 import { BALL_PX, ROLL_HEADINGS, ballFrame, drawBadge, drawBanner, drawConfetti, drawCourtLines, drawHintBubble, drawPopups, drawShadow, rollFrame } from "../engine/draw.js";
@@ -574,7 +573,6 @@ function drawPlayer() {
     if (print) ctx.drawImage(print, 0, 0, print.width, print.height, p.x + ox * scale, p.y + oy * scale, w * scale, h * scale);
   }
   ctx.globalAlpha = 1;
-  drawArtLab(ctx, p);
 }
 
 const HELD_ROLL = 0.6; // how far a held ball turns for each radius it moves down in a dribble

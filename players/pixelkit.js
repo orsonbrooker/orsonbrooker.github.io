@@ -1,6 +1,6 @@
 // Pixel-art sheets made from video (tools/pixelart/): recolouring by palette slot, and printing a
 // player's number and team name on the jersey the way the builder's players get theirs. Used by the
-// game and the art test (?artlab).
+// game.
 
 import { runNow, runSliced } from "./slices.js";
 

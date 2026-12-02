@@ -190,7 +190,7 @@
   order: 3;
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column; /* 4 tabs, or 3 without Body (the videokids flag) */
+  grid-auto-flow: column; /* 3 tabs */
   gap: 8px;
   padding: 10px 12px 12px;
   border: 3px solid var(--info);
@@ -482,19 +482,6 @@
   font-family: var(--pixel);
   font-size: 7px;
   white-space: nowrap;
-}
-
-.card-new {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  padding: 3px 4px;
-  border-radius: 3px;
-  background: var(--main);
-  color: var(--ink-line);
-  font-family: var(--pixel);
-  font-size: 6px;
-  text-shadow: none;
 }
 
 /* ---------- Team ---------- */
@@ -1108,125 +1095,6 @@
 /* Size: a pixel slider each for height and build, with five big steps. Hard edges, no rounding: a
    chunky track with a notch per step, filled up to the handle, and a block handle with a hard shadow.
    Small pixel bars at the ends show which way is shorter or taller (slimmer or broader). */
-.steps-row {
-  display: grid;
-  grid-template-columns: 5.5em 1fr;
-  align-items: center;
-  gap: 8px;
-  margin: 6px 0;
-}
-
-.steps-row > label {
-  font-family: var(--pixel);
-  font-size: 10px;
-  color: var(--info);
-  text-transform: uppercase;
-  text-shadow: 2px 2px 0 var(--ink-line);
-}
-
-.pixel-slider {
-  --thumb: 24px;
-  display: grid;
-  grid-template-columns: 16px 1fr 16px;
-  align-items: center;
-  gap: 10px;
-  height: 48px;
-}
-
-.pixel-slider .end {
-  justify-self: center;
-  background: rgba(255, 255, 255, 0.55);
-}
-
-[data-part="height"] .end.lo { width: 6px; height: 10px; align-self: end; margin-bottom: 14px; }
-[data-part="height"] .end.hi { width: 6px; height: 22px; align-self: end; margin-bottom: 14px; }
-[data-part="bulk"] .end.lo { width: 4px; height: 18px; }
-[data-part="bulk"] .end.hi { width: 14px; height: 18px; }
-
-.pixel-slider .track {
-  position: relative;
-  height: 100%;
-}
-
-/* The bar: a dark LED strip, lit teal up to the handle. */
-.pixel-slider .track::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 10px;
-  margin-top: -5px;
-  background:
-    linear-gradient(var(--tap), var(--tap)) 0 0 / calc(var(--thumb) / 2 + var(--i) * (100% - var(--thumb)) / 4) 100% no-repeat,
-    var(--sign-deep);
-  box-shadow: 0 0 0 2px var(--ink-line), 0 0 10px rgba(63, 201, 176, 0.45);
-}
-
-/* One notch per step, standing up from the bar. */
-.pixel-slider .track span {
-  position: absolute;
-  top: 50%;
-  left: calc(var(--thumb) / 2 + var(--i) * (100% - var(--thumb)) / 4 - 2px);
-  width: 4px;
-  height: 22px;
-  margin-top: -11px;
-  background: rgba(255, 255, 255, 0.35);
-}
-
-.pixel-slider input {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-  touch-action: pan-y; /* sideways drags move the slider (builder.js); up and down scrolls */
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.pixel-slider input::-webkit-slider-runnable-track {
-  height: 100%;
-  background: transparent;
-}
-
-.pixel-slider input::-moz-range-track {
-  height: 100%;
-  background: transparent;
-}
-
-.pixel-slider input::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: var(--thumb);
-  height: 36px;
-  margin-top: 6px;
-  border: 3px solid var(--ink-line);
-  border-radius: 0;
-  background: var(--pick);
-  box-shadow: inset -4px -4px 0 rgba(0, 0, 0, 0.25), 3px 3px 0 rgba(0, 0, 0, 0.4);
-}
-
-.pixel-slider input::-moz-range-thumb {
-  width: var(--thumb);
-  height: 36px;
-  box-sizing: border-box;
-  border: 3px solid var(--ink-line);
-  border-radius: 0;
-  background: var(--pick);
-  box-shadow: inset -4px -4px 0 rgba(0, 0, 0, 0.25), 3px 3px 0 rgba(0, 0, 0, 0.4);
-}
-
-.pixel-slider input:focus-visible {
-  outline: 3px solid var(--pick);
-  outline-offset: 2px;
-}
-
-.pixel-slider input:disabled {
-  cursor: default;
-  opacity: 0.4;
-}
-
 /* ---------- Community teams ---------- */
 
 /* "Made by players": a community team is never mistaken for one of the game's own teams. */

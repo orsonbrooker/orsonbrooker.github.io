@@ -18,70 +18,18 @@
  {
   "id": "curly",
   "name": "Curly",
-  "atlas": "assets/characters/curly-detail/sprites.webp?v=6b91b3b2",
-  "meta": "assets/characters/curly-detail/sprites.json?v=f77d15f2",
-  "regions": "assets/characters/curly-detail/regions.png?v=6b1d7bd2",
-  "thumb": "assets/characters/bases/curly/thumb.webp?v=1d11656d",
-  "colours": {
-   "skin": "#ac795f",
-   "hair": "#b98f4e",
-   "jersey": "#c8dada",
-   "team": "#36576b",
-   "shoes": "#704b91"
-  },
+  "atlas": "assets/characters/bases/curly/sprites.webp?v=639d5503",
+  "meta": "assets/characters/bases/curly/sprites.json?v=92332630",
+  "regions": "assets/characters/bases/curly/regions.png?v=86fd2c6a",
+  "thumb": "assets/characters/bases/curly/thumb-drawn.webp?v=0d6e2d50",
   "pronoun": "he",
-  "video": true,
-  "card": [
-   2753,
-   2475,
-   99,
-   264,
-   6,
-   5,
-   116
-  ],
-  "pixels": 20353024,
-  "sizes": {
-   "small": {
-    "scale": 0.6667,
-    "pixels": 9112740,
-    "atlas": "assets/characters/curly-detail/sprites@small.webp?v=1197bc4c",
-    "meta": "assets/characters/curly-detail/sprites@small.json?v=6e0b8097",
-    "regions": "assets/characters/curly-detail/regions@small.png?v=cb1be2d0",
-    "card": [
-     2004,
-     1656,
-     66,
-     176,
-     4,
-     3.333,
-     77.333
-    ],
-    "maxPixels": 10567680
-   },
-   "medium": {
-    "scale": 0.8182,
-    "pixels": 13842981,
-    "atlas": "assets/characters/curly-detail/sprites@medium.webp?v=facf0310",
-    "meta": "assets/characters/curly-detail/sprites@medium.json?v=0aec1a13",
-    "regions": "assets/characters/curly-detail/regions@medium.png?v=ce3384aa",
-    "frac": [
-     9,
-     11
-    ],
-    "card": [
-     256,
-     2288,
-     81,
-     216,
-     4.909,
-     4.091,
-     94.909
-    ],
-    "maxPixels": 16379904
-   }
-  },
-  "maxPixels": 22831104
+  "colours": {
+   "skin": "#a06c5a",
+   "hair": "#67423a",
+   "jersey": "#cdd6da",
+   "team": "#35577c",
+   "shoes": "#403e4c"
+  }
  },
  {
   "id": "buzz",
@@ -118,49 +66,18 @@
  {
   "id": "buns",
   "name": "Buns",
-  "atlas": "assets/characters/buns-detail/sprites.webp?v=39585433",
-  "meta": "assets/characters/buns-detail/sprites.json?v=917071be",
-  "regions": "assets/characters/buns-detail/regions.png?v=06fc8ecf",
-  "thumb": "assets/characters/bases/buns/thumb.webp?v=2c54177b",
-  "colours": {
-   "skin": "#7d4836",
-   "hair": "#28292f",
-   "jersey": "#c8dbdd",
-   "team": "#355469",
-   "shoes": "#6d4791"
-  },
+  "atlas": "assets/characters/bases/buns/sprites.webp?v=e4ff7082",
+  "meta": "assets/characters/bases/buns/sprites.json?v=b3bb8415",
+  "regions": "assets/characters/bases/buns/regions.png?v=458b46ed",
+  "thumb": "assets/characters/bases/buns/thumb-drawn.webp?v=1939de95",
   "pronoun": "she",
-  "video": true,
-  "card": [
-   2868,
-   3585,
-   153,
-   300,
-   -10,
-   6,
-   132
-  ],
-  "pixels": 28160000,
-  "sizes": {
-   "small": {
-    "scale": 0.6667,
-    "pixels": 12645360,
-    "atlas": "assets/characters/buns-detail/sprites@small.webp?v=6473c48a",
-    "meta": "assets/characters/buns-detail/sprites@small.json?v=03191ff2",
-    "regions": "assets/characters/buns-detail/regions@small.png?v=9d316b64",
-    "card": [
-     2264,
-     2408,
-     102,
-     200,
-     -6.667,
-     4,
-     88
-    ],
-    "maxPixels": 14794752
-   }
-  },
-  "maxPixels": 32481280
+  "colours": {
+   "skin": "#956353",
+   "hair": "#452f30",
+   "jersey": "#cbd5da",
+   "team": "#35567a",
+   "shoes": "#3f3d4b"
+  }
  },
  {
   "id": "headband",

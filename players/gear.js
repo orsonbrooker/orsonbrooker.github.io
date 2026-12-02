@@ -1,18 +1,13 @@
-// Gear on a kid made from video (a hat, a hoodie, high-tops): a layer drawn over their frames, never part
-// of the body, so any item goes on any kid and comes off again. Each item is made per kid by
-// tools/pixelart/gear_key.py: its own pixels for each frame (assets/characters/gear/<item>/<kid>.webp), a
-// part map (gear1 and gear2, recoloured from their light and shade like hair) and which body pixels it
-// hides (hair under a hat). content/gear.json lists the items: their slot, which of the player's colours
-// gear1 and gear2 take (a second colour too close to the first is swapped for the item's `contrast` colour,
-// or white or near-black, so flames on a shoe always show), whether an item goes over the held ball (arms) and whether the number and team
-// name print over it (a striped jersey) or it covers them (a hoodie).
-//
-// wearGear() gives a new sheet with the items on: frames grow where an item reaches outside them (a
-// beanie's pom-pom), so the sheet is repacked, with the region map, the held balls and the frame offsets
-// moved to match, ready for stretchSheet() (height and build).
+// Gear on a kid baked from 3D (a cap, so far): a layer over their frames, never part of the body, so it
+// comes off again. Each item is baked per kid (tools/art3d/bake.sh gear): its own pixels for each frame
+// (assets/characters/gear/<item>/<kid>.webp), a part map (red: the item, tinted like hair from its light and
+// shade; green: a body pixel it hides; blue: the body region of a pixel that changes under it) and its frames.
+// content/gear.json lists the items: their slot, which of the player's colours they take (a second colour
+// too close to the first is swapped for the item's `contrast` colour, or white or near-black), and which
+// kids each is `ready` for. patchGearSteps() puts the items into the kid's sheet and region map before he's
+// recoloured.
 
 import GEAR from "../content/gear.json";
-import { runNow, runSliced } from "./slices.js";
 
 export { GEAR };
 // drawn bottom first: a hoodie under wristbands, a hat over goggles' strap
@@ -279,109 +274,4 @@ export function* patchGearSteps(loaded, worn, colours) {
   }
   g.putImageData(data, 0, 0);
   return { ...loaded, atlasImg: c, regionsData: regions };
-}
-
-/**
- * The sheet with the gear on. sheet: { meta, img, prints, regions } (regions: the region map's
- * ImageData, at the sheet's places); worn: from loadGear(); colours: the player's (each item takes the
- * ones its entry names). Returns the same shape, repacked, with the prints drawn in.
- */
-export const wearGear = (sheet, worn, colours) => runNow(wearGearSteps(sheet, worn, colours));
-/** wearGear a slice at a time (players/slices.js), so dressing a big sheet doesn't freeze the page. */
-export const wearGearSliced = (sheet, worn, colours, wanted) => runSliced(wearGearSteps(sheet, worn, colours), wanted);
-function* wearGearSteps({ meta, img, prints, regions }, worn, colours) {
-  if (!worn.length) return { meta, img, prints, regions };
-  const tints = worn.map((layer) => tintsOf(layer, colours));
-  const regionCanvas = Object.assign(document.createElement("canvas"), { width: regions.width, height: regions.height });
-  // read back into a CPU canvas below, so kept on the CPU too (else every frame drawn is a GPU readback)
-  regionCanvas.getContext("2d", { willReadFrequently: true }).putImageData(regions, 0, 0);
-
-  const rects = new Map();
-  for (const list of Object.values(meta.frames)) for (const f of list) rects.set(`${f[0]},${f[1]},${f[2]},${f[3]}`, f);
-  const made = new Map();
-  for (const [key, [x, y, w, h]] of rects) {
-    const pieces = worn.map((l) => l.meta.frames[`${x},${y}`]);
-    let left = 0, top = 0, right = w, bottom = h;
-    for (const p of pieces) {
-      if (!p) continue;
-      left = Math.min(left, p[4]);
-      top = Math.min(top, p[5]);
-      right = Math.max(right, p[4] + p[2]);
-      bottom = Math.max(bottom, p[5] + p[3]);
-    }
-    const fw = right - left, fh = bottom - top;
-    const c = Object.assign(document.createElement("canvas"), { width: fw, height: fh });
-    const g = c.getContext("2d", { willReadFrequently: true });
-    let data;
-    if (img.pixels) {
-      // the sheet's own pixels, when recolor() left them on it: copied row by row (drawing a GPU canvas into
-      // this one would read the whole sheet back from the GPU, for every frame)
-      data = new ImageData(fw, fh);
-      const src = img.pixels;
-      for (let yy = 0; yy < h; yy++) data.data.set(src.data.subarray(((y + yy) * src.width + x) * 4, ((y + yy) * src.width + x + w) * 4), ((yy - top) * fw - left) * 4);
-    } else {
-      g.drawImage(img, x, y, w, h, -left, -top, w, h);
-      data = g.getImageData(0, 0, fw, fh);
-    }
-    for (let i = 0; i < worn.length; i++) if (pieces[i]) hide(worn[i], pieces[i], data.data, fw, fh, pieces[i][4] - left, pieces[i][5] - top);
-    const print = prints?.get(`${x},${y}`);
-    const under = (i) => worn[i].info.print === "over"; // the number prints over it
-    for (let i = 0; i < worn.length; i++) if (pieces[i] && under(i)) paint(worn[i], pieces[i], tints[i], data.data, fw, fh, pieces[i][4] - left, pieces[i][5] - top);
-    if (print) {
-      g.putImageData(data, 0, 0);
-      g.drawImage(print, 0, 0, print.width, print.height, -left, -top, w, h);
-      data = g.getImageData(0, 0, fw, fh);
-    }
-    for (let i = 0; i < worn.length; i++) if (pieces[i] && !under(i)) paint(worn[i], pieces[i], tints[i], data.data, fw, fh, pieces[i][4] - left, pieces[i][5] - top);
-    g.putImageData(data, 0, 0);
-    made.set(key, { canvas: c, x, y, w, h, left, top, fw, fh });
-    yield;
-  }
-
-  let px = 0, py = 0, shelf = 0;
-  const at = new Map();
-  for (const [key, m] of made) {
-    if (px + m.fw > W) {
-      px = 0;
-      py += shelf + 1;
-      shelf = 0;
-    }
-    at.set(key, [px, py]);
-    px += m.fw + 1;
-    shelf = Math.max(shelf, m.fh);
-  }
-  const H = py + shelf + 1;
-  const sheet = Object.assign(document.createElement("canvas"), { width: W, height: H });
-  const gs = sheet.getContext("2d");
-  const regionOut = Object.assign(document.createElement("canvas"), { width: W, height: H });
-  const gr = regionOut.getContext("2d", { willReadFrequently: true });
-  const balls = {};
-  for (const [key, m] of made) {
-    const [ax, ay] = at.get(key);
-    gs.drawImage(m.canvas, ax, ay);
-    gr.drawImage(regionCanvas, m.x, m.y, m.w, m.h, ax - m.left, ay - m.top, m.w, m.h);
-    const ball = meta.balls?.[`${m.x},${m.y}`];
-    if (ball) balls[`${ax},${ay}`] = [ball[0] - m.left, ball[1] - m.top, ball[2]];
-    yield;
-  }
-  const frames = {};
-  for (const [anim, list] of Object.entries(meta.frames))
-    frames[anim] = list.map((f) => {
-      const key = `${f[0]},${f[1]},${f[2]},${f[3]}`;
-      const m = made.get(key);
-      return [...at.get(key), m.fw, m.fh, f[4] + m.left, f[5] + m.top];
-    });
-  // the region map read back a band of rows at a time (all at once is a long freeze on a phone)
-  const regionsOut = new ImageData(W, H);
-  const band = Math.max(1, Math.floor((1 << 17) / W));
-  for (let r = 0; r < H; r += band) {
-    regionsOut.data.set(gr.getImageData(0, r, W, Math.min(band, H - r)).data, r * W * 4);
-    yield;
-  }
-  return {
-    meta: { ...meta, frames, balls, printsFrom: undefined, numbers: undefined },
-    img: sheet,
-    prints: null,
-    regions: regionsOut,
-  };
 }

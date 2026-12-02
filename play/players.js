@@ -14,17 +14,13 @@ import { feetIn } from "../engine/draw.js";
 import { Progress, loadImage } from "../engine/download.js";
 import { load, save } from "../engine/storage.js";
 import { ANIM_FPS, JUMP_APEX, JUMP_FRAME_TIME, player } from "../play/state.js";
-import { buildPlayer, loadHeads } from "../players/layered.js";
 import { paletteSwapSliced, regionFaceLayersSteps } from "../players/pixelkit.js";
 import { kitOf, loadBuilt, loadTwin, partsOf, twinPrints } from "../players/built.js";
 import { breather, runSliced } from "../players/slices.js";
-import { DEFAULT_TEAM, gameScale, loadBase, loadBases, loadStill, myPlayers, pickSize, pixelsSliced, recolor, recolorSliced, sized, stillOf, thumbnail, useDrawnKids, useBakedKid } from "../players/recolor.js";
+import { DEFAULT_TEAM, gameScale, loadBase, loadBases, loadStill, myPlayers, pickSize, pixelsSliced, recolor, recolorSliced, sized, stillOf, thumbnail, useBakedKid } from "../players/recolor.js";
 
-// Kids from video and their gear aren't out until their flags are on (shared/flags.js): until then
-// Curly and Buns play with their drawn bodies.
-// (Spiky is the kid baked from 3D once his flag is on)
+// Spiky is the kid baked from 3D once his flag is on (shared/flags.js).
 if (flagOn("baked")) useBakedKid();
-if (!flagOn("videokids")) useDrawnKids();
 
 const PLAYERS_API = `${API}/players`;
 export const characters = {
@@ -105,8 +101,7 @@ async function loadCharacter(id, size = null, look = null, key = keyOf(id, size)
     const progress = new Progress();
     characters.progress.set(key, progress);
     let loading;
-    if (entry.layered) loading = Promise.all([buildPlayer(entry.layered), font]).then(([{ meta, img }]) => withKit(meta, img, entry, entry.colours));
-    else if (entry.base) loading = Promise.all([loadBuilt(entry, size, progress), font]).then(([built]) => built);
+    if (entry.base) loading = Promise.all([loadBuilt(entry, size, progress), font]).then(([built]) => built);
     else {
       // the smaller sheet where it's drawn small; the number's twin starts loading with the sheet
       const { meta: metaUrl, atlas } = sized(entry, size);
@@ -150,11 +145,10 @@ export async function useCharacter(id, { remember = true } = {}) {
 
 // Every player's sheets (and their pixel-art twins, for the number and team name), and every builder
 // body's, to keep so any of them can be chosen offline (offline.js): at the size this device draws
-// them, and only what's out (the list and the bodies already follow the flags; gear and heads aren't
-// kept ahead).
+// them, and only what's out (the list and the bodies already follow the flags; gear isn't kept ahead).
 export async function playerFiles() {
   const strip = (u) => u.replace(/^\//, "");
-  const builtIn = characters.list.filter((c) => c.atlas && c.meta && !c.base && !c.layered);
+  const builtIn = characters.list.filter((c) => c.atlas && c.meta && !c.base);
   const bases = await loadBases().catch(() => []);
   const sheets = [...builtIn, ...bases].map((b) => sized(b, sizeFor(b)));
   const metas = await Promise.all(sheets.map((b) => fetch("/" + strip(b.meta)).then((r) => r.json()).catch(() => ({}))));
@@ -198,8 +192,6 @@ export async function loadRoster() {
   const baked = characters.list.find((c) => c.id === "baked");
   characters.list = characters.list.filter((c) => c !== baked);
   if (orson && baked && flagOn("baked") && !params.has("old") && !params.has("pixel")) Object.assign(orson, { atlas: baked.atlas, meta: baked.meta, thumb: baked.thumb, pixels: baked.pixels, sizes: undefined });
-  // ?head=orson&height=1&bulk=-1: him as a layered player (players/layered.js), with that head and build.
-  if (orson && flagOn("layered") && /^[a-z-]+$/.test(params.get("head") ?? "")) orson.layered = { head: params.get("head"), build: { height: params.get("height"), bulk: params.get("bulk") } };
   const custom = {};
   for (const k of ["skin", "hair", "jersey", "team", "shoes"]) if (/^[0-9a-f]{6}$/i.test(params.get(k) ?? "")) custom[k] = `#${params.get(k).toLowerCase()}`;
   if (/^\d{1,2}$/.test(params.get("number") ?? "")) custom.number = params.get("number");
@@ -248,33 +240,24 @@ const redressed = new Set();
 export const onRedressed = (f) => redressed.add(f);
 
 // Players made on this device (or on another of theirs, with saved progress), as picker entries.
-// A body whose head has been made for the layered players moves like Orson (players/layered.js);
-// the others keep their hand-drawn sheet.
-// A kid made from their own videos (Curly, Buns) moves as themselves.
-const layeredOf = (heads, bases = []) => (p) =>
-  bases.find((b) => b.id === p.base)?.video ? {} : heads[p.base] && flagOn("layered") ? { layered: { head: p.base, build: p.build ?? {} } } : {};
-// The heads list is only needed while layered players are on.
-const headStyles = () => (flagOn("layered") ? loadHeads() : Promise.resolve({}));
-
-function minePlayers(bases, heads) {
-  const layered = layeredOf(heads, bases);
+function minePlayers(bases) {
   return myPlayers().flatMap((p) => {
     const base = bases.find((b) => b.id === p.base);
-    return base ? [{ ...p, ...layered(p), pronoun: p.pronoun || base.pronoun || "", mine: true, thumb: "/" + base.thumb, colours: { teamName: DEFAULT_TEAM, ...p.colours } }] : [];
+    return base ? [{ ...p, pronoun: p.pronoun || base.pronoun || "", mine: true, thumb: "/" + base.thumb, colours: { teamName: DEFAULT_TEAM, ...p.colours } }] : [];
   });
 }
 
 // What a player made on a device looks like: a change on another device means drawing them afresh.
-const lookOf = (c) => JSON.stringify([c.base, c.colours, c.build, c.gear, c.layered]);
+const lookOf = (c) => JSON.stringify([c.base, c.colours, c.gear]);
 
 /** Their own players again, after saved progress brought some from another device (or removed some). */
 export async function reloadMyPlayers() {
-  const [bases, heads] = await Promise.all([loadBases().catch(() => []), headStyles()]);
+  const bases = await loadBases().catch(() => []);
   const before = new Map(characters.list.filter((c) => c.mine).map((c) => [c.id, lookOf(c)]));
   const others = characters.list.filter((c) => !c.mine);
   const at = others.findIndex((c) => /^p\d+$/.test(c.id)); // before the approved builder players
   const cut = at < 0 ? others.length : at;
-  characters.list = [...others.slice(0, cut), ...minePlayers(bases, heads), ...others.slice(cut)];
+  characters.list = [...others.slice(0, cut), ...minePlayers(bases), ...others.slice(cut)];
   // a player whose look changed (on another device) is drawn afresh; the others stay as they are
   for (const key of characters.loaded.keys()) {
     const id = key.split("@")[0];
@@ -287,10 +270,9 @@ export async function reloadMyPlayers() {
 
 // Players made on this device (saved by the builder's "Play now"), then approved builder players.
 async function loadBuiltPlayers() {
-  const [bases, heads] = await Promise.all([loadBases().catch(() => []), headStyles()]);
+  const bases = await loadBases().catch(() => []);
   for (const b of bases) basesById.set(b.id, b);
-  const layered = layeredOf(heads, bases);
-  characters.list.push(...minePlayers(bases, heads));
+  characters.list.push(...minePlayers(bases));
   try {
     const res = await fetch(PLAYERS_API);
     if (!res.ok) return;
@@ -304,7 +286,6 @@ async function loadBuiltPlayers() {
         pronoun: p.pronoun ?? base.pronoun ?? "", // set by the admin, else the body's
         base: p.base,
         thumb: "/" + base.thumb,
-        ...layered(p),
         colours: { skin: p.skin, hair: p.hair, jersey: p.jersey, team: p.team, shorts: p.shorts ?? undefined, shoes: p.shoes, number: p.number ?? "", teamName: p.team_name ?? DEFAULT_TEAM },
         build: p.build,
       });

@@ -871,7 +871,7 @@ for f, k in {
 RUN = dict(n=RUN_N, fps=16, loop=True, keys=RUN_KEYS)
 
 # The spin: him standing, seen from five sides (front round to back by his left; a turnaround mirrors them
-# for the other three). Only the art lab plays it.
+# for the other three). Nothing plays it yet.
 SPIN = dict(n=1, dirs=("f", "fl", "l", "bl", "b"), keys={0: pose_at(IDLE, 0)})
 
 MOVES = {"idle": IDLE, "turn": TURN, "dribble": DRIBBLE, "jog": JOG, "gather": GATHER, "jump": JUMP, "release": RELEASE, "recover": RECOVER, "start": START, "run": RUN, "spin": SPIN}
