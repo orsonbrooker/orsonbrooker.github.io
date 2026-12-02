@@ -256,12 +256,14 @@ FEATURES = KID["FEATURES"]
 # the hair grows. Low at the back and under the locks it's the dark tone. (Under a cap: the same hair, only what shows below its rim.)
 HAIR = KID["HAIR"]
 HAIR_C = Vector(HAIR["middle"])
-HAIR_R = Vector(HAIR["half_under_cap"] if CAP else HAIR["half"])
+HAIR_R = Vector(HAIR.get("half_under_cap", HAIR["half"]) if CAP else HAIR["half"])
 under_cap = lambda p: p.z < 74.8  # below the cap's rim: the little of his hair a deep cap leaves showing, at the back and behind his ears
 CROWN = Vector(HAIR["crown"]).normalized()
 CROWN_U = CROWN.orthogonal().normalized()
 CROWN_V = CROWN.cross(CROWN_U)
-SWIRL, STRANDS, PART_X, REACH = HAIR["swirl"], HAIR["strands"], HAIR["part"], HAIR["reach"]
+# (what a kid's hair doesn't have, his file leaves out: no part, no locks, no spikes, a smooth shell, a straight hairline)
+SWIRL, STRANDS, PART_X, REACH = HAIR.get("swirl", 0), HAIR.get("strands", "0"), HAIR.get("part"), HAIR.get("reach", 0.66)
+SWELL, WAVE = HAIR.get("swell", 1), HAIR.get("wave", 0.9)
 LINE = HAIR["line"]
 
 
@@ -279,7 +281,7 @@ def hair_dir(p):
 def hair_at(d, out=0.0):
     """The point of the hair's shell in direction d (a unit vector), `out` art pixels off it."""
     s, far = strand(d)
-    swell = 0 if CAP else smooth(far / 0.9) * (0.05 * math.sin(5 * s) + 0.03 * math.sin(11 * s + 1.3))
+    swell = 0 if CAP else SWELL * smooth(far / 0.9) * (0.05 * math.sin(5 * s) + 0.03 * math.sin(11 * s + 1.3))
     return HAIR_C + Vector((d.x * HAIR_R.x, d.y * HAIR_R.y, d.z * HAIR_R.z)) * (1 + swell) + d * out
 
 
@@ -289,14 +291,14 @@ def flow(s, far):
     return math.cos(far) * CROWN + math.sin(far) * (math.cos(a) * CROWN_U + math.sin(a) * CROWN_V)
 
 
-def hairline(p):
+def hairline(p, LINE=LINE):
     """Over the forehead (lower on his left: the fringe sweeps across), up and over the ears, down to the nape."""
-    front = smooth((-p.y + 2) / 7.5)
+    front = smooth((-p.y + 2) / 7.5) * (1 - LINE.get("temples", 0) * smooth((abs(p.x) - 6.0) / 2.5))  # (`temples`: how much of the forehead's rise is left out at his temples, so the hair comes down in front of his ears)
     ear = (1 - smooth(abs(p.y - 2.6) / 5)) * (1 - front)
     if CAP and not under_cap(p):
         return False
     back = smooth((p.y - 5.5) / 5)
-    return p.z > LINE["base"] + (LINE["forehead"] - LINE["slant"] * p.x + 0.9 * math.sin(p.x * 1.25 + 0.8)) * front + LINE["ears"] * ear - LINE["nape"] * back  # (and well down the back of his head)
+    return p.z > LINE["base"] + (LINE["forehead"] - LINE.get("slant", 0) * p.x + WAVE * math.sin(p.x * 1.25 + 0.8)) * front + LINE["ears"] * ear - (LINE["nape"] + LINE.get("point", 0) * (1 - smooth(abs(p.x) / 5.5))) * back  # (`point`: how much lower the middle of the nape comes, to a point)  # (and well down the back of his head)
 
 
 def hair_tone(p, tone):
@@ -304,9 +306,28 @@ def hair_tone(p, tone):
     return "hairdark" if p.z < 69.5 + 0.35 * (p.y - 3) and p.y > 0.5 else tone
 
 
+# Tones by place, not by lock (a tone picked per lock read as patchwork): his hair is one colour, with a band of
+# light round the crown where the sun catches it (`halo`: from and to, in radians from the crown), a line of
+# shade between each clump and the next (`clumps`: how many round the crown), shade under each lock, and
+# the dark tone low at the back. A kid's file without `clumps` keeps the older strands.
+CLUMPS, HALO = HAIR.get("clumps", 0), HAIR.get("halo", (0, 0))
+LOCK_R = HAIR.get("lock", 2.5)  # how thick a lock is at its root
+JITTER = HAIR.get("jitter", 1)  # how uneven the locks are (1: as first made; 0: every lock the same)
+
+
+def band(p):
+    s, far = strand(hair_dir(p))
+    across = (s / (2 * math.pi) * CLUMPS) % 1  # where across its clump
+    if far > 0.3 and across < 0.13:
+        return hair_tone(p, "hairshade")
+    return hair_tone(p, "hairlight" if HALO[0] < far < HALO[1] and 0.4 < across < 0.8 else "hair")  # (the light is a streak down the middle of each clump)
+
+
 def hair_paint(p):
-    if abs(p.x - PART_X) < 1.0 and p.y < 3.5 and p.z > 71:
+    if PART_X is not None and abs(p.x - PART_X) < 1.0 and p.y < 3.5 and p.z > 71:
         return "hairdark"  # the part
+    if CLUMPS:
+        return band(p)
     s, far = strand(hair_dir(p))
     return hair_tone(p, ("hair", "hairshade", "hairlight")[int(STRANDS[int(s / (2 * math.pi) * len(STRANDS)) % len(STRANDS)])] if far > 0.2 else "hair")
 
@@ -321,14 +342,26 @@ def hair_shell(seg=64, rings=34):
 
 if HEAD3D:
     kid.add(hair_shell(), hair_paint, "hair", "hair")
+# A fade: the sides and back cropped close under a longer top. `fade` is a second, close shell (its own
+# `middle`, `half` and `line`, like a cropped kid's hair) in the shade tone; the hair proper then has a high
+# hairline all round, so it sits on top and is narrower than a full head of hair.
+FADE = HAIR.get("fade")
+if HEAD3D and FADE:
+    f_c, f_r = Vector(FADE["middle"]), Vector(FADE["half"])
+    f_at = lambda d: f_c + Vector((d.x * f_r.x, d.y * f_r.y, d.z * (f_r.z if d.z > 0 else FADE.get("low", f_r.z))))  # (`low`: how far down the shell runs below its middle; deeper keeps it outside the back of his head down to his neck)
+    seg, rings = 64, 34
+    f_ring = lambda t: [f_at(Vector((math.cos(t) * math.cos(2 * math.pi * i / seg), math.cos(t) * math.sin(2 * math.pi * i / seg), math.sin(t)))) for i in range(seg)]
+    f_verts, f_faces = rings_mesh(f_at(Vector((0, 0, -1))), f_at(Vector((0, 0, 1))), [f_ring(math.pi * (k + 1) / (rings + 1) - math.pi / 2) for k in range(rings)])
+    f_mid = lambda f: sum((f_verts[i] for i in f), Vector()) / len(f)
+    kid.add((f_verts, [f for f in f_faces if hairline(f_mid(f), FADE["line"]) and (not CAP or under_cap(f_mid(f)))]), lambda p: hair_tone(p, "hair" if p.z > FADE.get("light_above", 999) else FADE.get("tone", "hairshade")), "hair", "hair")  # (`light_above`: the height where the fade meets the top and is still his hair's own tone)
 if HEAD3D:
-    LOCKS = HAIR["locks"]
+    LOCKS = HAIR.get("locks", ())
     i = 0
     for r, (far, n) in enumerate(LOCKS):
         for k in range(n):
-            s = 2 * math.pi * (k + 0.5 * (r % 2) + 0.13 * math.sin(i * 2.4)) / n
+            s = 2 * math.pi * (k + 0.5 * (r % 2) + 0.13 * JITTER * math.sin(i * 2.4)) / n
             i += 1
-            a, m, b = (hair_at(flow(s, far + REACH * t), lift) for t, lift in ((0, -0.6), (0.6, 0.4), (1, 1.8 + (i * 7 % 3) * 0.8)))
+            a, m, b = (hair_at(flow(s, far + REACH * t), lift) for t, lift in ((0, -0.6), (0.6, 0.4), (1, 1.8 + (i * 7 % 3) * 0.8 * JITTER)))
             fringe = m.y < -4 and m.z < 80
             tip = hair_at(flow(s, far + REACH * 1.1))
             over_ear = abs(tip.y - 2.6) < 5.5 and tip.z < 73 and abs(tip.x) > 6
@@ -336,7 +369,7 @@ if HEAD3D:
                 continue  # (it would lie on his face or his ears; only the fringe hangs over the hairline)
             if CAP:
                 continue  # (no loose locks under a cap)
-            if m.y < 2.5 and m.z > 72:
+            if PART_X is not None and m.y < 2.5 and m.z > 72:
                 # In front of his crown the hair is parted, a little to his left: each side is brushed away
                 # from the part and down, the long side across his forehead.
                 away = -1 if m.x < PART_X else 1
@@ -360,19 +393,47 @@ if HEAD3D:
             side_y = axis.cross(side_x)
             turn0 = i * 1.7
 
-            def lock_paint(p, tone=tone, streak=streak, a=a, sx=side_x, sy=side_y, t0=turn0):
+            out_n = hair_dir(a)
+
+            def lock_paint(p, tone=tone, streak=streak, a=a, sx=side_x, sy=side_y, t0=turn0, axis=axis, out_n=out_n):
+                if CLUMPS:  # the place's tone, and shade on the lock's underside so it stands off the hair under it
+                    o = (p - a) - axis * (p - a).dot(axis)
+                    return hair_tone(p, "hairshade") if o.length > 0.3 and o.dot(out_n) < -0.35 * o.length else band(p)
                 around = (math.atan2((p - a).dot(sy), (p - a).dot(sx)) + t0) % (2 * math.pi)
                 return hair_tone(p, streak if around % (math.pi) < 1.0 else tone)
-            kid.add(capsule(a, b, 2.5, 0.4, seg=12, hemi=3), lock_paint, "hair", "hair")
+            kid.add(capsule(a, b, LOCK_R, 0.4, seg=12, hemi=3), lock_paint, "hair", "hair")
     # The spikes that stand up along the top of his head, all leaning a little back and out from the middle.
-    SPIKES = HAIR["spikes"]
+    SPIKES = HAIR.get("spikes", ())
     for i, (sx, sy, long) in enumerate(() if CAP else SPIKES):
-        if abs(sx * HAIR_R.x - PART_X) < 1.8 and sy < 0.3:
+        if PART_X is not None and abs(sx * HAIR_R.x - PART_X) < 1.8 and sy < 0.3:
             continue  # (none standing in the part)
         d = Vector((sx, sy, math.sqrt(max(0.05, 1 - sx * sx - sy * sy)))).normalized()
         root = hair_at(d, -1.0)
         way = (d * 0.55 + Vector((0, 0.22, 0.75))).normalized()
-        kid.add(capsule(root, root + way * (long + 1.0), 1.9, 0.3, seg=10, hemi=3), ("hair", "hairlight", "hairshade", "hairlight")[i % 4], "hair", "hair")
+        kid.add(capsule(root, root + way * (long + 1.0), 1.9, 0.3, seg=10, hemi=3), "hair" if CLUMPS else ("hair", "hairlight", "hairshade", "hairlight")[i % 4], "hair", "hair")
+
+# Tufts: the spiky outline. Rings of thick pointed tufts all over the top of his hair, each growing out and up
+# from the shell with its base wide enough to meet its neighbours, so from any side the outline is one even
+# row of points (a few thin spikes standing on a smooth top read as random prongs). `tufts`: rings down from
+# the top, (how far down in radians, how many round, how long); `tuft`: (how thick at the root, how much it
+# points straight out from his head, the rest being up and a little back).
+if HEAD3D and not CAP:
+    T_R, T_OUT = HAIR.get("tuft", (3.0, 0.6))
+    n_t = 0
+    for ring, (down, count, long) in enumerate(HAIR.get("tufts", ())):
+        for k in range(count):
+            turn = 2 * math.pi * (k + 0.5 * (ring % 2)) / count
+            d = Vector((math.sin(down) * math.cos(turn), math.sin(down) * math.sin(turn), math.cos(down)))
+            root = hair_at(d, -1.2)
+            n_t += 1
+            if not hairline(hair_at(d)):
+                continue
+            way = (d * T_OUT + Vector((0, 0.15, 1)) * (1 - T_OUT)).normalized()
+            tip = root + way * (long * (1 if n_t % 2 else 0.8) + 1.2)  # (every second one a little shorter)
+            if tip.y < -8 and tip.z < HAIR.get("clear_below", 77):
+                continue  # (it would hang in front of his face: the fringe is the locks' job)
+            tones = HAIR.get("tuft_tones", ("hair",))  # (one tone unless his file gives a run of them: chunks of light and shade, tuft by tuft, for messy hair)
+            kid.add(capsule(root, tip, T_R, 0.3, seg=10, hemi=3), lambda p, tone=tones[n_t * 3 % len(tones)]: hair_tone(p, tone), "hair", "hair")
 
 for side, s in (("L", 1), ("R", -1)):
     hip, knee, ankle = mx(HIP, s), mx(KNEE, s), mx(ANKLE, s)

@@ -57,16 +57,30 @@ asking Luke. The character needs an entry in `assets/characters/index.json` firs
   A kid built a little big and chunky looks wrong on the court at once.
 - **Clothes are painted areas on the body, never shells.** Materials are the game's colour regions
   (1 skin, 2 hair, 3 jersey, 4 team, 5 shoes; 0 keep), so the region map needs no guessing.
-- **The face is a stack of shaped outlines (a loft), not round blobs.** Blobs give puffed cheeks. Flat
-  sides from the temples to the mouth, then the jaw angling in to the chin. The skull is deeper than it is
-  wide, most of it behind the ears.
+- **The face is a stack of shaped outlines (a loft), not round blobs.** Blobs give puffed cheeks. The rows
+  come from one smooth curve (`JAW` in the kid's file): full width down past the cheeks, rounding in to a
+  broad chin, the back of the jaw rising to the neck. Hand-set rows gave corners that landed differently
+  from each side, and a narrow jaw set forward of the skull read as a muzzle three-quarters on (hair hid it
+  on Spiky; Buzz's crop showed it). The skull is deeper than it is wide, most of it behind the ears. Ears
+  are small and tucked in at eye level.
 - **The neck is thin and set back** under the middle of the head, and the head sits clear of the shoulders,
   or the chin sinks into the shirt and the face reads short.
-- **Hair: flow first, then clumps, then the outline.** A smooth shell painted in strands that run out from a
-  crown, rings of pointed locks lying along the same flow, a part, a fringe, and thin spikes standing on
-  top. Radial points read as messy; a bare shell reads as a helmet. Each of the four hair tones has its own
+- **Hair: flow first, then clumps, then the outline.** A smooth shell painted in clumps that run out from a
+  crown (`clumps`: a line of shade between each and the next, a streak of light down the middle of each
+  inside the `halo` band), pointed locks only round the edges (the fringe, the sides, the back) for the
+  outline, a part, and thin spikes standing on top. **Tones go by place, never by lock:** a tone picked per
+  lock, and locks all over the top, read as patchwork (Luke: "too inconsistent"). Radial points read as
+  messy; a bare shell reads as a helmet. Each of the four hair tones has its own
   colour, sampled from the reference: shades of one colour go pale and grey. The dark tone is painted low at
   the back, where light doesn't reach.
+- **Spiky hair is a short top over a fade, not a mop.** What Luke signed off for Orson: a top no wider than
+  his head (`half`), a high hairline all round it so his forehead shows (`line`, and `clear_below` keeps tuft
+  tips off his face), thin tufts in rings pointing mostly up (`tufts`, `tuft`), each in its own tone
+  (`tuft_tones`) with a dark line where one stands in front of another, and under it `fade`: a second close
+  shell in the shade tone with its own `line`, whose `point` brings the nape down in a V and whose `low` keeps
+  it outside the back of his head down to his neck. A wide round mass of thick tufts read as Curly's hair
+  (`kids/baked-curly.py`); three long spikes on a smooth top read as random prongs; hair run down in front
+  of his ear (`temples`) read as a patch on his face.
 - **Hair is placed in the same numbers as the face, so move them together.** Moving the face forward
   without the hair put the hairline inside his forehead.
 - **The singlet's front neckline is round** (half an oval, `NECK_W` and `NECK_D`): a straight-bottomed scoop read
@@ -171,6 +185,16 @@ Each kid is one file of plain numbers, `tools/art3d/kids/<id>.py`; `bake_kid.py`
 - **Size and build:** `SIZE`, `TORSO` (the loft rows), `NECKLINE`, `LIMBS` (radii).
 - **Head:** `SKULL`, `FACE_ROWS`, `EAR`, `NOSE`, `FACE`, `FEATURES` and the round they lie on.
 - **Hair:** `HAIR`: where and how big, the crown and swirl, the part, the hairline's heights, the locks and spikes.
+
+**A builder body's new art** (the ten drawn bodies share one face and build, and differ in their hair and
+what's on their head): the file is `kids/baked-<body>.py`, which starts from `kids/baked.py`'s numbers and
+sets its own `COLOURS` and `HAIR` (see `kids/baked-buzz.py`). Add `{"id": "baked-<body>", "name", "pronoun",
+"baked": true, "as": "<body>"}` to `assets/characters/bases/index.json`, then `bake.sh head` (with
+`KID=baked-<body>`) until the head reads, `bake.sh all <work-dir> baked-<body>`, `bake.sh gear ...`, and add
+the body to the cap's `ready` in `content/gear.json`. What `HAIR` leaves out the kid doesn't have: `part`,
+`locks`, `spikes`; `swell: 0` is a smooth shell, `wave: 0` a straight hairline, `half_under_cap` defaults to
+`half`. The hair shell must stay outside the back of his head (the face loft is as deep as the skull down to
+the ears): if the hair stops high at the back whatever `nape` says, make the shell deeper and taller.
 
 Shared by every kid, in the scripts: the joints, rig and moves (so kids are the same height and reach until
 that changes), hands and shoes, the cap, the ball, and how a face is drawn (`stamp_face` and `FACE_INK` in

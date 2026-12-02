@@ -92,7 +92,7 @@ def shade_ramp(hexcol):
 # ---------------------------------------------------------------- one frame: passes -> art pixels
 TONES = [(0.8, 4.0), (0.2, 3.0), (0.01, 2.1), (-1, 1.3)]  # light above this -> this shade of the ramp
 OUTLINE_LIT, OUTLINE_SHADE = -1.3, -1.9  # outline shades: softer on the lit side, darker in shadow
-LOCK_EDGE = 1.5  # art pixels one lock of hair stands in front of the hair behind it, to get a darker edge
+LOCK_EDGE = 1.6  # art pixels one lock of hair stands in front of the hair behind it, to get a darker edge
 EDGE_PARTS, EDGE_ANY = 3.0, 7.0  # art pixels of depth between neighbours that make a line: between two body parts, within one
 
 
@@ -178,14 +178,14 @@ class Kid:
                     if not inside[q]:
                         continue
                     gap = depth[y, x] - depth[q]
-                    if (part[q] != part[y, x] and gap > EDGE_PARTS) or gap > EDGE_ANY or (part[q] == 8 and part[y, x] == 2 and gap > 0.8) or (part[q] == 8 and part[y, x] == 8 and gap > LOCK_EDGE):  # (his hair always has an edge against his face, and a lock against the hair under it)
+                    if (part[q] != part[y, x] and gap > EDGE_PARTS) or gap > EDGE_ANY or (part[q] == 8 and part[y, x] == 2 and gap > 0.8) or (part[q] == 8 and part[y, x] == 8 and gap > LOCK_EDGE and (q[0] < y or q[1] < x)):  # (his hair always has an edge against his face, and a lock against the hair under it: only below and to the right of the lock, where its shadow would fall, since an edge all round every lock made a web)
                         if front is None or depth[q] < depth[front]:
                             front = q
                 if front is not None:
                     owner[y, x], line[y, x] = mat[front], True
                     shade[y, x] = OUTLINE_LIT + 0.5 if tone[front] >= 3 else OUTLINE_SHADE + 0.4
                     if part[front] == 8 and part[y, x] == 8:
-                        owner[y, x], shade[y, x] = hair_edge, 3.0  # between locks: the shade tone, not a black line
+                        owner[y, x], shade[y, x] = hair_edge, 0.8  # between locks: the shade tone, not a black line
         for n, lift in (("hairdark", 2.2), ("hairshade", 1.0)):  # (the dark hair tones are dark already: their outlines mustn't go black)
             if n in ids:
                 shade = np.where(line & (owner == ids[n]), shade + lift, shade)
@@ -285,6 +285,14 @@ class Kid:
                 for dx, dy in ((fwd, -1), (fwd, 0), (fwd, 1), (0, -2), (-fwd, -2), (0, 2)):
                     dot(x + dx, y + dy, "e")
                 dot(x, y, "n")
+            elif to > -0.3 and feats["nose"][2] > 0.2:
+                # From the front: the shade inside it, a pixel in from its outer edge (found in the frame, since
+                # the ear is two pixels wide and its point rounds to either), so its rim stays light.
+                skin = lambda px, py: 0 <= py < H and 0 <= px < W and mat[py, px] == ids["skin"] and part[py, px] == 2 and not line[py, px]
+                for dy in (-1, 0, 1):
+                    edge = next((x - fwd * k for k in (3, 2, 1, 0) if skin(x - fwd * k, y + dy)), None)
+                    if edge is not None and skin(edge + fwd, y + dy):
+                        dot(edge + fwd, y + dy, "f")
         x, y, to = place("nose")
         if to > 0.2:
             dot(x, y, "n")

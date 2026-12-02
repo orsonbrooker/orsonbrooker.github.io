@@ -23,9 +23,9 @@
   "id": "baked",
   "name": "Baked kid",
   "pronoun": "he",
-  "atlas": "assets/characters/baked/sprites.webp?v=bd241107",
-  "meta": "assets/characters/baked/sprites.json?v=315c2621",
-  "thumb": "assets/characters/baked/thumb.webp?v=823e1525",
-  "pixels": 2408380
+  "atlas": "assets/characters/baked/sprites.webp?v=027d8d1c",
+  "meta": "assets/characters/baked/sprites.json?v=61f38927",
+  "thumb": "assets/characters/baked/thumb.webp?v=56fcce2d",
+  "pixels": 2355045
  }
 ]
