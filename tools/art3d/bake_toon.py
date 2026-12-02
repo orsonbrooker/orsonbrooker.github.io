@@ -410,7 +410,7 @@ def check(src, out, dirs="fl,br"):
     kid = Kid(src)
     fx, fy = kid.meta["foot"]
     for d in dirs.split(","):
-        for group in (["dribble"], ["jog"], ["run"], ["gather", "jump", "release"]):
+        for group in (["dribble"], ["run"], ["gather", "jump", "release"]):
             cw, ch, foot = 72, 124, (36, 114)
             box = (fx - foot[0], fy - foot[1], fx - foot[0] + cw, fy - foot[1] + ch)
             ours = [f"{m}-{d}-{f}" for m in group for f in range(kid.meta["moves"][m]["n"])]
@@ -542,7 +542,7 @@ def pack(src, out, cid="baked", *gear):
     # and an old picture with new frame positions draws the wrong pieces of the sheet.
     import hashlib
     stamp = lambda name: hashlib.sha1(open(os.path.join(out, name), "rb").read()).hexdigest()[:8]
-    for name in ("turn", "dribble", "gather", "jump", "release", "jog", "run", "recover", "start"):
+    for name in ("turn", "dribble", "gather", "jump", "release", "run", "recover", "start"):
         frames[name] = frames[f"{name}-fl"]
     frames["idle"] = frames.pop("idle-f")  # he stands facing you whichever way he'll turn
     if "idle-fl" in frames:
@@ -560,7 +560,7 @@ def pack(src, out, cid="baked", *gear):
     colours = {name: c for _i, (name, _r, c) in kid.mats.items() if name in names.values()}
     meta = {
         "res": res, "pixel": True, "frames": frames,
-        "fps": {"idle": 4, "dribble": 24, "run": kid.meta["moves"]["run"]["fps"], "jog": 12, **{f"dribble-{d}": 24 for d in kid.meta["dirs"]}, **{f"{m}-{d}": kid.meta["moves"][m]["fps"] for d in kid.meta["dirs"] for m in ("jog", "run", "start")}, "start": 12},
+        "fps": {"idle": 4, "dribble": 24, "run": kid.meta["moves"]["run"]["fps"], **{f"dribble-{d}": 24 for d in kid.meta["dirs"]}, **{f"{m}-{d}": kid.meta["moves"][m]["fps"] for d in kid.meta["dirs"] for m in ("run", "start")}, "start": 12},
         "releaseOffset": offsets["fl"], "releaseOffsets": offsets,
         "regions": {n: hexrgb(colours[n]) for n in names.values()}, "colours": colours, "shortsMap": True, "faces": faces,
         "regionsFile": f"assets/characters/{cid}/regions.png?v={stamp('regions.png')}",
@@ -607,7 +607,7 @@ def gifs(src, out, dirs="fl,br,bl"):
     os.makedirs(out, exist_ok=True)
     kid = Kid(src)
     for d in dirs.split(","):
-        for name, group, ms in (("dribble", ["dribble"], 42), ("jog", ["jog"], 83), ("run", ["run"], 62), ("shot", ["gather", "jump", "release"], 70),
+        for name, group, ms in (("dribble", ["dribble"], 42), ("run", ["run"], 31), ("shot", ["gather", "jump", "release"], 70),
                                 # a whole turn as the game plays it: dribble, shot, land, back to the dribble
                                 ("round", ["dribble", "gather", "jump", "release", "recover", "start", "dribble"], 60)):
             names = [f"{m}-{d}-{f}" for m in group for f in range(kid.meta["moves"][m]["n"])]

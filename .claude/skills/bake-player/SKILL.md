@@ -132,10 +132,13 @@ asking Luke. The character needs an entry in `assets/characters/index.json` firs
   for every direction. **The turn** starts on that stand and ends on the dribble's first frame, with the root
   turning through the move to the direction it's for (`turning` in the move). Its face is worked out frame by
   frame, since his head really does come round.
-- Jog and run use the walk-cycle keys: contact, down, passing, up. The game plays a footstep on frames 0
-  and half way, and the bounce on frame 0.
-- The game plays `run` whenever he moves between spots (4.5 m a second) and never plays `jog`. The run is its
-  own cycle: 8 frames at 16 a second, a longer stride, both feet off the floor after each push, a deeper lean.
+- The run uses the walk-cycle keys: contact, down, passing, up. The game plays a footstep at the start and
+  half way through the stride, and the bounce at the start.
+- The game plays `run` whenever he moves between spots (4.5 m a second), slower as he sets off and arrives
+  (`runPace` in `play/round.js`); there is no separate jog. It's 8 poses drawn as 16 frames at 32 a second
+  (fewer frames looked jerky), feet on a smooth curve, both feet off the floor after each push, a deep lean.
+  His free arm swings evenly with a bent elbow, the hand in line with the forearm (`palmL=None`): a hand
+  held pointing one way makes the wrist bend back and forth.
   `spin` is him standing from five sides (front round to back); nothing plays it yet (the art lab that did was retired).
   Blender's PNGs differ in bytes from one bake to the next even when no pixel does: compare pixels, or the packed sheet.
 - **The shot goes up in front of his face and to his right**, beyond the tip of a cap's brim, never past

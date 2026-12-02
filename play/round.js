@@ -320,12 +320,33 @@ const DRIBBLE_HEARD = new Set(["playing", "ending", "replay"]);
 // While he jogs: footsteps twice a stride, the ball's bounce once.
 function jogSounds() {
   const n = frameCount("run");
-  const frame = Math.floor(player.t * loopFps("run")) % n;
-  if (frame !== player.lastRunFrame && (frame === 0 || frame === Math.floor(n / 2)) && DRIBBLE_HEARD.has(state.phase)) {
+  // (which half of the stride he's in, not one frame of it: a run drawn at more frames than the screen
+  // shows would skip the frame a step is on)
+  const frame = Math.floor(((player.t * loopFps("run")) % n) / (n / 2));
+  if (frame !== player.lastRunFrame && DRIBBLE_HEARD.has(state.phase)) {
     sound.step(0.6);
     if (frame === 0) sound.dribble();
   }
   player.lastRunFrame = frame;
+}
+
+// His run plays at the speed he's moving: slower strides as he sets off and arrives, never so slow it
+// looks like slow motion. updatePlayer has already moved his animation on by dt; this makes it dt * pace.
+const RUN_PACE = [0.6, 1.2];
+function runPace(speed, dt) {
+  // (never before the run's start: on the frame the run begins, his animation is at 0 and hasn't moved on)
+  player.t = Math.max(0, player.t + dt * (clamp(speed / JOG_SPEED, RUN_PACE[0], RUN_PACE[1]) - 1));
+}
+
+// Moving to the next spot: how far along he is, k of the way through the time. He picks up speed over
+// the first part and slows over the last (a straight line started and stopped him in one frame); the
+// time it takes is the same. Returns [how far along, his speed against the steady speed].
+const EASE = 0.22;
+function alongPath(k) {
+  const top = 1 / (1 - EASE);
+  if (k < EASE) return [(k * k * top) / (2 * EASE), (k / EASE) * top];
+  if (k > 1 - EASE) return [1 - ((1 - k) * (1 - k) * top) / (2 * EASE), ((1 - k) / EASE) * top];
+  return [(k - EASE / 2) * top, top];
 }
 
 // Free play: where he can go. On the floor, in front of the backboard, and not right under the hoop.
@@ -377,7 +398,10 @@ function steerPlayer(dt) {
   const anim = canJog() ? "run" : "dribble";
   if (player.anim !== anim) setAnim(anim);
   player.steered = true;
-  if (anim === "run") jogSounds();
+  if (anim === "run") {
+    runPace(JOG_SPEED * amount, dt);
+    jogSounds();
+  }
   // Stepping back behind the line: say so.
   if (!wasThree && isThreePointSpot(u, v)) {
     const p = project(u, v);
@@ -408,9 +432,13 @@ function updatePlayer(dt) {
       const path = player.path;
       path.t += dt;
       const k = path.dur ? Math.min(1, path.t / path.dur) : 1;
-      player.u = path.from.u + (path.to.u - path.from.u) * k;
-      player.v = path.from.v + (path.to.v - path.from.v) * k;
-      if (player.anim === "run") jogSounds();
+      const [along, speed] = alongPath(k);
+      player.u = path.from.u + (path.to.u - path.from.u) * along;
+      player.v = path.from.v + (path.to.v - path.from.v) * along;
+      if (player.anim === "run") {
+        runPace(path.dur ? (Math.hypot(path.to.u - path.from.u, path.to.v - path.from.v) / path.dur) * speed : 0, dt);
+        jogSounds();
+      }
       if (k < 1) return;
       player.fade = 1;
     } else {
