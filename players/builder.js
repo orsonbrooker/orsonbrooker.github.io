@@ -93,6 +93,7 @@ const colours = {}; // skin, hair, jersey, shorts, team (the trim), shoes, numbe
 const gear = gearParam(params.get("gear")); // { slot: item } (a test link, until the builder can pick gear)
 let worn = []; // the gear's layers for the current body
 let patched = null; // a baked kid's sheet with that gear on, before colours: { base, worn, key, body }
+let printed = null; // a baked kid's number and name prints, and what they were made for: { dressed, key, prints }
 const LOOK = ["skin", "hair"];
 let lookPart = "skin";
 
@@ -1072,7 +1073,12 @@ async function paintNow() {
   const dressed = body.baked && worn.length ? patched.body : body;
   const img = await recolorSliced(dressed, cols, undefined, { keep: true, wanted });
   // (and his number and team name go on the chest patches his sheet carries)
-  const prints = body.meta.faces ? await runSliced(regionFaceLayersSteps(body.meta, img.pixels, dressed.regionsData, { ...body.colours, ...cols }, kitOf(cols, body.meta)), wanted) : null;
+  // (they only change with the jersey, the team colour, the number and the name: kept for any other change)
+  const kit = kitOf(cols, body.meta);
+  const printKey = JSON.stringify([cols.jersey, cols.team, kit]);
+  if (body.meta.faces && !(printed?.dressed === dressed && printed.key === printKey))
+    printed = { dressed, key: printKey, prints: await runSliced(regionFaceLayersSteps(body.meta, img.pixels, dressed.regionsData, { ...body.colours, ...cols }, kit), wanted) };
+  const prints = body.meta.faces ? printed.prints : null;
   img.pixels = null;
   const before = sheet;
   sheet = { meta: body.meta, img, prints };

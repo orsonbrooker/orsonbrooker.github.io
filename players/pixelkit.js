@@ -282,7 +282,7 @@ function inkFor(meta, pal) {
   return Math.abs(lum(ink[3]) - lum(jMid)) < 60 ? ramp(lum(jMid) > 128 ? "#26222a" : "#f2f2ef") : ink;
 }
 
-// The perspective transform taking four points (from) to four others (to): a function (x, y) -> [x, y].
+// The perspective transform taking four points (from) to four others (to), as its eight numbers h.
 function homography(from, to) {
   // Solve for h in  x' = (h0 x + h1 y + h2) / (h6 x + h7 y + 1),  y' = (h3 x + h4 y + h5) / (...)
   const A = [], b = [];
@@ -305,11 +305,7 @@ function homography(from, to) {
       b[r] -= f * b[c];
     }
   }
-  const h = b.map((v, i) => v / A[i][i]);
-  return (x, y) => {
-    const w = h[6] * x + h[7] * y + 1;
-    return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w];
-  };
+  return b.map((v, i) => v / A[i][i]);
 }
 
 // The number (and the name, on the front) warped onto each frame's face: an invisible four-cornered
@@ -392,30 +388,39 @@ function* faceLayersOnSteps(meta, kit, ink, mainOf, toneAt) {
     const [fx, fy, fw, fh] = f;
     const card = cards[rows];
     const quad = [0, 1, 2, 3].map((i) => [(corners[2 * i] - fx) * fine, (corners[2 * i + 1] - fy) * fine]);
-    const toCard = homography(quad, [[0, 0], [card.w, 0], [card.w, card.h], [0, card.h]]);
+    const h = homography(quad, [[0, 0], [card.w, 0], [card.w, card.h], [0, card.h]]);
     const main = mainOf(fx, fy, fw, fh);
-    const layer = Object.assign(document.createElement("canvas"), { width: fw * fine, height: fh * fine });
-    // kept on the CPU: gear reads it back into its frames (players/gear.js)
-    const lg = layer.getContext("2d", { willReadFrequently: true });
-    const img = lg.createImageData(layer.width, layer.height);
-    const p = img.data;
+    // (only the face's own box is worked on: this runs for every frame of a sheet, on a phone)
     const xs = quad.map((q) => q[0]), ys = quad.map((q) => q[1]);
+    const x0 = Math.max(0, Math.floor(Math.min(...xs))), x1 = Math.min(fw * fine, Math.ceil(Math.max(...xs)));
+    const y0 = Math.max(0, Math.floor(Math.min(...ys))), y1 = Math.min(fh * fine, Math.ceil(Math.max(...ys)));
+    if (x1 <= x0 || y1 <= y0) continue;
+    const bw = x1 - x0;
+    const img = new ImageData(bw, y1 - y0);
+    const p = img.data;
     let any = false;
-    for (let qy = Math.max(0, Math.floor(Math.min(...ys))); qy < Math.min(layer.height, Math.ceil(Math.max(...ys))); qy++)
-      for (let qx = Math.max(0, Math.floor(Math.min(...xs))); qx < Math.min(layer.width, Math.ceil(Math.max(...xs))); qx++) {
-        const [u, v] = toCard(qx + 0.5, qy + 0.5);
+    for (let qy = y0; qy < y1; qy++) {
+      const ay = Math.floor(qy / fine), y = qy + 0.5;
+      for (let qx = x0; qx < x1; qx++) {
+        const ax = Math.floor(qx / fine);
+        if (!main[ay * fw + ax]) continue; // arms and the ball stay in front
+        const x = qx + 0.5, w = h[6] * x + h[7] * y + 1;
+        const u = (h[0] * x + h[1] * y + h[2]) / w, v = (h[3] * x + h[4] * y + h[5]) / w;
         if (u < 0 || v < 0 || u >= card.w || v >= card.h) continue;
         if (card.data[(Math.floor(v) * card.w + Math.floor(u)) * 4 + 3] < 128) continue;
-        const ax = Math.floor(qx / fine), ay = Math.floor(qy / fine);
-        if (!main[ay * fw + ax]) continue; // arms and the ball stay in front
-        const t = toneAt(fx + ax, fy + ay);
-        const i = (qy * layer.width + qx) * 4;
-        [p[i], p[i + 1], p[i + 2]] = ink[Math.max(1, Math.min(3, t - 1))];
+        const c = ink[Math.max(1, Math.min(3, toneAt(fx + ax, fy + ay) - 1))];
+        const i = ((qy - y0) * bw + qx - x0) * 4;
+        p[i] = c[0];
+        p[i + 1] = c[1];
+        p[i + 2] = c[2];
         p[i + 3] = 255;
         any = true;
       }
+    }
     if (!any) continue;
-    lg.putImageData(img, 0, 0);
+    const layer = Object.assign(document.createElement("canvas"), { width: fw * fine, height: fh * fine });
+    // kept on the CPU: gear reads it back into its frames (players/gear.js)
+    layer.getContext("2d", { willReadFrequently: true }).putImageData(img, x0, y0);
     out.set(key, layer);
   }
   return out;
