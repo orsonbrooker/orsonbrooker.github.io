@@ -72,6 +72,9 @@ const LISTEN = `
     document.addEventListener("click", (e) => {
       const el = e.target.closest("[data-kb]");
       if (el) window.__kbClicks.push(el.dataset.kb);
+      // (a control the page redrew since it was numbered, e.g. a list that came back from the server: by its name)
+      const fresh = el ? null : e.target.closest("button, a[href], [role=button], [role=tab]");
+      if (fresh) window.__kbClicks.push("name:" + (fresh.getAttribute("aria-label") || fresh.textContent || fresh.id || fresh.className || fresh.tagName).trim().replace(/\\s+/g, " ").slice(0, 40));
       if (e.target.closest("a[href]")) e.preventDefault();
     }, true);
   }`;
@@ -134,24 +137,29 @@ export async function checkScreen(tab, open) {
   const noYellow = [];
   const noClick = [];
   const dialogs = [];
-  for (const c of controls.filter((x) => reached.has(x.id))) {
-    const there = await tab.run(`const el = document.querySelector('[data-kb="${c.id}"]'); return !!el && el.checkVisibility() && !el.closest("[inert]") && !document.querySelector("dialog[open]");`);
-    if (!there) {
+  // (An earlier press can change the screen for good, like joining a team, which adds a row: the controls are
+  // numbered again each time, and this one is found by its number when that's still it, else by its name.)
+  const find = (list, c) => list.find((x) => x.id === c.id && x.name === c.name) ?? list.find((x) => x.name === c.name && x.tag === c.tag);
+  for (const c0 of controls.filter((x) => reached.has(x.id))) {
+    const what = label(c0.id);
+    let hit = (await tab.run(`return !!document.querySelector("dialog[open]")`)) ? null : find(await tab.run(MARK), c0);
+    if (!hit) {
       await open();
       await tab.run(LISTEN);
-      const again = await tab.run(MARK); // a fresh page numbers its controls in the same order
-      if (again.find((x) => x.id === c.id)?.name !== c.name) continue; // not on the fresh screen: left as is
+      hit = find(await tab.run(MARK), c0);
+      if (!hit) continue; // not on the fresh screen: left as is
     }
+    const c = { ...c0, id: hit.id };
     // focused just after a key press, so Chrome shows it as keyboard focus
     await tab.run(focusIt(c.id));
     const look = await tab.run(LOOK(c.id));
-    if (!look.yellow) noYellow.push(label(c.id));
+    if (!look.yellow) noYellow.push(what);
 
     if (c.tag === "input" && c.type === "range") {
       const val = () => tab.run(`return document.querySelector('[data-kb="${c.id}"]').value`);
       const before = await val();
       await key(tab, before === (await tab.run(`return document.querySelector('[data-kb="${c.id}"]').max`)) ? "ArrowLeft" : "ArrowRight");
-      if (before === (await val())) problems.push(`slider ${label(c.id)} doesn't move with the arrow keys`);
+      if (before === (await val())) problems.push(`slider ${what} doesn't move with the arrow keys`);
       continue;
     }
     if (["input", "textarea", "select"].includes(c.tag)) continue; // typed into, not pressed
@@ -166,29 +174,29 @@ export async function checkScreen(tab, open) {
       await key(tab, k);
       await wait(250);
       if ((await tab.run(`return location.href`)) !== url) break; // it went to another page: it was pressed
-      if (!(await tab.run(`return window.__kbClicks.includes("${c.id}")`))) noClick.push(`${label(c.id)} (${k === " " ? "Space" : k})`);
+      if (!(await tab.run(`return window.__kbClicks.includes("${c.id}") || window.__kbClicks.includes(${JSON.stringify("name:" + c.name)})`))) noClick.push(`${what} (${k === " " ? "Space" : k})`);
       const dialog = await tab.run(OPEN_DIALOG);
       if (dialog && dialog !== dialogBefore) {
-        dialogs.push(label(c.id));
+        dialogs.push(what);
         await wait(300);
-        if (!(await tab.run(FOCUS_IN(dialog)))) problems.push(`${label(c.id)} opens a dialog that doesn't take focus`);
+        if (!(await tab.run(FOCUS_IN(dialog)))) problems.push(`${what} opens a dialog that doesn't take focus`);
         for (let i = 0; i < 12; i++) {
           await key(tab, "Tab");
-          if (!(await tab.run(FOCUS_NOT_BEHIND(dialog)))) { problems.push(`focus leaves the dialog ${label(c.id)} opens`); break; }
+          if (!(await tab.run(FOCUS_NOT_BEHIND(dialog)))) { problems.push(`focus leaves the dialog ${what} opens`); break; }
         }
         const required = await tab.run(`return document.querySelector('[data-kb-dialog="${dialog}"]').matches("[data-keys-required]")`);
         if (required) {
           // it must be answered: Escape leaves it open; closed here to carry on
           await key(tab, "Escape");
-          if (!(await tab.run(`return document.querySelector('[data-kb-dialog="${dialog}"]')?.open`))) problems.push(`Escape closes the dialog ${label(c.id)} opens, though it must be answered`);
+          if (!(await tab.run(`return document.querySelector('[data-kb-dialog="${dialog}"]')?.open`))) problems.push(`Escape closes the dialog ${what} opens, though it must be answered`);
           await tab.run(`document.querySelector('[data-kb-dialog="${dialog}"]')?.close()`);
           await wait(800); // the screen may redraw after it (Choose your player redraws its cards)
           continue;
         }
         await key(tab, "Escape");
         await wait(400);
-        if (await tab.run(`const d = document.querySelector('[data-kb-dialog="${dialog}"]'); return !!d && d.checkVisibility() && (d.open ?? !d.hidden);`)) problems.push(`Escape doesn't close the dialog ${label(c.id)} opens`);
-        else if ((await tab.run(ACTIVE)) !== c.id) problems.push(`closing the dialog ${label(c.id)} opens doesn't give focus back to it`);
+        if (await tab.run(`const d = document.querySelector('[data-kb-dialog="${dialog}"]'); return !!d && d.checkVisibility() && (d.open ?? !d.hidden);`)) problems.push(`Escape doesn't close the dialog ${what} opens`);
+        else if ((await tab.run(ACTIVE)) !== c.id) problems.push(`closing the dialog ${what} opens doesn't give focus back to it`);
       }
     }
   }

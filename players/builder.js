@@ -695,7 +695,24 @@ function teamRow(t, extra) {
   return row;
 }
 
+// The team tab redraws its rows (after a join, a pick, a new list from the server). Whatever had keyboard focus
+// is a new element afterwards, so focus goes back to the same control: by its id, else the same button by its
+// words, else the one in its place.
 function paintTeams() {
+  const had = document.activeElement;
+  const box = had?.closest?.("#team-list, #kit-picker");
+  if (!box) return paintTeamsNow();
+  const controls = () => [...box.querySelectorAll("button, input")];
+  const at = controls().indexOf(had), words = had.textContent, id = had.id, caret = had.selectionStart;
+  paintTeamsNow();
+  if (box.hidden || document.activeElement !== document.body) return; // (the editor opened, or something took focus)
+  const now = controls();
+  const next = (id && now.find((c) => c.id === id)) || (words && now.find((c) => c.textContent === words && !c.disabled)) || now[Math.min(at, now.length - 1)];
+  next?.focus({ preventScroll: true });
+  if (next?.id === id && caret != null) next.setSelectionRange?.(caret, caret);
+}
+
+function paintTeamsNow() {
   $("team-now").textContent = noTeam() ? "Pick a team" : team.name;
   $("kit-picker").hidden = noTeam();
   $("team-now-badge").replaceChildren(...(isCommunity(team) ? [badge()] : []));
