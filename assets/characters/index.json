@@ -18,14 +18,5 @@
    }
   },
   "maxPixels": 15405056
- },
- {
-  "id": "baked",
-  "name": "Baked kid",
-  "pronoun": "he",
-  "atlas": "assets/characters/baked/sprites.webp?v=56d604a3",
-  "meta": "assets/characters/baked/sprites.json?v=e682d07e",
-  "thumb": "assets/characters/baked/thumb.webp?v=b5cc2322",
-  "pixels": 3355404
  }
 ]

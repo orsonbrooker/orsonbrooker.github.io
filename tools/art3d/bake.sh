@@ -15,7 +15,7 @@
 #                                                                  at once); then `pack <work-dir> <character id>`, one kid at a time
 #   sh tools/art3d/bake.sh look <work-dir> [item]                  him standing, whole, from 8 sides (3 s): <work-dir>/look.png
 # `all` and `gear` bake the kid whose file is named after the character id (default baked); for `head` and `capcheck`
-# name him with KID=<id> in front. The character must already have an entry in assets/characters/index.json (id, name, pronoun); `all` fills in its
+# name him with KID=<id> in front. The character must already have an entry in assets/characters/baked.json (id, name, pronoun, as); `all` fills in its
 # files and stamps. Needs Blender (/Applications/Blender.app) and uv (pillow and numpy come from its cache).
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd)

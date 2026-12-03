@@ -37,6 +37,8 @@ export const PARTS = ["skin", "hair", "jersey", "team", "shoes"];
 
 let basesList;
 
+/** The kids baked from 3D, in a list of their own (the live lists stay as they are until the flag is on). */
+export const BAKED_LIST = "assets/characters/baked.json";
 let bakedKid = false;
 /** Spiky (Orson's body) is the kid baked from 3D (tools/art3d/): the baked flag, shared/flags.js. Call before loadBases. */
 export function useBakedKid() {
@@ -45,12 +47,11 @@ export function useBakedKid() {
 }
 
 export function loadBases(root = "/") {
-  basesList ??= fetch(`${root}assets/characters/bases/index.json`)
-    .then((r) => r.json())
-    // (an entry with `as` is another body's new art, never a body of its own: it takes that body's place
-    // once its flag is on)
-    .then((list) => list.filter((b) => !b.as).map((b) => {
-      const art = bakedKid && list.find((a) => a.as === b.id);
+  const lists = [`${root}assets/characters/bases/index.json`, ...(bakedKid ? [`${root}${BAKED_LIST}`] : [])];
+  basesList ??= Promise.all(lists.map((u) => fetch(u).then((r) => r.json())))
+    // (a baked kid is a body's new art, `as` in his entry: he takes that body's place)
+    .then(([list, baked = []]) => list.map((b) => {
+      const art = baked.find((a) => a.as === b.id);
       return art ? { ...art, id: b.id, name: b.name, as: undefined } : b;
     }));
   return basesList;

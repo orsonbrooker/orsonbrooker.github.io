@@ -588,20 +588,15 @@ def pack(src, out, cid="baked", *gear):
     Image.fromarray(kid.frame(still)[0]).crop(box).resize((FACE_SIDE * 4, FACE_SIDE * 4), Image.NEAREST).save(os.path.join(out, "thumb.webp"), lossless=True)
     for n in ("sprites.webp", "regions.png", "sprites.json", "thumb.webp"):
         print(n, os.path.getsize(os.path.join(out, n)), "bytes")
-    index = os.path.join(REPO, "assets", "characters", "index.json")
-    roster = json.load(open(index))
-    for c in roster:
-        if c["id"] == cid:
-            c.update(atlas=f"assets/characters/{cid}/sprites.webp?v={stamp('sprites.webp')}", meta=f"assets/characters/{cid}/sprites.json?v={stamp('sprites.json')}",
-                     thumb=f"assets/characters/{cid}/thumb.webp?v={stamp('thumb.webp')}", pixels=int(sheet.shape[0] * sheet.shape[1]))
-    open(index, "w").write(json.dumps(roster, indent=1) + "\n")
-    # the same kid as a builder body (assets/characters/bases/index.json), if he's listed there
-    bases_at = os.path.join(REPO, "assets", "characters", "bases", "index.json")
+    # his entry in the baked kids' own list (assets/characters/baked.json: the game and the builder read it
+    # only with the baked flag on, so the live lists don't change)
+    bases_at = os.path.join(REPO, "assets", "characters", "baked.json")
     bases = json.load(open(bases_at))
     for b in bases:
         if b["id"] == cid:
             b.update(atlas=f"assets/characters/{cid}/sprites.webp?v={stamp('sprites.webp')}", meta=f"assets/characters/{cid}/sprites.json?v={stamp('sprites.json')}",
-                     regions=meta["regionsFile"], thumb=f"assets/characters/{cid}/thumb.webp?v={stamp('thumb.webp')}", colours=colours)
+                     regions=meta["regionsFile"], thumb=f"assets/characters/{cid}/thumb.webp?v={stamp('thumb.webp')}", colours=colours,
+                     pixels=int(sheet.shape[0] * sheet.shape[1]))
     open(bases_at, "w").write(json.dumps(bases, indent=1) + "\n")
     # (his gear is filed under the builder body he's the new art for, `as` in his entry: the id players have)
     wearer = next((b.get("as", cid) for b in bases if b["id"] == cid), cid)

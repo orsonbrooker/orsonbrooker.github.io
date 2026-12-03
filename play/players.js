@@ -17,7 +17,7 @@ import { ANIM_FPS, JUMP_APEX, JUMP_FRAME_TIME, player } from "../play/state.js";
 import { paletteSwapSliced, regionFaceLayersSteps } from "../players/pixelkit.js";
 import { kitOf, loadBuilt, loadTwin, partsOf, twinPrints } from "../players/built.js";
 import { breather, runSliced } from "../players/slices.js";
-import { DEFAULT_TEAM, gameScale, loadBase, loadBases, loadStill, myPlayers, pickSize, pixelsSliced, recolor, recolorSliced, sized, stillOf, thumbnail, useBakedKid } from "../players/recolor.js";
+import { BAKED_LIST, DEFAULT_TEAM, gameScale, loadBase, loadBases, loadStill, myPlayers, pickSize, pixelsSliced, recolor, recolorSliced, sized, stillOf, thumbnail, useBakedKid } from "../players/recolor.js";
 
 // Spiky is the kid baked from 3D once his flag is on (shared/flags.js).
 if (flagOn("baked")) useBakedKid();
@@ -188,10 +188,12 @@ export async function loadRoster() {
   if (orson && (params.has("old") || !flagOn("orsonvideo"))) Object.assign(orson, { atlas: "assets/sprites.webp", meta: "assets/sprites.json", sizes: undefined });
   if (orson && params.has("pixel")) Object.assign(orson, { atlas: "assets/characters/orson-pixel/sprites.png", meta: "assets/characters/orson-pixel/sprites.json", sizes: undefined });
   // Orson as the kid baked from 3D (tools/art3d/) waits for the baked flag. His sheet is the "baked" entry in the
-  // list, which is only ever that: never a player of its own.
-  const baked = characters.list.find((c) => c.id === "baked");
-  characters.list = characters.list.filter((c) => c !== baked);
-  if (orson && baked && flagOn("baked") && !params.has("old") && !params.has("pixel")) Object.assign(orson, { atlas: baked.atlas, meta: baked.meta, thumb: baked.thumb, pixels: baked.pixels, sizes: undefined });
+  // baked kids' own list.
+  if (orson && flagOn("baked") && !params.has("old") && !params.has("pixel")) {
+    const baked = await fetch(BAKED_LIST).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+    const art = baked.find((c) => c.id === "baked");
+    if (art) Object.assign(orson, { atlas: art.atlas, meta: art.meta, thumb: art.thumb, pixels: art.pixels, sizes: undefined });
+  }
   const custom = {};
   for (const k of ["skin", "hair", "jersey", "team", "shoes"]) if (/^[0-9a-f]{6}$/i.test(params.get(k) ?? "")) custom[k] = `#${params.get(k).toLowerCase()}`;
   if (/^\d{1,2}$/.test(params.get("number") ?? "")) custom.number = params.get("number");

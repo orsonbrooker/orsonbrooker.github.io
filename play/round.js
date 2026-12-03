@@ -16,6 +16,7 @@ import { updateHud } from "../play/scene.js";
 import { ANIM_FPS, JOG_MAX_TIME, JOG_SPEED, JUMP_FRAME_TIME, LAUNCH_ANGLE, canShoot, hints, mode, player, random, resetRandom, setAnim, setPhase, state, steering } from "../play/state.js";
 import { showScreen } from "../screens/base.js";
 import { endGame } from "../screens/over.js";
+import { flagOn } from "../flags.js";
 import { GAME_SECONDS } from "../shared/rules.js";
 
 const SLOW_MO = 0.35; // game speed while a shot at the buzzer drops toward the hoop
@@ -332,8 +333,11 @@ function jogSounds() {
 
 // His run plays at the speed he's moving: slower strides as he sets off and arrives, never so slow it
 // looks like slow motion. updatePlayer has already moved his animation on by dt; this makes it dt * pace.
+// (Both this and the easing below came with the kids baked from 3D, and wait for their flag.)
+const SMOOTH_RUN = flagOn("baked");
 const RUN_PACE = [0.6, 1.2];
 function runPace(speed, dt) {
+  if (!SMOOTH_RUN) return;
   // (never before the run's start: on the frame the run begins, his animation is at 0 and hasn't moved on)
   player.t = Math.max(0, player.t + dt * (clamp(speed / JOG_SPEED, RUN_PACE[0], RUN_PACE[1]) - 1));
 }
@@ -343,6 +347,7 @@ function runPace(speed, dt) {
 // time it takes is the same. Returns [how far along, his speed against the steady speed].
 const EASE = 0.22;
 function alongPath(k) {
+  if (!SMOOTH_RUN) return [k, 1];
   const top = 1 / (1 - EASE);
   if (k < EASE) return [(k * k * top) / (2 * EASE), (k / EASE) * top];
   if (k > 1 - EASE) return [1 - ((1 - k) * (1 - k) * top) / (2 * EASE), ((1 - k) / EASE) * top];

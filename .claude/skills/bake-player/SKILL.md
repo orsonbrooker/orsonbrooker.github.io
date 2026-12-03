@@ -30,7 +30,9 @@ frame. The rules below each exist to avoid one of those, or something that cost 
 
 Work files go outside the repo (`/Users/lukebrooker/Documents/Work/Shootaround/bake-proof/`). Blender is
 at `/Applications/Blender.app`; pillow and numpy come from uv's cache (`--offline`). Install nothing without
-asking Luke. The character needs an entry in `assets/characters/index.json` first (id, name, pronoun);
+asking Luke. The character needs an entry in `assets/characters/baked.json` first (id, name, pronoun, `as`: the
+baked kids' own list, which the game and the builder read only with the `baked` flag on, so the live lists
+never change);
 `pack` fills in its files and `?v=` stamps, without which the game shows a stale sheet sliding about.
 
 ## How to work (what the proof taught us)
@@ -194,7 +196,7 @@ Each kid is one file of plain numbers, `tools/art3d/kids/<id>.py`; `bake_kid.py`
 **A builder body's new art** (the ten drawn bodies share one face and build, and differ in their hair and
 what's on their head): the file is `kids/baked-<body>.py`, which starts from `kids/baked.py`'s numbers and
 sets its own `COLOURS` and `HAIR` (see `kids/baked-buzz.py`). Add `{"id": "baked-<body>", "name", "pronoun",
-"baked": true, "as": "<body>"}` to `assets/characters/bases/index.json`, then `bake.sh head` (with
+"as": "<body>"}` to `assets/characters/baked.json`, then `bake.sh head` (with
 `KID=baked-<body>`) until the head reads, `bake.sh all <work-dir> baked-<body>`, `bake.sh gear ...`, and add
 the body to each item's `ready` in `content/gear.json`. What `HAIR` leaves out the kid doesn't have: `part`,
 `locks`, `spikes`; `swell: 0` is a smooth shell, `wave: 0` a straight hairline, `half_under_cap` defaults to
@@ -238,12 +240,12 @@ and their gear, three at a time.
 
 - Smaller copies for phones (`tools/pixelart/sheet_sizes.py`).
 - With the `baked` flag on (`?flags=baked`, or `?debug`, which also turns `gear` on) the builder's Spiky is him:
-  his entry in `assets/characters/bases/index.json` has `as: "spiky"`, and his gear is filed under `spiky`
+  his entry in `assets/characters/baked.json` has `as: "spiky"`, and his gear is filed under `spiky`
   (the cap is in Spiky's Gear tab). The cap's picture there shows his hair as baked, not in the player's
   colour, and the page stretches his card a little unevenly. A pixel sheet with a number isn't kept on the
   device (`players/built.js`), so it's built each time.
 - With the `baked` flag on, Orson is drawn as him (`loadRoster()` in `play/players.js`); off, Orson is as he was
-  and the `baked` entry in `assets/characters/index.json` shows nowhere. His picker face is `face` in
+  and `assets/characters/baked.json` isn't read. His picker face is `face` in
   `sprites.json` (`FACE_SIDE` in `bake_toon.py`): his head fills about as much of it as a drawn body's.
 - Gear not modelled yet: flame shoes, face paint, the jersey prints (stripes, bolt) and the hoodie. A player's
   gear is kept on their device only: the server doesn't store it, so approved players show without it.

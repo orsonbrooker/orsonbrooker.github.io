@@ -777,7 +777,7 @@ flowchart LR
 ```
 
 - **So far:** ten kids behind the `baked` flag, one for each builder body (an entry in
-  `assets/characters/bases/index.json` with `baked: true` and `as: "<body>"`); Orson is drawn as the first,
+  `assets/characters/baked.json`, their own list, with `as: "<body>"`; read only with the flag on); Orson is drawn as the first,
   `baked`, who is also Spiky. They share a body, a face and every move, and differ in their colours, their
   hair (`pieces` for a ponytail, buns, braids' ends, a mullet's back) and what three of them always wear
   (`WEARS`: a headband, glasses, a backwards cap). Without the flag every body is its hand-drawn sheet and

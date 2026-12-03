@@ -199,7 +199,7 @@ if (!existsSync(join(ROOT, "worker/.cloudflare/types"))) {
   const { pickSize } = await import(pathToFileURL(join(ROOT, "players/recolor.js")).href);
   const bad = [];
   const covered = new Set(); // sheets the indexes point at: checked by what pickSize gives iOS
-  for (const index of ["assets/characters/index.json", "assets/characters/bases/index.json"]) {
+  for (const index of ["assets/characters/index.json", "assets/characters/bases/index.json", "assets/characters/baked.json"]) {
     for (const e of JSON.parse(read(index))) {
       if (!e.atlas) continue;
       for (const s of [e, ...Object.values(e.sizes ?? {})]) covered.add(pathOf(s.atlas));

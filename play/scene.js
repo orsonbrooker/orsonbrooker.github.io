@@ -11,6 +11,7 @@ import { fireLevel, nextBallBadge, nextBallKind, pixelFx, timingWindow, zoneCent
 import { replayGreen } from "../play/replay.js";
 import { DEBUG, JUMP_APEX, JUMP_FRAME_TIME, hints, mode, player, state } from "../play/state.js";
 import { howTo, stage, tapToPlay } from "../screens/base.js";
+import { flagOn } from "../flags.js";
 import { NORMAL } from "../shared/rules.js";
 import { usingKeys } from "../ui/keys.js";
 
@@ -29,7 +30,8 @@ export function resize() {
   // One pixel grid for everything: the court is COURT_PX / 5 art pixels across, so the canvas is a whole number of
   // screen pixels for each (the nearest to the stage's size; the page scales it to fit). The court, the player,
   // the ball and the props then all share square pixels of one size.
-  const grid = COURT_PX / ART_PX;
+  // (It came with the kids baked from 3D, and waits for their flag.)
+  const grid = flagOn("baked") ? COURT_PX / ART_PX : 1;
   const size = Math.min(COURT_PX, Math.max(1, Math.round((rect.width * dpr) / grid)) * grid);
   meterScale = rect.width > 0 ? Math.min(2, Math.max(1, 700 / rect.width)) : 1;
   if (canvas.width !== size) {
