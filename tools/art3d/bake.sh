@@ -7,8 +7,13 @@
 #                                                                  (about a minute), packed into assets/characters/<id>
 #   sh tools/art3d/bake.sh capcheck <work-dir>                     how close his hands, arms and the ball come to the cap in
 #                                                                  every frame (art pixels; below 0 they pass through it)
-#   sh tools/art3d/bake.sh gear <work-dir> [character id]          after `all`: bakes him again in his cap and packs the cap as
-#                                                                  a gear layer over his sheet (assets/characters/gear/cap/<id>.*)
+#   sh tools/art3d/bake.sh gear <work-dir> [character id] [items]  after `all`: bakes him again in each item (default cap; any of
+#                                                                  cap backcap beanie headband shades goggles wrist sleeve socks
+#                                                                  hightops) and packs every item baked so far as a gear layer
+#                                                                  over his sheet (assets/characters/gear/<item>/<id>.*)
+#   sh tools/art3d/bake.sh bake <work-dir> <character id> [items]  Blender's part of `all` and `gear` only (several kids can bake
+#                                                                  at once); then `pack <work-dir> <character id>`, one kid at a time
+#   sh tools/art3d/bake.sh look <work-dir> [item]                  him standing, whole, from 8 sides (3 s): <work-dir>/look.png
 # `all` and `gear` bake the kid whose file is named after the character id (default baked); for `head` and `capcheck`
 # name him with KID=<id> in front. The character must already have an entry in assets/characters/index.json (id, name, pronoun); `all` fills in its
 # files and stamps. Needs Blender (/Applications/Blender.app) and uv (pillow and numpy come from its cache).
@@ -24,14 +29,40 @@ if [ "$what" = capcheck ]; then
   "$BL" -b --factory-startup -P tools/art3d/bake_kid.py -- "$W/capcheck" capcheck 1 cap "kid=${KID:-baked}" 2>&1 | grep "capcheck\|Error\|Traceback"
 elif [ "$what" = gear ]; then
   id=${3:-baked}; KID=${KID:-$id}
-  rm -rf "$W/moves-cap"
-  blender "$W/moves-cap" moves 1 cap
-  toon pack "$W/moves" "$R/assets/characters/$id" "$id" "cap=$W/moves-cap"
+  [ $# -gt 3 ] && shift 3 || set -- cap
+  for item in "$@"; do
+    rm -rf "$W/moves-$item"
+    blender "$W/moves-$item" moves 1 "wear=$item"
+  done
+  worn=
+  for d in "$W"/moves-*; do [ -f "$d/frames-moves.json" ] && worn="$worn ${d##*/moves-}=$d"; done
+  toon pack "$W/moves" "$R/assets/characters/$id" "$id" $worn
+elif [ "$what" = bake ]; then
+  # Blender's part only, for baking several kids at once: his moves, and again in each item. Then `pack`.
+  id=${3:-baked}; KID=${KID:-$id}
+  [ $# -gt 3 ] && shift 3 || set --
+  for item in "" "$@"; do
+    rm -rf "$W/moves${item:+-$item}"
+    blender "$W/moves${item:+-$item}" moves 1 ${item:+wear=$item}
+  done
+elif [ "$what" = pack ]; then
+  # After `bake`: check sheets, GIFs, his sheet and a gear layer for every item baked on him. (One kid at a
+  # time: it writes the shared lists in assets/characters.)
+  id=${3:-baked}
+  worn=
+  for d in "$W"/moves-*; do [ -f "$d/frames-moves.json" ] && worn="$worn ${d##*/moves-}=$d"; done
+  toon check "$W/moves" "$W/check"
+  toon gifs "$W/moves" "$W/gifs"
+  toon pack "$W/moves" "$R/assets/characters/$id" "$id" $worn
+elif [ "$what" = look ]; then
+  rm -rf "$W/head"
+  blender "$W/head" heads 1 ${3:+wear=$3}
+  toon heads "$W/head" "$W/look.png" 5 whole
 elif [ "$what" = head ]; then
   ref=$3; cap=$4
-  [ "$ref" = cap ] && { ref=; cap=cap; }
+  [ -n "$ref" ] && [ ! -f "$ref" ] && { cap=$ref; ref=; }  # (an item to wear, not a picture)
   rm -rf "$W/head"
-  blender "$W/head" heads 1 $cap
+  blender "$W/head" heads 1 ${cap:+wear=$cap}
   toon heads "$W/head" "$W/head.png" 11
   if [ -n "$ref" ]; then toon beside "$ref" "$W/head.png" "$W/head-beside.png"; fi
 else

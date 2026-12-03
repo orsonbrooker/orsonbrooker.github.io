@@ -552,7 +552,10 @@ async function serve() {
   let port = Number(option("--serve-port") ?? 5174);
   while (listening(port)) port++;
   const log = join(dirFor("serve"), "lan_server.log");
-  const proc = spawn("python3", [join(ROOT, "tools/dev/lan_server.py"), String(port), join(ROOT, "dist")], { cwd: ROOT, detached: true, stdio: ["ignore", openSync(log, "a"), openSync(log, "a")] });
+  // (the Mac's own Python where there is one: the firewall lets phones reach it, and may not let them reach
+  // a Python installed by a version manager, which then answers on localhost only)
+  const python = existsSync("/usr/bin/python3") ? "/usr/bin/python3" : "python3";
+  const proc = spawn(python, [join(ROOT, "tools/dev/lan_server.py"), String(port), join(ROOT, "dist")], { cwd: ROOT, detached: true, stdio: ["ignore", openSync(log, "a"), openSync(log, "a")] });
   proc.unref();
   await wait(800);
   const sh = (cmd, a) => { const x = spawnSync(cmd, a, { encoding: "utf8" }); return x.status === 0 ? x.stdout.trim() : ""; };

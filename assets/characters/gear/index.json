@@ -1,6 +1,112 @@
 {
  "cap": {
-  "spiky": "025c9a24",
-  "buzz": "93af16b2"
+  "spiky": "2cb4a58f",
+  "buzz": "fe3dfe9a",
+  "curly": "d7eb17df",
+  "ponytail": "41eade63",
+  "buns": "b000e1fe",
+  "glasses": "ff1104a3",
+  "mullet": "5e6381ae",
+  "braids": "6adab28b"
+ },
+ "backcap": {
+  "spiky": "dd741043",
+  "buzz": "5d73993f",
+  "curly": "7f964ac1",
+  "ponytail": "b9aaa7bb",
+  "buns": "ab7b6f1a",
+  "glasses": "7efde87e",
+  "mullet": "8afb922d",
+  "braids": "bd1311a8"
+ },
+ "beanie": {
+  "spiky": "8978ea68",
+  "buzz": "8a7f1a8b",
+  "curly": "55f46885",
+  "ponytail": "c50d40f9",
+  "buns": "c696c8ca",
+  "glasses": "66783aed",
+  "mullet": "e070c4fa",
+  "braids": "362f55d0"
+ },
+ "goggles": {
+  "spiky": "f65cfd65",
+  "buzz": "f9c46da6",
+  "curly": "2bb91e40",
+  "ponytail": "2d008ffb",
+  "buns": "f032f21f",
+  "headband": "2be64cf8",
+  "cap": "205b1c57",
+  "mullet": "81afdab2",
+  "braids": "16d76256"
+ },
+ "headband": {
+  "spiky": "099741ef",
+  "buzz": "0fa411a4",
+  "curly": "bdb5fbfa",
+  "ponytail": "736e970a",
+  "buns": "d894f0f1",
+  "glasses": "c4a17efa",
+  "mullet": "7671d177",
+  "braids": "ba614cff"
+ },
+ "hightops": {
+  "spiky": "2fd0f239",
+  "buzz": "fed3f74f",
+  "curly": "a06cf3ad",
+  "ponytail": "e18693ed",
+  "buns": "cf428761",
+  "headband": "13f38996",
+  "glasses": "16d90992",
+  "cap": "988ab44f",
+  "mullet": "2c21a92e",
+  "braids": "3595b439"
+ },
+ "shades": {
+  "spiky": "e8353276",
+  "buzz": "5afb62d5",
+  "curly": "b75d906c",
+  "ponytail": "2b69cde8",
+  "buns": "c64053ed",
+  "headband": "bb584805",
+  "cap": "14d44b79",
+  "mullet": "9ae9e8ff",
+  "braids": "9c28ca7d"
+ },
+ "sleeve": {
+  "spiky": "8debf244",
+  "buzz": "2119bc46",
+  "curly": "411dc31d",
+  "ponytail": "964dffa1",
+  "buns": "a7d42600",
+  "headband": "ba6249a3",
+  "glasses": "a3a65ed7",
+  "cap": "497cd525",
+  "mullet": "3ff68cfe",
+  "braids": "1ab03498"
+ },
+ "socks": {
+  "spiky": "c8bdc62e",
+  "buzz": "6099fb58",
+  "curly": "73b3f665",
+  "ponytail": "b65f677f",
+  "buns": "d85e2f2e",
+  "headband": "647607e9",
+  "glasses": "bf9ca2e1",
+  "cap": "b1dad6e3",
+  "mullet": "94759271",
+  "braids": "aba71507"
+ },
+ "wrist": {
+  "spiky": "b24780b9",
+  "buzz": "309f1ba0",
+  "curly": "6e5ba37e",
+  "ponytail": "67815b24",
+  "buns": "3db47dbe",
+  "headband": "020e7c12",
+  "glasses": "75d89b40",
+  "cap": "0ca85505",
+  "mullet": "3c90e7de",
+  "braids": "786027fb"
  }
 }

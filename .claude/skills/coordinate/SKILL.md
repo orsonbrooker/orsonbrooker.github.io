@@ -53,7 +53,7 @@ pstack's Orchestrate playbook, in our own words.
    pictures; then in the coordinator worktree `git merge <sha>`; then `npm run check`. Merge the commit
    the worker named, so later commits on its branch don't slip in unreviewed.
 4. **Show Luke.** Build the coordinator branch and serve it (`npm run verify -- serve` there; today's fallback is
-   `npm run build` and `python3 tools/dev/lan_server.py 5174 dist`, reachable on the Tailscale address).
+   `npm run build` and `/usr/bin/python3 tools/dev/lan_server.py 5174 dist`, reachable on the Tailscale address).
    Give the link to the page that changed, with one line on what to look at.
 5. **Tell the others.** After a merge, workers whose branches are now behind will see it from the
    session-start hook; message any that are mid-task and touch nearby files.

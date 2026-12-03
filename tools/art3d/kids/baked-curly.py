@@ -8,6 +8,7 @@ import runpy
 
 globals().update({k: v for k, v in runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "baked.py")).items() if k.isupper()})
 
+COLOURS = {**COLOURS, "skin": "#c2876d", "hair": "#7a4f41", "hairdark": "#4c3128", "hairlight": "#925f4e", "hairshade": "#644135"}  # noqa: F821
 HAIR = dict(
     middle=(0, 1.3, 73.4),
     half=(12.2, 13.2, 12.4),

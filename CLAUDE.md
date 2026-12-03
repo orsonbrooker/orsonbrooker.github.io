@@ -129,7 +129,7 @@ python3 tools/dev/copy_live_db.py                     # optional: real ideas, pl
   then before going live `npm run build` and serve what will be deployed:
   `python3 -m http.server 5175 --bind 127.0.0.1 --directory dist`. The game uses the local Worker when on
   localhost. Other sessions may already hold these ports: check with `lsof -i :PORT` and pick a free one.
-- **Phone or iPad:** `npm run build`, then `python3 tools/dev/lan_server.py 5174 dist` and open
+- **Phone or iPad:** `npm run build`, then `/usr/bin/python3 tools/dev/lan_server.py 5174 dist` (the system Python: the Mac's firewall blocks others from phones) and open
   `http://<Mac IP>:5174/games/shootaround/` (`ipconfig getifaddr en0`).
 - **iOS app** (Capacitor, `ios/`, `capacitor.config.json`): `npm run build:app` (the site plus
   `tools/app/prepare.mjs`, making `dist-app/`, which opens on the game), then `npx cap sync ios`, then build

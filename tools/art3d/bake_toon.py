@@ -441,6 +441,10 @@ def gear_layer(kid, worn, placed, out, item, cid):
     tinted = [ids[n] for n in ("gear1", "gear2") if n in ids]
     lum = lambda rgb: 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
     ref = float(lum(np.array(worn.ramps[ids["gear1"]](3.0), float)))
+    # An item with a second colour of its own (a beanie's cuff, a sock's band): those pixels are marked 2 and
+    # take the player's second colour. Otherwise gear2 is only a darker shade of the first (a cap's seams).
+    second = ids["gear2"] if item in TWO_COLOURS else -1
+    ref2 = float(lum(np.array(worn.ramps[ids["gear2"]](3.0), float)))
     pieces, frames, x, y, rowh, wide, stray = [], {}, 0, 0, 0, 0, 0
     for name, (sx, sy, l, t) in placed.items():
         body, _region, _owner = kid.frame(name)
@@ -454,10 +458,12 @@ def gear_layer(kid, worn, placed, out, item, cid):
         a, d = art[t0:b0, l0:r0].copy(), diff[t0:b0, l0:r0]
         is_item = np.isin(owner[t0:b0, l0:r0], tinted) & d & (a[..., 3] > 0)
         grey = np.clip(np.rint(lum(a[..., :3].astype(float)) * 150 / ref), 0, 255).astype(np.uint8)
+        is_second = is_item & (owner[t0:b0, l0:r0] == second)
+        grey[is_second] = np.clip(np.rint(lum(a[..., :3].astype(float)) * 150 / ref2), 0, 255).astype(np.uint8)[is_second]
         a[is_item, 0] = a[is_item, 1] = a[is_item, 2] = grey[is_item]
         a[~d] = 0
         part = np.zeros((*d.shape, 4), np.uint8)
-        part[..., 0] = is_item
+        part[..., 0] = is_item.astype(np.uint8) + is_second
         part[..., 1] = np.where(d, 255, 0)
         part[..., 2] = np.where(d & ~is_item & (a[..., 3] > 0), region[t0:b0, l0:r0], 0)
         part[..., 3] = np.where(d, 255, 0)
@@ -487,6 +493,7 @@ def gear_layer(kid, worn, placed, out, item, cid):
     print(f"gear {item}: {len(frames)} frames, layer {wide} x {y + rowh}, {stray} changed pixels below his head")
 
 
+TWO_COLOURS = {"beanie", "socks", "hightops", "sleeve", "goggles"}
 FACE_SIDE = 42  # his picture for pickers, in art pixels: his head (hair to chin) fills about 0.63 of it, as a drawn body's does
 
 
@@ -560,7 +567,9 @@ def pack(src, out, cid="baked", *gear):
     colours = {name: c for _i, (name, _r, c) in kid.mats.items() if name in names.values()}
     meta = {
         "res": res, "pixel": True, "frames": frames,
-        "fps": {"idle": 4, "dribble": 24, "run": kid.meta["moves"]["run"]["fps"], **{f"dribble-{d}": 24 for d in kid.meta["dirs"]}, **{f"{m}-{d}": kid.meta["moves"][m]["fps"] for d in kid.meta["dirs"] for m in ("run", "start")}, "start": 12},
+        "fps": {"idle": kid.meta["moves"]["idle"]["fps"], "dribble": 24, "run": kid.meta["moves"]["run"]["fps"], **{f"dribble-{d}": 24 for d in kid.meta["dirs"]}, **{f"{m}-{d}": kid.meta["moves"][m]["fps"] for d in kid.meta["dirs"] for m in ("run", "start")}, "start": 12},
+        # moves drawn at more than one frame for each of the game's: it shows that many in the time of one (play/players.js)
+        "steps": {m: i["step"] for m, i in kid.meta["moves"].items() if i.get("step", 1) > 1 and not i["loop"]},
         "releaseOffset": offsets["fl"], "releaseOffsets": offsets,
         "regions": {n: hexrgb(colours[n]) for n in names.values()}, "colours": colours, "shortsMap": True, "faces": faces,
         "regionsFile": f"assets/characters/{cid}/regions.png?v={stamp('regions.png')}",
@@ -617,19 +626,21 @@ def gifs(src, out, dirs="fl,br,bl"):
                 im = Image.new("RGBA", (box[2] - box[0], box[3] - box[1]), BG)
                 im.alpha_composite(Image.fromarray(kid.frame(n)[0]).crop(box))
                 ims.append(big(im, 4).convert("P", palette=Image.ADAPTIVE))
-            ims[0].save(os.path.join(out, f"{name}-{d}.gif"), save_all=True, append_images=ims[1:], duration=ms, loop=0)
+            each = [max(20, ms // kid.meta["moves"][m].get("step", 1)) for m in group for _f in range(kid.meta["moves"][m]["n"])]  # (a move drawn finer plays in the same time)
+            ims[0].save(os.path.join(out, f"{name}-{d}.gif"), save_all=True, append_images=ims[1:], duration=each, loop=0)
             print(os.path.join(out, f"{name}-{d}.gif"))
 
 
 def heads(src, out, scale="8", *names):
     """His head close up. The frames are 40 art pixels square round the top of his head bone."""
     kid = Kid(src)
-    names = names or [f"head-{d}" for d in ("fl", "f", "fr", "l", "bl", "b", "br", "r") if f"head-{d}" in kid.meta["frames"]]
+    whole = "whole" in names  # (all of him, for gear on his arms and legs)
+    names = [n for n in names if n != "whole"] or [f"head-{d}" for d in ("fl", "f", "fr", "l", "bl", "b", "br", "r") if f"head-{d}" in kid.meta["frames"]]
     ims = []
     for n in names:
         hx, hy = kid.meta["frames"][n]["head"]
-        im = Image.new("RGBA", (40, 40), BG)
-        im.alpha_composite(Image.fromarray(kid.frame(n)[0]).crop((round(hx) - 20, round(hy) - 10, round(hx) + 20, round(hy) + 30)))
+        im = Image.new("RGBA", (64, 112) if whole else (40, 40), BG)
+        im.alpha_composite(Image.fromarray(kid.frame(n)[0]).crop((round(hx) - 32, round(hy) - 14, round(hx) + 32, round(hy) + 98) if whole else (round(hx) - 20, round(hy) - 10, round(hx) + 20, round(hy) + 30)))
         ims.append(big(im, int(scale)))
     sheet = Image.new("RGBA", (sum(i.width for i in ims), ims[0].height), BG)
     x = 0

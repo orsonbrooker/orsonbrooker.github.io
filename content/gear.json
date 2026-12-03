@@ -1,17 +1,17 @@
 {
-  "hightops": { "slot": "shoes", "name": "High-tops", "colours": ["shoes", "team"] },
+  "hightops": { "slot": "shoes", "name": "High-tops", "colours": ["shoes", "team"], "ready": ["spiky", "buzz", "curly", "ponytail", "buns", "headband", "glasses", "cap", "mullet", "braids"] },
   "flames": { "slot": "shoes", "name": "Flame shoes", "colours": ["shoes", "team"], "contrast": "#f08a3c" },
-  "headband": { "slot": "head", "name": "Headband", "colours": ["jersey", "team"] },
-  "cap": { "slot": "head", "name": "Cap", "colours": ["jersey", "team"], "hides": "hair", "ready": ["spiky", "buzz"] },
-  "backcap": { "slot": "head", "name": "Cap, backwards", "colours": ["jersey", "team"], "hides": "hair" },
-  "beanie": { "slot": "head", "name": "Beanie", "colours": ["jersey", "team"], "hides": "hair" },
-  "shades": { "slot": "face", "name": "Sunglasses", "colours": ["team"] },
-  "goggles": { "slot": "face", "name": "Sports goggles", "colours": ["jersey", "team"] },
+  "headband": { "slot": "head", "name": "Headband", "colours": ["jersey", "team"], "ready": ["spiky", "buzz", "curly", "ponytail", "buns", "glasses", "mullet", "braids"] },
+  "cap": { "slot": "head", "name": "Cap", "colours": ["jersey", "team"], "hides": "hair", "ready": ["spiky", "buzz", "curly", "ponytail", "buns", "glasses", "mullet", "braids"] },
+  "backcap": { "slot": "head", "name": "Cap, backwards", "colours": ["jersey", "team"], "hides": "hair", "ready": ["spiky", "buzz", "curly", "ponytail", "buns", "glasses", "mullet", "braids"] },
+  "beanie": { "slot": "head", "name": "Beanie", "colours": ["jersey", "team"], "hides": "hair", "ready": ["spiky", "buzz", "curly", "ponytail", "buns", "glasses", "mullet", "braids"] },
+  "shades": { "slot": "face", "name": "Sunglasses", "colours": ["team"], "ready": ["spiky", "buzz", "curly", "ponytail", "buns", "headband", "cap", "mullet", "braids"] },
+  "goggles": { "slot": "face", "name": "Sports goggles", "colours": ["jersey", "team"], "ready": ["spiky", "buzz", "curly", "ponytail", "buns", "headband", "cap", "mullet", "braids"] },
   "paint": { "slot": "face", "name": "Face paint", "colours": ["team"] },
   "stripes": { "slot": "jersey", "name": "Two stripes", "colours": ["team"], "print": "over" },
   "bolt": { "slot": "jersey", "name": "Lightning bolt", "colours": ["team"], "print": "over" },
   "hoodie": { "slot": "jersey", "name": "Hoodie", "colours": ["jersey", "team"] },
-  "wrist": { "slot": "arms", "name": "Wristbands", "colours": ["jersey", "team"], "ball": "over" },
-  "sleeve": { "slot": "arms", "name": "Arm sleeve", "colours": ["jersey", "team"], "ball": "over" },
-  "socks": { "slot": "legs", "name": "Long socks", "colours": ["jersey", "team"] }
+  "wrist": { "slot": "arms", "name": "Wristbands", "colours": ["jersey", "team"], "ball": "over", "ready": ["spiky", "buzz", "curly", "ponytail", "buns", "headband", "glasses", "cap", "mullet", "braids"] },
+  "sleeve": { "slot": "arms", "name": "Arm sleeve", "colours": ["jersey", "team"], "ball": "over", "ready": ["spiky", "buzz", "curly", "ponytail", "buns", "headband", "glasses", "cap", "mullet", "braids"] },
+  "socks": { "slot": "legs", "name": "Long socks", "colours": ["jersey", "team"], "ready": ["spiky", "buzz", "curly", "ponytail", "buns", "headband", "glasses", "cap", "mullet", "braids"] }
 }

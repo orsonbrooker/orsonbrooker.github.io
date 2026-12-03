@@ -11,7 +11,7 @@
 /** @type {readonly Flag[]} */
 export const FLAGS = Object.freeze([
   { key: "threepoint", name: "3-point contest", hides: "The 3-point contest: its card on Choose a game, its leaderboard tab and help.", modes: ["threes"] },
-  { key: "gear", name: "Gear", hides: "Gear for kids baked from 3D (a cap, so far) in the builder's Gear tab, and on them in the game. Needs the baked kid on too." },
+  { key: "gear", name: "Gear", hides: "Gear for kids baked from 3D (caps, a beanie, a headband, sunglasses, goggles, wristbands, a sleeve, long socks, high-tops) in the builder's Gear tab, and on them in the game. Needs the baked kids on too." },
   {
     key: "orsonvideo",
     name: "Orson's new art",
@@ -19,8 +19,8 @@ export const FLAGS = Object.freeze([
   },
   {
     key: "baked",
-    name: "Baked kid",
-    hides: "The kid baked from our own 3D model (tools/art3d/): Orson is drawn as him, in pixel art, and so is the builder's Spiky, who can then wear a cap. A proof, not ready for players.",
+    name: "Baked kids",
+    hides: "The kids baked from our own 3D model (tools/art3d/), in pixel art: Orson, and every body in the builder, who can then wear gear. Off, everyone keeps their drawn art.",
   },
   { key: "freeplay", name: "Free play", hides: "Free play (move around and shoot from anywhere): its card on Choose a game.", modes: ["free"] },
 ]);

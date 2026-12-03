@@ -458,8 +458,13 @@ export function hasMove(anim) {
   return !!f && !!f[named(anim)];
 }
 
+// A sheet can draw a move at more than one frame for each of the game's (`steps` in its sprites.json: a
+// kid baked from 3D's jump, release and landing), to play it smoothly in the same time.
+const stepOf = (anim) => sheet.sprites.steps?.[anim] ?? 1;
+
+// How many frames long a move is, as the game times it (not how many the sheet draws it in).
 export function frameCount(anim) {
-  return sheet.sprites.frames[named(anim)].length;
+  return sheet.sprites.frames[named(anim)].length / stepOf(anim);
 }
 
 // Where the ball leaves his hands, from his feet, for the way he's facing.
@@ -479,9 +484,9 @@ export function loopFps(anim) {
 export function currentFrame() {
   const frames = sheet.sprites.frames[named(player.anim)];
   let i;
-  if (player.anim === "jump") i = Math.floor(player.t / JUMP_FRAME_TIME);
+  if (player.anim === "jump") i = Math.floor((player.t / JUMP_FRAME_TIME) * stepOf("jump"));
   else if (player.anim === "idle" || player.anim === "dribble" || player.anim === "run") i = Math.floor(player.t * loopFps(player.anim)) % frames.length;
-  else i = Math.floor(player.t * ANIM_FPS[player.anim]);
+  else i = Math.floor(player.t * ANIM_FPS[player.anim] * stepOf(player.anim));
   return frames[Math.min(i, frames.length - 1)];
 }
 

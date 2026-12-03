@@ -32,11 +32,18 @@ OUT = ARGS[0] if ARGS else "/tmp/bake"
 WHAT = ARGS[1] if len(ARGS) > 1 else "all"
 SS = int(ARGS[2]) if len(ARGS) > 2 else 1
 HEAD3D = "nohead" not in ARGS  # (nohead: the body alone)
-CAP = "cap" in ARGS  # wear the cap (with flat hat hair under it)
+# What he's baked wearing: wear=<item> (bake.sh gear), and whatever his file says he always wears (WEARS: a body
+# drawn with a headband, glasses or a cap). A hat presses his hair flat and hides it above its rim.
+WEAR = next((a[5:] for a in ARGS if a.startswith("wear=")), "cap" if "cap" in ARGS else None)
 KID_ID = next((a[4:] for a in ARGS if a.startswith("kid=")), "baked")
 LAG = next((float(a[4:]) for a in ARGS if a.startswith("lag=")), None)  # (to try a hair lag without changing his file)
 KID = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "kids", KID_ID + ".py"))  # what makes this kid this kid
 os.makedirs(OUT, exist_ok=True)
+WEARS = KID.get("WEARS") or {}  # {item: (its two materials)}: what's part of this body, in the body's own colours
+WORN = {**WEARS, **({WEAR: ("gear1", "gear2")} if WEAR else {})}
+HATS = {"cap": 74.2, "backcap": 74.2, "beanie": 72.6}  # each hat's rim: the height it comes down to
+CAP = next((i for i in WORN if i in HATS), None)  # the hat he has on, if any (with flat hat hair under it)
+BACKCAP = CAP == "backcap"
 
 U = 0.01  # one art pixel, in Blender units
 FW, FH, FOOT = 128, 152, (64, 132)  # the frame in art pixels, and where the root (between his feet) sits in it
@@ -257,7 +264,10 @@ FEATURES = KID["FEATURES"]
 HAIR = KID["HAIR"]
 HAIR_C = Vector(HAIR["middle"])
 HAIR_R = Vector(HAIR.get("half_under_cap", HAIR["half"]) if CAP else HAIR["half"])
-under_cap = lambda p: p.z < 74.8  # below the cap's rim: the little of his hair a deep cap leaves showing, at the back and behind his ears
+CAP_RIM = HATS.get(CAP, 74.2)
+# below the hat's rim: the little of his hair a deep hat leaves showing, at the back and behind his ears (and, in a
+# cap worn backwards, the bit of fringe in the opening over his forehead)
+under_cap = lambda p: p.z < CAP_RIM + 0.6 or (BACKCAP and p.y < -7 and abs(p.x) < 4.4 and p.z < 79.2)
 CROWN = Vector(HAIR["crown"]).normalized()
 CROWN_U = CROWN.orthogonal().normalized()
 CROWN_V = CROWN.cross(CROWN_U)
@@ -435,6 +445,17 @@ if HEAD3D and not CAP:
             tones = HAIR.get("tuft_tones", ("hair",))  # (one tone unless his file gives a run of them: chunks of light and shade, tuft by tuft, for messy hair)
             kid.add(capsule(root, tip, T_R, 0.3, seg=10, hemi=3), lambda p, tone=tones[n_t * 3 % len(tones)]: hair_tone(p, tone), "hair", "hair")
 
+# Pieces: whatever else his hair has, shape by shape from his file: a ponytail, buns, braids, the long back of a
+# mullet, the tie that holds them. Each is a `tube` (from, to, radius at each end) or a `ball` (middle, half-sizes)
+# in a `tone` (a hair tone, or a colour region for a tie). `hat=False`: a hat hides it.
+for piece in HAIR.get("pieces", ()) if HEAD3D else ():
+    if CAP and not piece.get("hat", True):
+        continue
+    tone = piece.get("tone", "hair")
+    paint = (lambda p, tone=tone: hair_tone(p, tone)) if tone.startswith("hair") and not piece.get("flat") else tone
+    shape = capsule(*piece["tube"], seg=12, hemi=3) if "tube" in piece else ellipsoid(*piece["ball"], seg=16, rings=8)
+    kid.add(shape, paint, "hair", piece.get("bone", "hair"))
+
 for side, s in (("L", 1), ("R", -1)):
     hip, knee, ankle = mx(HIP, s), mx(KNEE, s), mx(ANKLE, s)
     leg, arm = "leg" + side, "arm" + side
@@ -460,37 +481,93 @@ for side, s in (("L", 1), ("R", -1)):
     kid.add(ellipsoid(wr + Vector((2.7 * s, 0, 0)), (3.2, 3.0, 1.7)), "skin", arm, f"hand.{side}")
     kid.add(ellipsoid(wr + Vector((5.7 * s, 0.1, -0.5)), (2.9, 2.8, 1.4), rot=Matrix.Rotation(math.radians(14 * s), 3, "Y")), "skin", arm, f"hand.{side}")
     kid.add(ellipsoid(wr + Vector((2.9 * s, -3.1, -0.4)), (1.9, 1.3, 1.1), seg=10, rings=5), "skin", arm, f"hand.{side}")
+    # Gear on his arms and legs: part of his skin's mesh so it bends with him, a little fatter than the limb.
+    for item, (m1, m2) in WORN.items():
+        if item == "wrist":  # a sweatband on each wrist
+            kid.add(capsule(el.lerp(wr, 0.66), el.lerp(wr, 0.93), LIMBS["lower_arm"][1] + 0.75, LIMBS["lower_arm"][1] + 0.7, flat_a=True, flat_b=True), m1, arm, f"lower_arm.{side}")
+        if item == "sleeve" and side == "R":  # a sleeve on his shooting arm, from above the elbow to the wrist
+            kid.add(capsule(sh.lerp(el, 0.45), el, LIMBS["upper_arm"][0] + 0.2, LIMBS["upper_arm"][1] + 0.55, flat_a=True), lambda p: m2 if p.x * s < sh.lerp(el, 0.45).x * s + 1.4 else m1, arm, f"upper_arm.{side}")
+            kid.add(capsule(el, el.lerp(wr, 0.9), LIMBS["lower_arm"][0] + 0.55, LIMBS["lower_arm"][1] + 0.5, flat_b=True), m1, arm, f"lower_arm.{side}")
+        if item == "socks":  # long socks to just under the knee, a band of the second colour at the top
+            top = knee.lerp(ankle, 0.2)
+            kid.add(capsule(top, ankle, LIMBS["lower_leg"][0] + 0.45, LIMBS["sock"][1] + 0.4, flat_a=True), lambda p: m2 if top.z - 3.6 < p.z < top.z - 1.2 else m1, leg, f"lower_leg.{side}")
+        if item == "hightops":  # the whole shoe in the item's colour, a tall collar over the ankle, a strap round it
+            kid.add(ellipsoid((ankle.x, -3.4, 3.7), (4.45, 7.75, 3.6)), m1, leg, f"foot.{side}")
+            kid.add(ellipsoid((ankle.x, 0.6, 5.3), (4.05, 4.15, 3.6)), m1, leg, f"foot.{side}")
+            kid.add(capsule((ankle.x, 0.7, 4.6), (ankle.x, 0.9, 10.4), 4.3, 3.7, flat_b=True), lambda p: m2 if 8.0 < p.z < 9.6 else m1, leg, f"lower_leg.{side}")
 body = kid.make("kid")
 
-# The cap: its own small model, worn on the head bone (gear1 the crown, gear2 the peak and button).
+# What he wears on his head: its own small model on the head bone, in two materials (gear1 and gear2 for an item of
+# gear, which takes the player's colours; the body's own colours for something he always wears). No logos:
+# made-up gear only.
 cap_b = Build()
-# A snapback cap: a structured crown with nearly upright sides and a flat top (boxy, not a dome), pulled down
-# deep (its rim just over his brows and the tops of his ears); a flat brim that follows the front of the
-# crown and sticks out a little wider than it; six panels, their seams a darker line up to the button; and
-# an opening at the back over the strap. One colour, with a darker shade (gear2) for the seams, the button,
-# the strap and under the brim. No logo: made-up gear only.
-CAP_RIM = 74.2
 CAP_MID = Vector((0, 0.8, 0))
-crown_v, crown_f = loft([(CAP_RIM, 10.4, 12.5, 0.7), (77.0, 10.7, 12.8, 0.7), (81.0, 10.7, 12.6, 0.8), (84.0, 10.2, 11.8, 0.9), (85.7, 8.6, 9.8, 1.0), (86.5, 5.4, 6.0, 1.0)], seg=36)
-crown_mid = lambda f: sum((crown_v[i] for i in f), Vector()) / len(f)
-cap_gap = lambda p: p.y > 8 and abs(p.x) < 4.6 and 75.8 < p.z < 79.4  # the opening at the back
+BRIM_Z = 74.2 + 1.2
 
 
-def crown_paint(p):
-    if p.y > 8 and abs(p.x) < 5.4 and p.z < 75.8:
-        return "gear2"  # the strap
-    column = int((math.atan2(p.y - CAP_MID.y, p.x) % (2 * math.pi)) / (2 * math.pi) * 36)
-    return "gear2" if column % 6 == 3 and p.z > CAP_RIM + 0.6 else "gear1"  # a seam between two panels (one runs up the middle of the front)
+def turned(shape):
+    """A shape turned to face the back (a cap worn backwards)."""
+    return ([Vector((-v.x, 2 * CAP_MID.y - v.y, v.z)) for v in shape[0]], *shape[1:])
 
 
-cap_b.add((crown_v, [f for f in crown_f if not cap_gap(crown_mid(f))]), crown_paint, "cap", "head")
-BRIM_Z = CAP_RIM + 1.2
-cap_b.add(ellipsoid((0, -13.6, BRIM_Z), (11.9, 8.6, 0.8), seg=32, rings=5, rot=Matrix.Rotation(math.radians(12), 3, "X")),
-          lambda p: "gear2" if p.z < BRIM_Z - 0.2 + (-13.6 - p.y) * 0.21 else "gear1", "brim", "head")  # the brim (darker underneath), tipped up as far as the camera looks down, so it's seen edge on from the front and doesn't hide his eyes
-cap_b.add(ellipsoid((0, 1.0, 87.1), (1.5, 1.5, 0.7), seg=10, rings=5), "gear2", "cap", "head")  # the button on top
+def head_round(z, out):
+    """His head with its hair at height z, as an oval `out` art pixels off it: (half-width, half-depth, middle)."""
+    k = math.sqrt(max(0.05, 1 - ((z - HAIR_C.z) / HAIR_R.z) ** 2))
+    return max(SKULL_R.x, HAIR_R.x * k) + out, max(SKULL_R.y, HAIR_R.y * k) + out, HAIR_C.y
+
+
+for item, (m1, m2) in WORN.items():
+    if item in ("cap", "backcap"):
+        # A snapback cap: a structured crown with nearly upright sides and a flat top (boxy, not a dome), pulled
+        # down deep (its rim just over his brows and the tops of his ears); a flat brim that follows the front of
+        # the crown and sticks out a little wider than it; six panels, their seams a darker line up to the
+        # button; and an opening at the back over the strap. Worn backwards it's the same cap turned round.
+        way = turned if item == "backcap" else (lambda shape: shape)
+        rim = 74.2
+        crown_v, crown_f = loft([(rim, 10.4, 12.5, 0.7), (77.0, 10.7, 12.8, 0.7), (81.0, 10.7, 12.6, 0.8), (84.0, 10.2, 11.8, 0.9), (85.7, 8.6, 9.8, 1.0), (86.5, 5.4, 6.0, 1.0)], seg=36)
+        crown_mid = lambda f: sum((crown_v[i] for i in f), Vector()) / len(f)
+        cap_gap = lambda p: p.y > 8 and abs(p.x) < 4.6 and 75.8 < p.z < 79.4  # the opening at the back
+
+        def crown_paint(p, m1=m1, m2=m2, rim=rim):
+            if p.y > 8 and abs(p.x) < 5.4 and p.z < 75.8:
+                return m2  # the strap
+            column = int((math.atan2(p.y - CAP_MID.y, p.x) % (2 * math.pi)) / (2 * math.pi) * 36)
+            return m2 if column % 6 == 3 and p.z > rim + 0.6 else m1  # a seam between two panels (one runs up the middle of the front)
+
+        cap_b.add(way((crown_v, [f for f in crown_f if not cap_gap(crown_mid(f))])), crown_paint, "cap", "head")
+        cap_b.add(way(ellipsoid((0, -13.6, BRIM_Z), (11.9, 8.6, 0.8), seg=32, rings=5, rot=Matrix.Rotation(math.radians(12), 3, "X"))),
+                  lambda p, m1=m1, m2=m2: m2 if p.z < BRIM_Z - 0.2 + (-13.6 - p.y) * 0.21 else m1, "brim", "head")  # the brim (darker underneath), tipped up as far as the camera looks down, so it's seen edge on from the front and doesn't hide his eyes
+        cap_b.add(ellipsoid((0, 1.0, 87.1), (1.5, 1.5, 0.7), seg=10, rings=5), m2, "cap", "head")  # the button on top
+    if item == "beanie":
+        # A beanie: a soft dome pulled down over his ears' tops, a turned-up cuff in the second colour, a bobble.
+        rim = HATS["beanie"]
+        cap_b.add(loft([(rim, 10.9, 12.9, 0.8), (76.4, 11.1, 13.1, 0.8), (81.0, 10.9, 12.8, 0.8), (84.6, 9.9, 11.4, 0.9), (87.2, 7.6, 8.6, 1.0), (88.7, 4.2, 4.8, 1.0)], seg=36),
+                  lambda p, m1=m1, m2=m2, rim=rim: m2 if p.z < rim + 4.2 else m1, "cap", "head")
+        cap_b.add(ellipsoid((0, 1.0, 90.6), (2.7, 2.7, 2.5), seg=12, rings=6), m2, "cap", "head")
+    if item == "headband":
+        # A sweatband round his head, over his hair: across his forehead above the brows, level round the back.
+        z0, z1 = 75.2, 78.4
+        cap_b.add(loft([(z, *head_round(z, 1.6)) for z in (z0, (z0 + z1) / 2, z1)], seg=40), m1, "cap", "head")
+    if item in ("glasses", "shades", "goggles"):
+        # Glasses: two round rims in front of his eyes, a bridge, and arms back to his ears. Sunglasses have dark
+        # lenses filling the rims; goggles are one wide band with a strap round his head.
+        ey, ez, r = -11.7, 68.9, 2.9
+        for sx in (-1, 1):
+            c = Vector((4.1 * sx, ey, ez))
+            n = 10
+            ring = [c + Vector((r * math.cos(2 * math.pi * k / n), 0, r * 0.92 * math.sin(2 * math.pi * k / n))) for k in range(n)]
+            if item == "glasses":
+                for k in range(n):
+                    cap_b.add(capsule(ring[k], ring[(k + 1) % n], 0.62, 0.62, seg=6, hemi=2), m1, "cap", "head")
+            else:
+                cap_b.add(ellipsoid(c + Vector((0, 0.2, 0)), (r + 0.5, 0.7, r * 0.92 + 0.4), seg=14, rings=6), m1 if item == "shades" else m2, "cap", "head")
+            cap_b.add(capsule((6.8 * sx, ey + 0.4, ez + 0.6), (10.6 * sx, 1.5, ez + 1.0), 0.5, 0.5, seg=6, hemi=2), m1, "cap", "head")  # the arm
+        cap_b.add(capsule((-1.6, ey, ez + 0.5), (1.6, ey, ez + 0.5), 0.5, 0.5, seg=6, hemi=2), m1, "cap", "head")  # the bridge
+        if item == "goggles":
+            cap_b.add(loft([(z, *head_round(z, 0.7)) for z in (ez - 0.4, ez + 0.6, ez + 1.6)], seg=40), lambda p, m1=m1: m1, "cap", "head")  # the strap
 cap = cap_b.make("cap")
 cap.vertex_groups.clear()
-cap.hide_render = cap.hide_viewport = not CAP
+cap.hide_render = cap.hide_viewport = not cap_b.faces
 cap.visible_shadow = False  # the peak would put his whole face in shadow: at this size the face has to stay readable
 
 ball_b = Build()
@@ -796,8 +873,11 @@ READY = dict(**DRIBBLE_BASE, pelvis=(0, 2, -5), pelvis_rot=(6, 0, 0), spine=(10,
              handR=add(READY_BALL, (-6, 4, 9)), handL=add(READY_BALL, (10, 5.5, 4.5)), palmR=grip((-6, 4, 9), (0.1, -1, 0)), palmL=grip((10, 5.5, 4.5), (0, -1, 0)))
 RECOVER = dict(n=7, keys={
     0: {**pose_at(RELEASE, 6), "ball": None},
-    3: dict(pelvis=(0, 2, -6.5), pelvis_rot=(8, 0, 0), spine=(12, -1, 0), head=(-10, 1, 0), handR=(-13, -12, 38), elbR=(-18, 60, 34), handL=(13, -9, 30),
-            elbL=(15, 60, 34), shrugR=0, shrugL=0, kneeR=(-20, -60, 18), kneeL=(20, -60, 18)),
+    # (he lands soft: his knees take it and he sinks well past where he'll stand, comes back up a touch too
+    # far, then settles. Without the sink and the rebound he landed like a statue put down.)
+    1.6: dict(pelvis=(0, 2.5, -10), pelvis_rot=(11, 0, 0), spine=(16, -1, 0), head=(-13, 1, 0), kneeR=(-20, -60, 18), kneeL=(20, -60, 18), shrugR=-2, shrugL=-2),
+    3: dict(handR=(-13, -12, 38), elbR=(-18, 60, 34), handL=(13, -9, 30), elbL=(15, 60, 34)),
+    4.2: dict(pelvis=(0, 1.8, -3.6), pelvis_rot=(5, 0, 0), spine=(8, -2, 0), head=(-10, 1, 0), shrugR=2, shrugL=2),
     6: {**READY, "ball": None},
 })
 START = dict(n=6, fps=12, keys={
@@ -895,7 +975,19 @@ RUN = dict(n=RUN_N, fps=16 * RUN_STEP, loop=True, keys=RUN_KEYS)
 # for the other three). Nothing plays it yet.
 SPIN = dict(n=1, dirs=("f", "fl", "l", "bl", "b"), keys={0: pose_at(IDLE, 0)})
 
-MOVES = {"idle": IDLE, "turn": TURN, "dribble": DRIBBLE, "gather": GATHER, "jump": JUMP, "release": RELEASE, "recover": RECOVER, "start": START, "run": RUN, "spin": SPIN}
+
+
+def finer(move, step):
+    """A move drawn at `step` frames for each of its own, so it plays smoothly in the same time: the keys stay
+    where they are in time, and the frames between are his pose between them. (The sheet says so in `steps`,
+    and the game shows `step` frames in the time of one: play/players.js.)"""
+    return {**move, "n": move["n"] * step, "step": step, "fps": move.get("fps") and move["fps"] * step, "lag_fps": (move.get("fps") or 12) * step,
+            "keys": {round(f * step, 3): k for f, k in move["keys"].items()}}
+
+
+# The jump, the release and the landing are what's watched most: two frames for each of theirs. So is standing still.
+MOVES = {"idle": finer(IDLE, 2), "turn": TURN, "dribble": DRIBBLE, "gather": GATHER, "jump": finer(JUMP, 2), "release": finer(RELEASE, 2), "recover": finer(RECOVER, 2),
+         "start": finer(START, 2), "run": RUN, "spin": SPIN}
 
 # ---------------------------------------------------------------- camera, light and passes
 cam_data = bpy.data.cameras.new("cam")
@@ -1019,7 +1111,7 @@ def hair_lag(move):
     """How his hair tips in each frame of a move, as (x, y) art pixels its top is left behind: it follows his
     head like a weight on a soft spring, so it's late when he drops, rises or sways. A looping move is run
     round twice so the loop joins; any other starts at rest."""
-    n, fps = move["n"], move.get("fps") or 12
+    n, fps = move["n"], move.get("lag_fps") or move.get("fps") or 12
     follow = 1 - math.exp(-(1 / fps) / 0.06)  # how much of the gap it closes each frame
     at = []
     for f in range(n):
@@ -1118,7 +1210,7 @@ if WHAT == "heads":  # his head from every side, standing: seconds to bake, for 
         meta["frames"][f"head-{d}"] = shoot(f"head-{d}", dict(**STANCE, handR=(-15, -1, 28), handL=(15, -1, 28)), facing)
 if WHAT in ("moves", "all"):
     for name, move in MOVES.items():
-        meta["moves"][name] = {"n": move["n"], "fps": move.get("fps"), "loop": move.get("loop", False)}
+        meta["moves"][name] = {"n": move["n"], "fps": move.get("fps"), "loop": move.get("loop", False), "step": move.get("step", 1)}
         tilts = hair_lag(move) if HAIR_LAG else [None] * move["n"]
         for d, facing in DIRS.items():
             if d not in move.get("dirs", DIRS):

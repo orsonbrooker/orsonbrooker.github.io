@@ -23,7 +23,9 @@ frame. The rules below each exist to avoid one of those, or something that cost 
 | The kid: model, rig, moves, camera, passes | `tools/art3d/bake_kid.py` (run by Blender) |
 | Shading, outlines, his face, check sheets, GIFs, the game's sheet | `tools/art3d/bake_toon.py` |
 | Run it | `sh tools/art3d/bake.sh head <work-dir> [reference.png] [cap]` (his head from 8 sides, 2 seconds)<br>`sh tools/art3d/bake.sh all <work-dir> [id] [cap]` (everything, about a minute, packed into `assets/characters/<id>`) |
-| An item of gear as a layer | `sh tools/art3d/bake.sh gear <work-dir> [id]` (after `all`) |
+| Items of gear as layers | `sh tools/art3d/bake.sh gear <work-dir> [id] [items]` (after `all`; default `cap`; it packs every item baked on him so far) |
+| A quick look | `sh tools/art3d/bake.sh head <work-dir> <item>` (his head in an item), `sh tools/art3d/bake.sh look <work-dir> [item]` (all of him standing, 8 sides) |
+| Several kids at once | `sh tools/art3d/bake.sh bake <work-dir> <id> [items]` (Blender only; run a few side by side), then `sh tools/art3d/bake.sh pack <work-dir> <id>` one kid at a time (it writes the shared lists) |
 | Does he shoot as well as Orson? | `node tools/dev/play_as.mjs "<game url>?debug" "<name>" timed 70` |
 
 Work files go outside the repo (`/Users/lukebrooker/Documents/Work/Shootaround/bake-proof/`). Blender is
@@ -194,15 +196,33 @@ what's on their head): the file is `kids/baked-<body>.py`, which starts from `ki
 sets its own `COLOURS` and `HAIR` (see `kids/baked-buzz.py`). Add `{"id": "baked-<body>", "name", "pronoun",
 "baked": true, "as": "<body>"}` to `assets/characters/bases/index.json`, then `bake.sh head` (with
 `KID=baked-<body>`) until the head reads, `bake.sh all <work-dir> baked-<body>`, `bake.sh gear ...`, and add
-the body to the cap's `ready` in `content/gear.json`. What `HAIR` leaves out the kid doesn't have: `part`,
+the body to each item's `ready` in `content/gear.json`. What `HAIR` leaves out the kid doesn't have: `part`,
 `locks`, `spikes`; `swell: 0` is a smooth shell, `wave: 0` a straight hairline, `half_under_cap` defaults to
 `half`. The hair shell must stay outside the back of his head (the face loft is as deep as the skull down to
 the ears): if the hair stops high at the back whatever `nape` says, make the shell deeper and taller.
 
 Shared by every kid, in the scripts: the joints, rig and moves (so kids are the same height and reach until
-that changes), hands and shoes, the cap, the ball, and how a face is drawn (`stamp_face` and `FACE_INK` in
-`bake_toon.py`). A different kind of hair (a ponytail, buns) is new code in `bake_kid.py`, not numbers.
-After changing the script, re-bake `baked` (`all`, then `gear`): `git status` must show no changed assets.
+that changes), hands and shoes, the gear, the ball, and how a face is drawn (`stamp_face` and `FACE_INK` in
+`bake_toon.py`).
+
+- **Hair that isn't a shell with locks** (a ponytail, buns, braids' ends, a mullet's long back, the tie that
+  holds them) is `pieces` in `HAIR`: each a `tube` (from, to, radius at each end) or a `ball` (middle,
+  half-sizes) in a `tone` (a hair tone, or a colour region such as `team` for a tie). `hat=False` hides a
+  piece under a hat (buns). See `kids/baked-ponytail.py`, `baked-buns.py`, `baked-mullet.py`.
+- **Something a body always wears** (Headband's band, Glasses' glasses, Cap's backwards cap) is `WEARS` in
+  the kid's file: `{item: (material, material)}`, the same models as gear but in the body's own colours, so
+  it's part of his sheet. Leave that body out of `ready` for gear in the same place (no hat on Cap).
+- **Gear** is modelled once in `bake_kid.py` and fits every kid: on the head (`cap`, `backcap`, `beanie`,
+  `headband`, `glasses`/`shades`/`goggles`, built round his head and hair) or part of his skin's mesh so it
+  bends with him (`wrist`, `sleeve`, `socks`, `hightops`). `wear=<item>` on the bake's command line puts one
+  on. An item in `TWO_COLOURS` (`bake_toon.py`) takes the player's second colour on its `gear2` parts;
+  otherwise `gear2` is a darker shade of the first.
+- **A move drawn finer:** `finer(move, 2)` in `MOVES` bakes two frames for each of the move's own, and the
+  sheet's `steps` tells the game to show two in the time of one (`play/players.js`), so the timing a player
+  shoots by never changes. The jump, release, landing, pick-up and idle are drawn that way.
+
+After changing the script, re-bake every kid (`bake`, then `pack`): about an hour and a half for ten kids
+and their gear, three at a time.
 
 ## Checking it
 
@@ -225,15 +245,15 @@ After changing the script, re-bake `baked` (`all`, then `gear`): `git status` mu
 - With the `baked` flag on, Orson is drawn as him (`loadRoster()` in `play/players.js`); off, Orson is as he was
   and the `baked` entry in `assets/characters/index.json` shows nowhere. His picker face is `face` in
   `sprites.json` (`FACE_SIDE` in `bake_toon.py`): his head fills about as much of it as a drawn body's.
-- More gear than the cap. (The second kid, `baked-cap`, is gone: the cap is in the builder's Gear tab for him,
-  with the `baked` and `gear` flags on, e.g. `?debug`.)
+- Gear not modelled yet: flame shoes, face paint, the jersey prints (stripes, bolt) and the hoodie. A player's
+  gear is kept on their device only: the server doesn't store it, so approved players show without it.
 - Twist bones are in the skeleton and nothing drives them, on purpose: his limbs are round and one colour, so a
   turn along their length changes no pixel. Drive them when something patterned goes on a limb.
 - Hair lag: his hair is on its own `hair` bone and can follow his head like a weight on a soft spring
   (`hair_lag` in `bake_kid.py`), so it's a pixel or so late when he drops, rises or sways. `lag` in the kid's
   `HAIR` sets how much (0 or missing: none; 1: tried, up to a 9 degree tip); `lag=<n>` on the bake's command
   line tries a value without changing his file. A cap holds his hair still. His head's own lag is keyed by
-  hand in each move (the nod a beat behind his body in the jog and run).
+  hand in each move (the nod a beat behind his body in the run).
 - A kid per file (above).
 
 If Blender meshes fight us, a back-up is a kid of capsules and round shapes rendered in plain JavaScript

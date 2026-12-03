@@ -1011,7 +1011,7 @@ function setupTeams() {
 // body has the front only; a kid from video turns all the way round), so every side can be checked.
 const SIDES = ["", "-fr", "-r", "-br", "-b", "-bl", "-l", "-fl"];
 // Turned by hand (the arrows, or a swipe on the preview): that side's dribble and shot, over and over.
-function showSteps(frames, facing = null) {
+function showSteps(frames, facing = null, meta = null) {
   const steps = facing === null ? [["idle", 3, 2]] : [];
   for (const side of facing === null ? sidesOf(frames) : [facing]) {
     if (!frames[`release${side}`] && facing === null) continue;
@@ -1031,7 +1031,10 @@ function showSteps(frames, facing = null) {
   return (kept.length ? kept : any ? [[any, 3, 1]] : [])
     .map(([anim, fps, repeats, how]) => {
       const list = how === "hold" ? [frames[anim].at(-1)] : frames[anim];
-      return { anim, list, fps, length: (list.length / fps) * repeats };
+      // (a sheet's own speed for a loop, and a move it draws finer plays in the same time: play/players.js)
+      const move = anim.split("-")[0];
+      const rate = how === "hold" ? fps : (meta?.fps?.[anim] ?? fps) * (meta?.steps?.[move] ?? 1);
+      return { anim, list, fps: rate, length: (list.length / rate) * repeats };
     });
 }
 
@@ -1166,7 +1169,7 @@ function draw(now) {
   if (canvas.height < 60 || canvas.width < 60) return; // not laid out yet (or squeezed): nothing to draw
   const frames = sheet.meta.frames;
   // Find where we are in the show loop (standing still when motion is reduced).
-  if (sheet.steps?.frames !== frames || sheet.steps.facing !== facing) sheet.steps = Object.assign(showSteps(frames, facing), { frames, facing });
+  if (sheet.steps?.frames !== frames || sheet.steps.facing !== facing) sheet.steps = Object.assign(showSteps(frames, facing, sheet.meta), { frames, facing });
   const steps = sheet.steps;
   if (!steps.length) return;
   const total = steps.reduce((t, s) => t + s.length, 0);

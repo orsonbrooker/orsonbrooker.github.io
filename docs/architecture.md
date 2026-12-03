@@ -547,13 +547,14 @@ the ones switched on or off, and which idea each delivers. A flag with no row is
 
 The flags now:
 - `threepoint` (the 3-point contest) and `freeplay` (Free play): their cards, tabs and help.
-- `gear` (what kids baked from 3D wear: a cap so far; only shows with `baked`).
+- `gear` (what kids baked from 3D wear: caps, a beanie, a headband, sunglasses, goggles, wristbands, a sleeve,
+  long socks and high-tops; only shows with `baked`).
 - `orsonvideo` (Orson from video, with turning, jogging between shots and picking the dribble back up): off,
   `loadRoster()` in `play/players.js` gives him `assets/sprites.webp`, his earlier art.
-- `baked` (the kid baked from our own 3D model, `tools/art3d/`): Orson is drawn as him (`loadRoster()` gives Orson
-  the `baked` entry's sheet, which is never a player of its own), and so is the builder body Spiky
-  (`useBakedKid()`: the `baked` entry in the bodies list has `as: "spiky"` and takes Spiky's place). Off, both are
-  as drawn. His gear goes on before his colours (`patchGearSteps` in `players/gear.js`), and his number prints
+- `baked` (the kids baked from our own 3D model, `tools/art3d/`): Orson is drawn as one (`loadRoster()` gives Orson
+  the `baked` entry's sheet, which is never a player of its own), and so is every builder body
+  (`useBakedKid()`: an entry in the bodies list with `as: "<body>"` takes that body's place). Off, all are
+  as drawn. A kid's gear goes on before his colours (`patchGearSteps` in `players/gear.js`), and his number prints
   on patches the bake wrote (`faces`).
 
 Jogging between shots, facing the hoop from each side and the extra moves aren't flagged on their own: the
@@ -775,9 +776,12 @@ flowchart LR
   B -- "again, wearing an item" --> G["gear layer<br/>assets/characters/gear/&lt;item&gt;/&lt;kid&gt;"]
 ```
 
-- **So far:** one kid, `baked`, behind the `baked` flag: Orson is drawn as him, and so is the builder's Spiky
-  (his entry in `assets/characters/bases/index.json` has `baked: true` and `as: "spiky"`). The other nine
-  builder bodies are still hand-drawn sheets, and Orson without the flag is still his sheet from video.
+- **So far:** ten kids behind the `baked` flag, one for each builder body (an entry in
+  `assets/characters/bases/index.json` with `baked: true` and `as: "<body>"`); Orson is drawn as the first,
+  `baked`, who is also Spiky. They share a body, a face and every move, and differ in their colours, their
+  hair (`pieces` for a ponytail, buns, braids' ends, a mullet's back) and what three of them always wear
+  (`WEARS`: a headband, glasses, a backwards cap). Without the flag every body is its hand-drawn sheet and
+  Orson his sheet from video.
 - **The sheet** is true pixel art (`meta.pixel`, 5 court pixels to an art pixel), small enough that it needs
   no smaller copies for phones. Its region map marks skin, hair, jersey, team and shoes in red and his shorts
   in green (`shortsMap`), so they recolour like any builder body.
@@ -787,9 +791,15 @@ flowchart LR
   item and only what changes is kept (the item's pixels, the body pixels it hides, and bits of him that look
   different under it). `patchGearSteps` in `players/gear.js` puts worn items into his sheet and region map
   before he's recoloured. Picked in the builder's Gear tab (only items `ready` for that kid; the `gear` flag);
-  `?gear=cap` tries one.
+  `?gear=cap` tries one. Ten items are modelled, each once for every kid: cap, backwards cap, beanie, headband,
+  sunglasses, goggles, wristbands, an arm sleeve, long socks, high-tops. Gear is kept with the player on their
+  device; the server doesn't store it.
 - **Moves:** idle, turn, dribble, run, gather, jump, release, recover, start, in 8 directions. The game uses
-  the extra moves when a sheet has them (`canJog()`, `hasMove()` in `play/players.js`).
+  the extra moves when a sheet has them (`canJog()`, `hasMove()` in `play/players.js`). The jump, release,
+  landing (recover) and pick-up (start) are drawn at two frames for each of the game's (`steps` in
+  `sprites.json`): `frameCount()` still counts the game's frames, so the timing a shot is judged by is the
+  same, and `currentFrame()` shows two in the time of one. The run plays at the speed he's moving and he
+  eases in and out of it between spots (`runPace`, `alongPath` in `play/round.js`).
 
 ### Sheets of every kind
 
