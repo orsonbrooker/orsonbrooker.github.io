@@ -796,8 +796,10 @@ flowchart LR
   different under it). `patchGearSteps` in `players/gear.js` puts worn items into his sheet and region map
   before he's recoloured. Picked in the builder's Gear tab (only items `ready` for that kid; the `gear` flag);
   `?gear=cap` tries one. Ten items are modelled, each once for every kid: cap, backwards cap, beanie, headband,
-  sunglasses, goggles, wristbands, an arm sleeve, long socks, high-tops. Gear is kept with the player on their
-  device; the server doesn't store it.
+  sunglasses, goggles, wristbands, an arm sleeve, long socks, high-tops. Gear is bought with coins
+  like a ball style (`GEAR_PRICES` in `shared/shop.js`; the Worker's `/api/progress/buy` checks the price and
+  the `gear` flag): tapping an item they don't have tries it on, with Buy or Cancel. Bought once, it's theirs
+  for every player they make, and only bought gear is saved with a player (on their device and in their save).
 - **Moves:** idle, turn, dribble, run, gather, jump, release, recover, start, in 8 directions. The game uses
   the extra moves when a sheet has them (`canJog()`, `hasMove()` in `play/players.js`). The jump, release,
   landing (recover) and pick-up (start) are drawn at two frames for each of the game's (`steps` in

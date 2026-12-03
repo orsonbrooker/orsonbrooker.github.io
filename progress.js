@@ -125,6 +125,8 @@ export async function claimCoins(game) {
 }
 
 export const buyBall = async (id) => apply(await call("/buy", { item: id }));
+/** Buys a piece of gear (shared/shop.js GEAR_PRICES): theirs to wear on any player. */
+export const buyGear = async (id) => apply(await call("/buy", { item: id }));
 export const useBall = async (id) => apply(await call("/ball", { ball: id }));
 /** A code for another device: { code: "ABCD-EFGH", minutes }. */
 export const pairCode = () => call("/pair");

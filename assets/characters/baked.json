@@ -3,7 +3,7 @@
   "id": "baked",
   "name": "Baked",
   "atlas": "assets/characters/baked/sprites.webp?v=1fc82c6e",
-  "meta": "assets/characters/baked/sprites.json?v=b3bff92d",
+  "meta": "assets/characters/baked/sprites.json?v=6316a205",
   "regions": "assets/characters/baked/regions.png?v=33018d7d",
   "thumb": "assets/characters/baked/thumb.webp?v=b5cc2322",
   "colours": {
@@ -24,7 +24,7 @@
   "pronoun": "he",
   "as": "buzz",
   "atlas": "assets/characters/baked-buzz/sprites.webp?v=7caa28d2",
-  "meta": "assets/characters/baked-buzz/sprites.json?v=956294b9",
+  "meta": "assets/characters/baked-buzz/sprites.json?v=1c221637",
   "regions": "assets/characters/baked-buzz/regions.png?v=660dc7e5",
   "thumb": "assets/characters/baked-buzz/thumb.webp?v=c4340e46",
   "colours": {
@@ -43,7 +43,7 @@
   "as": "curly",
   "pronoun": "he",
   "atlas": "assets/characters/baked-curly/sprites.webp?v=5d1f4fd7",
-  "meta": "assets/characters/baked-curly/sprites.json?v=098f7c5f",
+  "meta": "assets/characters/baked-curly/sprites.json?v=211f71fe",
   "regions": "assets/characters/baked-curly/regions.png?v=5e1fa5ff",
   "thumb": "assets/characters/baked-curly/thumb.webp?v=e20b014a",
   "colours": {
@@ -62,7 +62,7 @@
   "as": "ponytail",
   "pronoun": "she",
   "atlas": "assets/characters/baked-ponytail/sprites.webp?v=9682ef6c",
-  "meta": "assets/characters/baked-ponytail/sprites.json?v=85c3fa09",
+  "meta": "assets/characters/baked-ponytail/sprites.json?v=37339908",
   "regions": "assets/characters/baked-ponytail/regions.png?v=3cd4d2e9",
   "thumb": "assets/characters/baked-ponytail/thumb.webp?v=2a8b4f9f",
   "colours": {
@@ -81,7 +81,7 @@
   "as": "buns",
   "pronoun": "she",
   "atlas": "assets/characters/baked-buns/sprites.webp?v=23c269c4",
-  "meta": "assets/characters/baked-buns/sprites.json?v=68253509",
+  "meta": "assets/characters/baked-buns/sprites.json?v=31bb26c6",
   "regions": "assets/characters/baked-buns/regions.png?v=8cfb0b3a",
   "thumb": "assets/characters/baked-buns/thumb.webp?v=76393c40",
   "colours": {
@@ -100,7 +100,7 @@
   "as": "headband",
   "pronoun": "he",
   "atlas": "assets/characters/baked-headband/sprites.webp?v=18b91a83",
-  "meta": "assets/characters/baked-headband/sprites.json?v=8a37e63b",
+  "meta": "assets/characters/baked-headband/sprites.json?v=bbef3f9e",
   "regions": "assets/characters/baked-headband/regions.png?v=8bda1aec",
   "thumb": "assets/characters/baked-headband/thumb.webp?v=f693b890",
   "colours": {
@@ -118,10 +118,10 @@
   "name": "Glasses",
   "as": "glasses",
   "pronoun": "he",
-  "atlas": "assets/characters/baked-glasses/sprites.webp?v=42344558",
-  "meta": "assets/characters/baked-glasses/sprites.json?v=f1c05780",
-  "regions": "assets/characters/baked-glasses/regions.png?v=a54d4bde",
-  "thumb": "assets/characters/baked-glasses/thumb.webp?v=46c423ac",
+  "atlas": "assets/characters/baked-glasses/sprites.webp?v=0fe0adac",
+  "meta": "assets/characters/baked-glasses/sprites.json?v=f36fbca1",
+  "regions": "assets/characters/baked-glasses/regions.png?v=c0e27601",
+  "thumb": "assets/characters/baked-glasses/thumb.webp?v=fb821357",
   "colours": {
    "skin": "#be8068",
    "hair": "#774d43",
@@ -139,7 +139,7 @@
   "as": "cap",
   "pronoun": "he",
   "atlas": "assets/characters/baked-cap/sprites.webp?v=8a738d79",
-  "meta": "assets/characters/baked-cap/sprites.json?v=fa0578c0",
+  "meta": "assets/characters/baked-cap/sprites.json?v=698f1750",
   "regions": "assets/characters/baked-cap/regions.png?v=b7bef8eb",
   "thumb": "assets/characters/baked-cap/thumb.webp?v=0294abea",
   "colours": {
@@ -159,7 +159,7 @@
   "as": "mullet",
   "pronoun": "he",
   "atlas": "assets/characters/baked-mullet/sprites.webp?v=804248cd",
-  "meta": "assets/characters/baked-mullet/sprites.json?v=e20c7d08",
+  "meta": "assets/characters/baked-mullet/sprites.json?v=043a1721",
   "regions": "assets/characters/baked-mullet/regions.png?v=607e40bd",
   "thumb": "assets/characters/baked-mullet/thumb.webp?v=f3d6e2a3",
   "colours": {
@@ -178,7 +178,7 @@
   "as": "braids",
   "pronoun": "he",
   "atlas": "assets/characters/baked-braids/sprites.webp?v=ab2250c3",
-  "meta": "assets/characters/baked-braids/sprites.json?v=a2e42396",
+  "meta": "assets/characters/baked-braids/sprites.json?v=f63bf083",
   "regions": "assets/characters/baked-braids/regions.png?v=83ec531b",
   "thumb": "assets/characters/baked-braids/thumb.webp?v=c8789970",
   "colours": {

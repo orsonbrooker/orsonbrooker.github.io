@@ -16,8 +16,8 @@ import { flagOn } from "../flags.js";
 import { markField, say } from "../ui/form.js";
 import { fillIcons, icon } from "../ui/icons.js";
 import { ballFrame, ballPicture, makeBallSprites } from "../engine/draw.js";
-import { buyBall, hasProgress, onProgress, owns, progress, refreshProgress, useBall } from "../progress.js";
-import { BALL_STYLES, DEFAULT_BALL, ballStyle } from "../shared/shop.js";
+import { buyBall, buyGear, hasProgress, onProgress, owns, progress, refreshProgress, useBall } from "../progress.js";
+import { BALL_STYLES, DEFAULT_BALL, ballStyle, gearItem } from "../shared/shop.js";
 import { regionFaceLayersSteps } from "../players/pixelkit.js";
 import { kitOf, prepareBuilt } from "../players/built.js";
 import { Stale, runSliced } from "../players/slices.js";
@@ -420,6 +420,7 @@ async function paintWear() {
   // (the shoes' colour sits with the shoes; with no gear to wear it's all there is here)
   $("shoe-colours").hidden = slots.length > 0 && wearSlot !== "shoes";
   if (!slots.length) return;
+  paintCoins($("wear-coins"));
   $("wear-slots").replaceChildren(
     ...slots.map(([id, name]) => {
       const b = button({ className: "slot-chip", role: "tab", ariaSelected: String(id === wearSlot) }, name);
@@ -437,10 +438,17 @@ async function paintWear() {
   none.addEventListener("click", () => wear(wearSlot, null));
   $("wear-items").replaceChildren(
     none,
-    ...layers.filter(Boolean).map((layer) => {
-      const b = button({ className: "ball-card", ariaPressed: String(gear[wearSlot] === layer.id), ariaLabel: GEAR[layer.id].name }, itemArt(layer, colours, 96, (rect) => recolor(current, colours, rect), current.meta), el("span", { className: "ball-name" }, GEAR[layer.id].name));
-      b.addEventListener("click", () => wear(wearSlot, layer.id));
-      return b;
+    ...layers.filter(Boolean).flatMap((layer) => {
+      // its price until it's theirs (shared/shop.js); bought once, it's for every player they make
+      const mine = owns(layer.id), price = gearItem(layer.id)?.price;
+      if (!mine && !price) return []; // (not for sale yet)
+      const tag = el("span", { className: mine ? "ball-price owned" : "ball-price" });
+      if (mine) tag.innerHTML = icon("check");
+      else tag.innerHTML = icon("coins");
+      tag.append(mine ? (gear[wearSlot] === layer.id ? "Wearing" : "Yours") : String(price));
+      const b = button({ className: "ball-card", ariaPressed: String(gear[wearSlot] === layer.id), ariaLabel: GEAR[layer.id].name }, itemArt(layer, colours, 96, (rect) => recolor(current, colours, rect), current.meta), el("span", { className: "ball-name" }, GEAR[layer.id].name), tag);
+      b.addEventListener("click", () => (mine ? wear(wearSlot, layer.id) : tryGear(wearSlot, layer)));
+      return [b];
     }),
   );
 }
@@ -451,6 +459,44 @@ async function wear(slot, id) {
   worn = await loadGear(current.id, gear, "/", current.size).catch(() => []);
   repaint();
   paintWear();
+}
+
+// Picking gear they don't have: they try it on, and the rest is covered until they buy it or cancel (as with a
+// ball, below). Cancelled, they're back in what they wore.
+let tryingGear = null; // { slot, id, before }
+async function tryGear(slot, layer) {
+  if (ballBusy || tryingGear) return;
+  const price = gearItem(layer.id).price, name = GEAR[layer.id].name;
+  tryingGear = { slot, id: layer.id, before: gear[slot] };
+  gear[slot] = layer.id;
+  const can = progress.coins >= price;
+  const art = $("buy-art").getContext("2d");
+  art.clearRect(0, 0, 96, 96);
+  art.imageSmoothingEnabled = false;
+  art.drawImage(itemArt(layer, colours, 96, (rect) => recolor(current, colours, rect), current.meta), 0, 0, 96, 96);
+  $("buy-name").textContent = name;
+  $("buy-price").innerHTML = icon("coins");
+  $("buy-price").append(String(price));
+  $("buy-say").textContent = can
+    ? `You have ${coinText(progress.coins)}. Buy it to keep it.`
+    : `You have ${coinText(progress.coins)}. Win ${price - progress.coins} more in the game to buy it.`;
+  const yes = $("buy-yes");
+  yes.innerHTML = icon("coins");
+  yes.append(`Buy for ${price}`);
+  yes.disabled = !can;
+  $("gear-main").hidden = true;
+  $("ball-buy").hidden = false;
+  worn = await loadGear(current.id, gear, "/", current.size).catch(() => []);
+  repaint();
+}
+
+// What they wear that's theirs (what's saved with a player): something only tried on isn't.
+const ownGear = () => Object.fromEntries(Object.entries(gear).filter(([, id]) => owns(id)));
+
+function paintCoins(box) {
+  box.innerHTML = icon("coins");
+  box.append(String(progress.coins));
+  box.setAttribute("aria-label", `You have ${coinText(progress.coins)}`);
 }
 
 // ---------- Balls: the shop's ball styles, tried on here and bought with coins ----------
@@ -466,10 +512,7 @@ const ballArt = (style, size) => {
 let ballBusy = false;
 
 function paintBalls() {
-  const coins = $("coins");
-  coins.innerHTML = icon("coins");
-  coins.append(String(progress.coins));
-  coins.setAttribute("aria-label", `You have ${coinText(progress.coins)}`);
+  paintCoins($("coins"));
   $("balls").replaceChildren(
     ...BALL_STYLES.map((style) => {
       const using = ballStyle(progress.ball)?.id === style.id || (!ballStyle(progress.ball) && style.id === DEFAULT_BALL);
@@ -517,8 +560,15 @@ function tryBall(style) {
 }
 
 function cancelBall() {
-  if (!tryingBall) return;
+  if (!tryingBall && !tryingGear) return;
   tryingBall = null;
+  if (tryingGear) {
+    // back in what they wore before trying it on
+    if (tryingGear.before) gear[tryingGear.slot] = tryingGear.before;
+    else delete gear[tryingGear.slot];
+    tryingGear = null;
+    if (current?.baked) loadGear(current.id, gear, "/", current.size).catch(() => []).then((layers) => ((worn = layers), repaint(), paintWear()));
+  }
   $("gear-main").hidden = false;
   $("ball-buy").hidden = true;
   repaint();
@@ -527,17 +577,19 @@ function cancelBall() {
 function setupBalls() {
   $("buy-cancel").addEventListener("click", cancelBall);
   $("buy-yes").addEventListener("click", async () => {
-    const style = ballStyle(tryingBall);
+    const style = tryingGear ? { id: tryingGear.id, name: GEAR[tryingGear.id].name } : ballStyle(tryingBall);
     if (!style || ballBusy) return;
     ballBusy = true;
     $("buy-yes").disabled = true;
     try {
-      await buyBall(style.id);
-      tryingBall = null;
+      if (tryingGear) await buyGear(style.id);
+      else await buyBall(style.id);
+      say($("gear-message"), tryingGear ? `${style.name}: yours to wear!` : `The ${style.name} ball is yours!`);
+      tryingBall = tryingGear = null; // (it stays on)
       $("gear-main").hidden = false;
       $("ball-buy").hidden = true;
-      say($("gear-message"), `The ${style.name} ball is yours!`);
       repaint();
+      paintWear();
     } catch (err) {
       $("buy-say").textContent = err.message;
       $("buy-yes").disabled = false;
@@ -547,6 +599,7 @@ function setupBalls() {
   });
   onProgress(() => {
     paintBalls();
+    paintWear(); // (coins, and gear that's now theirs)
     repaint();
   });
   paintBalls();
@@ -1404,7 +1457,7 @@ const look = () => ({
   base: current.id,
   colours: { ...colours, teamName: colours.teamName ?? DEFAULT_TEAM },
   teamPicked: true, // the kid chose it (needTeam makes sure); the game won't ask
-  gear: current.baked && flagOn("gear") && Object.keys(gear).length ? { ...gear } : undefined,
+  gear: current.baked && flagOn("gear") && Object.keys(ownGear()).length ? ownGear() : undefined, // (only gear they've bought)
 });
 
 // Before the body has loaded there's nothing to save yet (a fast tap on a slow connection).

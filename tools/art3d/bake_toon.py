@@ -357,21 +357,25 @@ class Kid:
                     owner[py, px] = g
 
             for xs, ey, out, to in eyes:
+                # a big lens: a pixel clear of the eye above and toward his nose, two below and on the outer
+                # side (an eye seen edge on keeps a narrow one)
                 x0, x1 = xs[0] - 1, xs[-1] + 1
-                if len(xs) == 1:
-                    x0, x1 = xs[0] - 1, xs[0] + 1
+                if len(xs) > 1:
+                    x0, x1 = (x0, x1 + 1) if out > 0 else (x0 - 1, x1)
+                top, bottom = ey - 2, ey + 3
                 for px in range(x0 + 1, x1):
-                    rim(px, ey - 2)
-                    rim(px, ey + 2)
-                for py in (ey - 1, ey, ey + 1):
+                    rim(px, top)
+                    rim(px, bottom)
+                for py in range(top + 1, bottom):
                     rim(x0, py)
                     rim(x1, py)
-                # the arm, from the frame's outer side back to his ear (when that ear shows)
+                # the arm, from the frame's outer side back to his ear (whenever that side of his head shows:
+                # from the front it's the pixel or two to the edge of his face)
                 side = "L" if (feats["eyeL"][0] > feats["nose"][0]) == (out > 0) else "R"
                 ex, _ey, eto = place("ear" + side)
-                if eto > 0.25:
+                if eto > -0.15:
                     edge = x1 if out > 0 else x0
-                    for px in range(min(edge, ex) + 1, max(edge, ex)):
+                    for px in range(min(edge, ex) + 1, max(edge, ex) + (ex > edge)):
                         rim(px, ey - 1)
             if len(eyes) == 2:
                 (a, ya, _o, _t), (b, _yb, _o2, _t2) = sorted(eyes, key=lambda e: e[0][0])
@@ -595,11 +599,11 @@ def pack(src, out, cid="baked", *gear):
                     rgba, region = rgba.copy(), region.copy()
                     rgba[gone], region[gone] = 0, 0
                 l, t, r, b = Image.fromarray(rgba).getbbox()
-                if at:
-                    balls[f"{x if x + r - l <= MAX_W else 0},{y if x + r - l <= MAX_W else y + rowh + 1}"] = [round(at[0] - l, 2), round(at[1] - t, 2), HELD_BALL / 2]
                 for w in worn.values():  # (room for what he wears: a cap's brim reaches past his hair)
                     wl, wt, wr, wb = Image.fromarray(w.frame(f"{move}-{d}-{f}")[0]).getbbox()
                     l, t, r, b = min(l, wl), min(t, wt), max(r, wr), max(b, wb)
+                if at:  # (from the frame's corner once it has room for what he wears: a worn frame still has its ball)
+                    balls[f"{x if x + r - l <= MAX_W else 0},{y if x + r - l <= MAX_W else y + rowh + 1}"] = [round(at[0] - l, 2), round(at[1] - t, 2), HELD_BALL / 2]
                 placed[f"{move}-{d}-{f}"] = (x if x + r - l <= MAX_W else 0, y if x + r - l <= MAX_W else y + rowh + 1, l, t)
                 if x + r - l > MAX_W:
                     x, y, rowh = 0, y + rowh + 1, 0

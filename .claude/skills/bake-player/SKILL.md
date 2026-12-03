@@ -228,9 +228,13 @@ that changes), hands and shoes, the gear, the ball, and how a face is drawn (`st
   it goes (`balls` in `sprites.json`: frame "x,y" -> middle and radius); the game (`drawPlayer` in
   `play/scene.js`) and the builder draw their own ball there, behind him, so it's the ball they chose in the
   shop or a bonus ball, and his fingers stay in front. Still pictures use `standing()` in `players/recolor.js`,
-  which puts a plain ball in. Check sheets and GIFs still show the baked ball.
-- **Plain glasses are drawn, not modelled** (`STAMPED` in `bake_toon.py`): rims a pixel wide round each eye,
-  a bridge and an arm to the ear. `pack` makes their gear layer from the kid's own frames.
+  which puts a plain ball in. Check sheets and GIFs still show the baked ball. A held ball's spot is
+  measured from the frame's corner after the frame is widened for gear (a worn frame still has its ball in);
+  measured before, the ball sat off to one side and jumped about.
+- **A new item needs a price** in `GEAR_PRICES` (`shared/shop.js`) once it's `ready` for a kid; a test checks.
+- **Plain glasses are drawn, not modelled** (`STAMPED` in `bake_toon.py`): big rims a pixel wide (a pixel clear of
+  the eye above and toward his nose, two below and on the outer side), a bridge and an arm back to the ear
+  on every side of his head that shows. `pack` makes their gear layer from the kid's own frames.
 - **A body that gear now covers** (Glasses, Cap) is `"retired": true` in `baked.json`: off the builder's wall,
   still drawn for a player who has it.
 - **Something a body always wears** (Headband's band, Glasses' glasses, Cap's backwards cap) is `WEARS` in

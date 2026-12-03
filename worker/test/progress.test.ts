@@ -7,7 +7,9 @@ import { HttpError } from "../src/http.ts";
 import { buy, claimGame, getProgress, joinCode, pairCode, useBall } from "../src/progress.ts";
 import { hash } from "../src/util.ts";
 import type { Env } from "../src/util.ts";
-import { ballStyle } from "../../shared/shop.js";
+import { readFileSync } from "node:fs";
+import { forgetFlags } from "../src/flags.ts";
+import { GEAR_PRICES, ballStyle } from "../../shared/shop.js";
 import { fakeEnv } from "./fake-d1.ts";
 
 type Out = Record<string, unknown> & { key?: string; coins: number; earned: number; ball: string; items: string[]; got?: number; code?: string };
@@ -97,6 +99,29 @@ test("buying a ball: enough coins, once, and it's put on", async () => {
 	await refused(call(buy, env, { key, item: "classic" }), 400, "not in the shop"); // free, never bought
 	await refused(call(buy, env, { key, item: "gold" }), 400, "not in the shop");
 	await refused(call(buy, env, { key: "f".repeat(48), item: "ice" }), 404);
+});
+
+test("buying gear: only with its flag on, and the ball in their hands stays", async () => {
+	const { env, db } = fakeEnv();
+	const { key } = await call(claimGame, env, await game(env));
+	setCoins(db, 1000);
+	forgetFlags();
+	await refused(call(buy, env, { key, item: "cap" }), 400, "out yet");
+	db.prepare("INSERT INTO flags (key, enabled) VALUES ('gear', 1) ON CONFLICT(key) DO UPDATE SET enabled = 1").run();
+	forgetFlags();
+	const out = await call(buy, env, { key, item: "cap" });
+	assert.equal(out.coins, 1000 - GEAR_PRICES.cap);
+	assert.equal(out.ball, "classic");
+	assert.deepEqual(out.items, ["classic", "cap"]);
+	await refused(call(buy, env, { key, item: "cap" }), 400, "already got");
+	await refused(call(buy, env, { key, item: "hoodie" }), 400, "not in the shop"); // no art, no price
+	forgetFlags();
+});
+
+test("every piece of gear that's ready for a kid has a price", () => {
+	const gear = JSON.parse(readFileSync(new URL("../../content/gear.json", import.meta.url), "utf8")) as Record<string, { ready?: string[] }>;
+	for (const [id, info] of Object.entries(gear)) if (info.ready?.length) assert.ok(GEAR_PRICES[id] > 0, `${id} needs a price in shared/shop.js`);
+	for (const id of Object.keys(GEAR_PRICES)) assert.ok(gear[id], `${id} isn't in content/gear.json`);
 });
 
 test("a double tap on Buy only pays once", async () => {

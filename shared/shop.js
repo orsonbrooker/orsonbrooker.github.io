@@ -1,5 +1,6 @@
 // What coins buy: ball styles, drawn in code by engine/draw.js so they need no art. Shared with the
-// Worker, which checks the price when something's bought. Gear with its own art joins later.
+// Worker, which checks the price when something's bought. And gear for kids baked from 3D (content/gear.json):
+// GEAR_PRICES below.
 // A style's colours: main, shade (lower right), shine, seam, edge. `panels` paints the ball in stripes
 // of those colours instead of main and shade. Keep clear of gold (the money ball) and rainbow, so bonus
 // balls still stand out.
@@ -22,3 +23,23 @@ export const DEFAULT_BALL = "classic";
 
 /** @param {unknown} id */
 export const ballStyle = (id) => BALL_STYLES.find((s) => s.id === id) ?? null;
+
+// What each piece of gear costs (ids from content/gear.json). Bought once, it's theirs on every player they
+// make. An item with no price here isn't for sale (its art isn't made yet).
+/** @type {Record<string, number>} */
+export const GEAR_PRICES = {
+  wrist: 60,
+  headband: 80,
+  socks: 80,
+  glasses: 100,
+  cap: 120,
+  backcap: 120,
+  beanie: 120,
+  sleeve: 120,
+  goggles: 150,
+  shades: 200,
+  hightops: 250,
+};
+
+/** @param {unknown} id @returns {{ id: string, price: number } | null} */
+export const gearItem = (id) => (typeof id === "string" && Object.hasOwn(GEAR_PRICES, id) ? { id, price: GEAR_PRICES[id] } : null);

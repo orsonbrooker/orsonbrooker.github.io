@@ -16,8 +16,8 @@
 
 import { HORSE_MATCH, MODES, coinsFor, modeOf } from "../../shared/rules.js";
 import { mergeSaves, sameSave, tidySave } from "../../shared/save.js";
-import { BALL_STYLES, DEFAULT_BALL, ballStyle } from "../../shared/shop.js";
-import { requireModeOut } from "./flags.ts";
+import { BALL_STYLES, DEFAULT_BALL, GEAR_PRICES, ballStyle, gearItem } from "../../shared/shop.js";
+import { requireFlag, requireModeOut } from "./flags.ts";
 import { HttpError } from "./http.ts";
 import { forget } from "./cache.ts";
 import { checkGameToken } from "./scores.ts";
@@ -148,7 +148,7 @@ async function view(env: Env, id: number, key?: string) {
 		coins: row.coins,
 		earned: row.earned,
 		ball: row.ball,
-		items: BALL_STYLES.filter((s) => owned.has(s.id)).map((s) => s.id),
+		items: [...BALL_STYLES.map((s) => s.id), ...Object.keys(GEAR_PRICES)].filter((id) => owned.has(id)),
 		save: parseSave(row.save),
 	};
 }
@@ -215,12 +215,14 @@ export async function claimGame(request: Request, env: Env): Promise<Response> {
 	return json({ ...(await view(env, found.id, key)), got: coins });
 }
 
-/** POST /api/progress/buy { key, item }: spend coins on a ball style. */
+/** POST /api/progress/buy { key, item }: spend coins on a ball style (which goes straight in their hands) or a piece of gear. */
 export async function buy(request: Request, env: Env): Promise<Response> {
 	const body = await readJson(request);
 	const p = await mustFind(env, body.key);
-	const style = ballStyle(body.item);
+	const ball = ballStyle(body.item);
+	const style = ball ?? gearItem(body.item);
 	if (!style || style.price < 1) throw new HttpError(400, "That's not in the shop.");
+	if (!ball) await requireFlag(env, "gear"); // gear isn't out until its flag is on
 	const poor = () => new HttpError(400, "You need more coins for that one. Keep shooting!");
 	const owned = () => new HttpError(400, "You've already got that one.");
 	if (await env.DB.prepare("SELECT 1 FROM progress_items WHERE progress_id = ? AND item = ?").bind(p.id, style.id).first()) throw owned();
@@ -229,7 +231,9 @@ export async function buy(request: Request, env: Env): Promise<Response> {
 	// if they still have enough (another buy might have just spent them); if not, the item goes again.
 	const added = await env.DB.prepare("INSERT OR IGNORE INTO progress_items (progress_id, item) VALUES (?, ?) RETURNING item").bind(p.id, style.id).first();
 	if (!added) throw owned();
-	const paid = await env.DB.prepare("UPDATE progress SET coins = coins - ?1, ball = ?3 WHERE id = ?2 AND coins >= ?1 RETURNING id").bind(style.price, p.id, style.id).first();
+	const paid = await env.DB.prepare("UPDATE progress SET coins = coins - ?1, ball = COALESCE(?3, ball) WHERE id = ?2 AND coins >= ?1 RETURNING id")
+		.bind(style.price, p.id, ball ? ball.id : null)
+		.first();
 	if (!paid) {
 		await env.DB.prepare("DELETE FROM progress_items WHERE progress_id = ? AND item = ?").bind(p.id, style.id).run();
 		throw poor();
