@@ -1,14 +1,14 @@
-// The player builder, in four tabs under a preview that's always on screen:
-//   Character: skin and hair colour first, with every character below in those colours (and size),
+// The player builder, in three tabs under a preview that's always on screen:
+//   Character: skin and hair colour first, with every character below in those colours,
 //              so kids can compare them before picking one.
 //   Team:      a team from the list or one of your own, its home or away kit, and your number.
-//   Gear:      what a kid from video wears (one item per slot), shoe colour and the ball.
+//   Gear:      what a kid baked from 3D wears (one item per slot), and shoe colour.
 // Done opens a sheet with the nickname and "Play now"; under it, a step to send them to Orson.
 // Players wait for approval in /admin before they show up in the game's player picker.
 //
 // Open with ?base=curly&skin=c98c5f&hair=26222a&jersey=d63a3a&team=2b2b2f&shoes=f2f2ef&number=7&teamName=KINGS&name=Ace
-// to preload a look (&shorts=… too; &height=1&bulk=-0.5 starts a kid from video at a size).
-// &gear=beanie,stripes tries gear on a kid from video (content/gear.json), saved with the player for the game.
+// to preload a look (&shorts=… too).
+// &gear=cap,socks tries gear on a kid baked from 3D (content/gear.json), saved with the player for the game.
 
 import { usingKeys } from "../ui/keys.js";
 import { API } from "../api.js";

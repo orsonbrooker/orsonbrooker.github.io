@@ -1090,11 +1090,6 @@
   max-width: 360px;
 }
 
-/* ---------- Body ---------- */
-
-/* Size: a pixel slider each for height and build, with five big steps. Hard edges, no rounding: a
-   chunky track with a notch per step, filled up to the handle, and a block handle with a hard shadow.
-   Small pixel bars at the ends show which way is shorter or taller (slimmer or broader). */
 /* ---------- Community teams ---------- */
 
 /* "Made by players": a community team is never mistaken for one of the game's own teams. */

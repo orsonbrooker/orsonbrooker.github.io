@@ -21,7 +21,7 @@
   "atlas": "assets/characters/bases/curly/sprites.webp?v=639d5503",
   "meta": "assets/characters/bases/curly/sprites.json?v=92332630",
   "regions": "assets/characters/bases/curly/regions.png?v=86fd2c6a",
-  "thumb": "assets/characters/bases/curly/thumb-drawn.webp?v=0d6e2d50",
+  "thumb": "assets/characters/bases/curly/thumb.webp?v=0d6e2d50",
   "pronoun": "he",
   "colours": {
    "skin": "#a06c5a",
@@ -69,7 +69,7 @@
   "atlas": "assets/characters/bases/buns/sprites.webp?v=e4ff7082",
   "meta": "assets/characters/bases/buns/sprites.json?v=b3bb8415",
   "regions": "assets/characters/bases/buns/regions.png?v=458b46ed",
-  "thumb": "assets/characters/bases/buns/thumb-drawn.webp?v=1939de95",
+  "thumb": "assets/characters/bases/buns/thumb.webp?v=1939de95",
   "pronoun": "she",
   "colours": {
    "skin": "#956353",
