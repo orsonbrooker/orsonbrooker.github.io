@@ -196,7 +196,7 @@ Each kid is one file of plain numbers, `tools/art3d/kids/<id>.py`; `bake_kid.py`
 **A builder body's new art** (the ten drawn bodies share one face and build, and differ in their hair and
 what's on their head): the file is `kids/baked-<body>.py`, which starts from `kids/baked.py`'s numbers and
 sets its own `COLOURS` and `HAIR` (see `kids/baked-buzz.py`). Add `{"id": "baked-<body>", "name", "pronoun",
-"as": "<body>"}` to `assets/characters/baked.json`, then `bake.sh head` (with
+"baked": true, "as": "<body>"}` to `assets/characters/baked.json`, then `bake.sh head` (with
 `KID=baked-<body>`) until the head reads, `bake.sh all <work-dir> baked-<body>`, `bake.sh gear ...`, and add
 the body to each item's `ready` in `content/gear.json`. What `HAIR` leaves out the kid doesn't have: `part`,
 `locks`, `spikes`; `swell: 0` is a smooth shell, `wave: 0` a straight hairline, `half_under_cap` defaults to

@@ -15,7 +15,8 @@
   },
   "pronoun": "he",
   "as": "spiky",
-  "pixels": 3355404
+  "pixels": 3355404,
+  "baked": true
  },
  {
   "id": "baked-buzz",
@@ -32,7 +33,8 @@
    "jersey": "#d6e3e4",
    "team": "#48839b",
    "shoes": "#3b3d4a"
-  }
+  },
+  "baked": true
  },
  {
   "id": "baked-curly",
@@ -49,7 +51,8 @@
    "jersey": "#d6e3e4",
    "team": "#48839b",
    "shoes": "#3b3d4a"
-  }
+  },
+  "baked": true
  },
  {
   "id": "baked-ponytail",
@@ -66,7 +69,8 @@
    "jersey": "#d6e3e4",
    "team": "#48839b",
    "shoes": "#3b3d4a"
-  }
+  },
+  "baked": true
  },
  {
   "id": "baked-buns",
@@ -83,7 +87,8 @@
    "jersey": "#d6e3e4",
    "team": "#48839b",
    "shoes": "#3b3d4a"
-  }
+  },
+  "baked": true
  },
  {
   "id": "baked-headband",
@@ -100,7 +105,8 @@
    "jersey": "#d6e3e4",
    "team": "#48839b",
    "shoes": "#3b3d4a"
-  }
+  },
+  "baked": true
  },
  {
   "id": "baked-glasses",
@@ -117,7 +123,8 @@
    "jersey": "#d6e3e4",
    "team": "#48839b",
    "shoes": "#3b3d4a"
-  }
+  },
+  "baked": true
  },
  {
   "id": "baked-cap",
@@ -134,7 +141,8 @@
    "jersey": "#d6e3e4",
    "team": "#48839b",
    "shoes": "#3b3d4a"
-  }
+  },
+  "baked": true
  },
  {
   "id": "baked-mullet",
@@ -151,7 +159,8 @@
    "jersey": "#d6e3e4",
    "team": "#48839b",
    "shoes": "#3b3d4a"
-  }
+  },
+  "baked": true
  },
  {
   "id": "baked-braids",
@@ -168,6 +177,7 @@
    "jersey": "#d6e3e4",
    "team": "#48839b",
    "shoes": "#3b3d4a"
-  }
+  },
+  "baked": true
  }
 ]
