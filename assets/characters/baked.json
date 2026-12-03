@@ -2,9 +2,9 @@
  {
   "id": "baked",
   "name": "Baked",
-  "atlas": "assets/characters/baked/sprites.webp?v=56d604a3",
-  "meta": "assets/characters/baked/sprites.json?v=e682d07e",
-  "regions": "assets/characters/baked/regions.png?v=7682e43d",
+  "atlas": "assets/characters/baked/sprites.webp?v=1fc82c6e",
+  "meta": "assets/characters/baked/sprites.json?v=b3bff92d",
+  "regions": "assets/characters/baked/regions.png?v=33018d7d",
   "thumb": "assets/characters/baked/thumb.webp?v=b5cc2322",
   "colours": {
    "skin": "#e8ad8a",
@@ -23,10 +23,10 @@
   "name": "Buzz",
   "pronoun": "he",
   "as": "buzz",
-  "atlas": "assets/characters/baked-buzz/sprites.webp?v=e91ce348",
-  "meta": "assets/characters/baked-buzz/sprites.json?v=2845a284",
-  "regions": "assets/characters/baked-buzz/regions.png?v=2dfa6479",
-  "thumb": "assets/characters/baked-buzz/thumb.webp?v=110121f8",
+  "atlas": "assets/characters/baked-buzz/sprites.webp?v=7caa28d2",
+  "meta": "assets/characters/baked-buzz/sprites.json?v=956294b9",
+  "regions": "assets/characters/baked-buzz/regions.png?v=660dc7e5",
+  "thumb": "assets/characters/baked-buzz/thumb.webp?v=c4340e46",
   "colours": {
    "skin": "#c98f6f",
    "hair": "#7a5b50",
@@ -34,17 +34,18 @@
    "team": "#48839b",
    "shoes": "#3b3d4a"
   },
-  "baked": true
+  "baked": true,
+  "pixels": 3535012
  },
  {
   "id": "baked-curly",
   "name": "Curly",
   "as": "curly",
   "pronoun": "he",
-  "atlas": "assets/characters/baked-curly/sprites.webp?v=3e1a0f17",
-  "meta": "assets/characters/baked-curly/sprites.json?v=5294e44b",
-  "regions": "assets/characters/baked-curly/regions.png?v=66baaff8",
-  "thumb": "assets/characters/baked-curly/thumb.webp?v=96797758",
+  "atlas": "assets/characters/baked-curly/sprites.webp?v=5d1f4fd7",
+  "meta": "assets/characters/baked-curly/sprites.json?v=098f7c5f",
+  "regions": "assets/characters/baked-curly/regions.png?v=5e1fa5ff",
+  "thumb": "assets/characters/baked-curly/thumb.webp?v=e20b014a",
   "colours": {
    "skin": "#c2876d",
    "hair": "#7a4f41",
@@ -52,17 +53,18 @@
    "team": "#48839b",
    "shoes": "#3b3d4a"
   },
-  "baked": true
+  "baked": true,
+  "pixels": 3348434
  },
  {
   "id": "baked-ponytail",
   "name": "Ponytail",
   "as": "ponytail",
   "pronoun": "she",
-  "atlas": "assets/characters/baked-ponytail/sprites.webp?v=f3df6e01",
-  "meta": "assets/characters/baked-ponytail/sprites.json?v=48f3b261",
-  "regions": "assets/characters/baked-ponytail/regions.png?v=bf50ed40",
-  "thumb": "assets/characters/baked-ponytail/thumb.webp?v=17b14317",
+  "atlas": "assets/characters/baked-ponytail/sprites.webp?v=9682ef6c",
+  "meta": "assets/characters/baked-ponytail/sprites.json?v=85c3fa09",
+  "regions": "assets/characters/baked-ponytail/regions.png?v=3cd4d2e9",
+  "thumb": "assets/characters/baked-ponytail/thumb.webp?v=2a8b4f9f",
   "colours": {
    "skin": "#c08368",
    "hair": "#80574a",
@@ -70,17 +72,18 @@
    "team": "#48839b",
    "shoes": "#3b3d4a"
   },
-  "baked": true
+  "baked": true,
+  "pixels": 3340282
  },
  {
   "id": "baked-buns",
   "name": "Buns",
   "as": "buns",
   "pronoun": "she",
-  "atlas": "assets/characters/baked-buns/sprites.webp?v=df762d93",
-  "meta": "assets/characters/baked-buns/sprites.json?v=2aa42a55",
-  "regions": "assets/characters/baked-buns/regions.png?v=dd9c50ed",
-  "thumb": "assets/characters/baked-buns/thumb.webp?v=37f5e2a6",
+  "atlas": "assets/characters/baked-buns/sprites.webp?v=23c269c4",
+  "meta": "assets/characters/baked-buns/sprites.json?v=68253509",
+  "regions": "assets/characters/baked-buns/regions.png?v=8cfb0b3a",
+  "thumb": "assets/characters/baked-buns/thumb.webp?v=76393c40",
   "colours": {
    "skin": "#b47a63",
    "hair": "#54393a",
@@ -88,17 +91,18 @@
    "team": "#48839b",
    "shoes": "#3b3d4a"
   },
-  "baked": true
+  "baked": true,
+  "pixels": 3533280
  },
  {
   "id": "baked-headband",
   "name": "Headband",
   "as": "headband",
   "pronoun": "he",
-  "atlas": "assets/characters/baked-headband/sprites.webp?v=ede617e1",
-  "meta": "assets/characters/baked-headband/sprites.json?v=a6e64e26",
-  "regions": "assets/characters/baked-headband/regions.png?v=226809e3",
-  "thumb": "assets/characters/baked-headband/thumb.webp?v=22253385",
+  "atlas": "assets/characters/baked-headband/sprites.webp?v=18b91a83",
+  "meta": "assets/characters/baked-headband/sprites.json?v=8a37e63b",
+  "regions": "assets/characters/baked-headband/regions.png?v=8bda1aec",
+  "thumb": "assets/characters/baked-headband/thumb.webp?v=f693b890",
   "colours": {
    "skin": "#cd8d70",
    "hair": "#7d524b",
@@ -106,17 +110,18 @@
    "team": "#48839b",
    "shoes": "#3b3d4a"
   },
-  "baked": true
+  "baked": true,
+  "pixels": 3057418
  },
  {
   "id": "baked-glasses",
   "name": "Glasses",
   "as": "glasses",
   "pronoun": "he",
-  "atlas": "assets/characters/baked-glasses/sprites.webp?v=50e85e36",
-  "meta": "assets/characters/baked-glasses/sprites.json?v=bd67325e",
-  "regions": "assets/characters/baked-glasses/regions.png?v=9805f805",
-  "thumb": "assets/characters/baked-glasses/thumb.webp?v=c9bb87e0",
+  "atlas": "assets/characters/baked-glasses/sprites.webp?v=42344558",
+  "meta": "assets/characters/baked-glasses/sprites.json?v=f1c05780",
+  "regions": "assets/characters/baked-glasses/regions.png?v=a54d4bde",
+  "thumb": "assets/characters/baked-glasses/thumb.webp?v=46c423ac",
   "colours": {
    "skin": "#be8068",
    "hair": "#774d43",
@@ -124,17 +129,19 @@
    "team": "#48839b",
    "shoes": "#3b3d4a"
   },
-  "baked": true
+  "baked": true,
+  "retired": true,
+  "pixels": 3355404
  },
  {
   "id": "baked-cap",
   "name": "Cap",
   "as": "cap",
   "pronoun": "he",
-  "atlas": "assets/characters/baked-cap/sprites.webp?v=266f0043",
-  "meta": "assets/characters/baked-cap/sprites.json?v=be0ebaca",
-  "regions": "assets/characters/baked-cap/regions.png?v=7fdc2768",
-  "thumb": "assets/characters/baked-cap/thumb.webp?v=84ba2286",
+  "atlas": "assets/characters/baked-cap/sprites.webp?v=8a738d79",
+  "meta": "assets/characters/baked-cap/sprites.json?v=fa0578c0",
+  "regions": "assets/characters/baked-cap/regions.png?v=b7bef8eb",
+  "thumb": "assets/characters/baked-cap/thumb.webp?v=0294abea",
   "colours": {
    "skin": "#e0a183",
    "hair": "#8c6652",
@@ -142,17 +149,19 @@
    "team": "#48839b",
    "shoes": "#3b3d4a"
   },
-  "baked": true
+  "baked": true,
+  "retired": true,
+  "pixels": 3229776
  },
  {
   "id": "baked-mullet",
   "name": "Mullet",
   "as": "mullet",
   "pronoun": "he",
-  "atlas": "assets/characters/baked-mullet/sprites.webp?v=c3848985",
-  "meta": "assets/characters/baked-mullet/sprites.json?v=583b1432",
-  "regions": "assets/characters/baked-mullet/regions.png?v=457489e4",
-  "thumb": "assets/characters/baked-mullet/thumb.webp?v=6935b80e",
+  "atlas": "assets/characters/baked-mullet/sprites.webp?v=804248cd",
+  "meta": "assets/characters/baked-mullet/sprites.json?v=e20c7d08",
+  "regions": "assets/characters/baked-mullet/regions.png?v=607e40bd",
+  "thumb": "assets/characters/baked-mullet/thumb.webp?v=f3d6e2a3",
   "colours": {
    "skin": "#dfa083",
    "hair": "#94694f",
@@ -160,17 +169,18 @@
    "team": "#48839b",
    "shoes": "#3b3d4a"
   },
-  "baked": true
+  "baked": true,
+  "pixels": 3353363
  },
  {
   "id": "baked-braids",
   "name": "Braids",
   "as": "braids",
   "pronoun": "he",
-  "atlas": "assets/characters/baked-braids/sprites.webp?v=7ad7aa5a",
-  "meta": "assets/characters/baked-braids/sprites.json?v=11df43de",
-  "regions": "assets/characters/baked-braids/regions.png?v=4c70fa99",
-  "thumb": "assets/characters/baked-braids/thumb.webp?v=62476a67",
+  "atlas": "assets/characters/baked-braids/sprites.webp?v=ab2250c3",
+  "meta": "assets/characters/baked-braids/sprites.json?v=a2e42396",
+  "regions": "assets/characters/baked-braids/regions.png?v=83ec531b",
+  "thumb": "assets/characters/baked-braids/thumb.webp?v=c8789970",
   "colours": {
    "skin": "#b97f67",
    "hair": "#56403c",
@@ -178,6 +188,7 @@
    "team": "#48839b",
    "shoes": "#3b3d4a"
   },
-  "baked": true
+  "baked": true,
+  "pixels": 3355404
  }
 ]

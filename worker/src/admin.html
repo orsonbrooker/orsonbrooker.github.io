@@ -654,14 +654,14 @@
 			function paintPlayer(img, p) {
 				const ticket = (img.dataset.ticket = String(Number(img.dataset.ticket ?? 0) + 1));
 				kit()
-					.then(async ({ loadBase, recolor }) => {
+					.then(async ({ loadBase, recolor, standing = recolor }) => { // (`standing`: with the ball a baked kid's sheet leaves out)
 						const base = (await bases()).find((b) => b.id === p.base);
 						if (!base) throw new Error(`No body called ${p.base}`);
 						const loaded = await loadBase(base, `${SITE}/`);
 						const look = lookOf(p);
 						// Standing facing us (team name and number on the front), and dribbling away (number on the back).
-						const frames = [loaded.meta.frames.idle[0], (loaded.meta.frames["dribble-br"] ?? loaded.meta.frames.dribble)?.[0]].filter(Boolean); // (a baked kid has his own back view)
-						const sheets = frames.map((f) => recolor(loaded, look, f.slice(0, 4)));
+						const frames = [loaded.meta.frames.idle[0], loaded.meta.frames.spin?.at(-1) ?? loaded.meta.frames.dribble?.[0]].filter(Boolean); // (a baked kid has his own back view: the last of his spin)
+						const sheets = frames.map((f) => standing(loaded, look, f.slice(0, 4)));
 						const gap = 6;
 						// (a kid baked from 3D is small pixel art: drawn 3 times bigger with hard edges, so the page
 						// scaling it to fit doesn't blur it)

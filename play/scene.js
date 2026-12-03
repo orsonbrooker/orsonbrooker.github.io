@@ -553,6 +553,15 @@ function drawPlayer() {
     ctx.imageSmoothingEnabled = false;
     const fx = Math.round(m.a * p.x + m.e);
     const fy = Math.round(m.d * p.y + m.f);
+    // the ball in his hands (left out of his sheet): the game's own, so it's the ball they chose, or a bonus
+    // ball; behind him, so the fingers in front of it stay in front
+    const held = sheet.sprites.balls?.[`${sx},${sy}`];
+    if (held) {
+      const [cx, cy, r] = held;
+      const sprite = ballFrame(art.ballSprites[nextBallKind()] ?? art.ballSprites[NORMAL], (cy / r) * HELD_ROLL);
+      const d = (2 * r * n * BALL_PX) / (BALL_PX - 1); // (the sprite's ball is a pixel smaller than its square)
+      ctx.drawImage(sprite, fx + (ox + cx) * n - d / 2, fy + (oy + cy) * n - d / 2, d, d);
+    }
     ctx.drawImage(sheet.atlas, sx, sy, w, h, fx + ox * n, fy + oy * n, w * n, h * n);
     // His number and team name, drawn finer than the art (like the builder's players).
     const print = sheet.prints?.get(`${sx},${sy}`);

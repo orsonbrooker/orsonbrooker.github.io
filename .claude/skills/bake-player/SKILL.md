@@ -210,7 +210,29 @@ that changes), hands and shoes, the gear, the ball, and how a face is drawn (`st
 - **Hair that isn't a shell with locks** (a ponytail, buns, braids' ends, a mullet's long back, the tie that
   holds them) is `pieces` in `HAIR`: each a `tube` (from, to, radius at each end) or a `ball` (middle,
   half-sizes) in a `tone` (a hair tone, or a colour region such as `team` for a tie). `hat=False` hides a
-  piece under a hat (buns). See `kids/baked-ponytail.py`, `baked-buns.py`, `baked-mullet.py`.
+  piece under a hat (buns); `hat="only"` is there only under one (her buns worn low, so she's still her in a
+  cap). `flat=True` keeps a piece its own tone (without it, hair low at the back goes dark, which makes a
+  long tail or bob one dark block). Curls are `BUMPS(middle, half, rings, clear=, hat=False)` from
+  `kids/baked.py`: rings of balls all over. `row` in `HAIR` widens the line of shade beside each clump
+  (cornrows). See `kids/baked-ponytail.py`, `baked-buns.py`, `baked-mullet.py`, `baked-curly.py`.
+- **A kid drawn before is the reference:** match the old body's outline first (how wide and tall the hair is
+  against the head, what hangs below the jaw), then what he wears in white (`WEARS` in `sock`). Put the old
+  thumbs (`assets/characters/bases/<id>/thumb.webp`) beside `look` renders.
+- **Telling kids apart** (they share a skeleton, so a cap makes them look alike unless they differ): each has
+  a build (`TORSO, LIMBS = BUILD(TORSO, LIMBS, shoulders=, waist=, hips=, depth=, arms=, legs=, neck=)`), a
+  jaw (`FACE_ROWS = FACE_ROWS_OF({**JAW, ...})`) and a face (`LOOK = dict(lashes=, ears="covered", brow="thin"|"flat",
+  eye="small", mouth="small"|"wide", freckles=, blush=)`, drawn by `stamp_face` in `bake_toon.py`). Under
+  about 8% a build doesn't show at this size. Don't change `SIZE` (how tall): where the ball leaves his hands
+  comes from his sheet. `bake.sh look <dir>` with `KID=` shows a build in a few seconds.
+- **The ball in his hands isn't in his sheet.** `pack` cuts the baked ball out of every frame and lists where
+  it goes (`balls` in `sprites.json`: frame "x,y" -> middle and radius); the game (`drawPlayer` in
+  `play/scene.js`) and the builder draw their own ball there, behind him, so it's the ball they chose in the
+  shop or a bonus ball, and his fingers stay in front. Still pictures use `standing()` in `players/recolor.js`,
+  which puts a plain ball in. Check sheets and GIFs still show the baked ball.
+- **Plain glasses are drawn, not modelled** (`STAMPED` in `bake_toon.py`): rims a pixel wide round each eye,
+  a bridge and an arm to the ear. `pack` makes their gear layer from the kid's own frames.
+- **A body that gear now covers** (Glasses, Cap) is `"retired": true` in `baked.json`: off the builder's wall,
+  still drawn for a player who has it.
 - **Something a body always wears** (Headband's band, Glasses' glasses, Cap's backwards cap) is `WEARS` in
   the kid's file: `{item: (material, material)}`, the same models as gear but in the body's own colours, so
   it's part of his sheet. Leave that body out of `ready` for gear in the same place (no hat on Cap).

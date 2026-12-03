@@ -107,8 +107,9 @@ FACE_INK = {"K": ("eye", 1.6, 0), "I": ("eye", 3.8, 0), "W": ("white", 3.4, 0), 
 
 
 class Kid:
-    def __init__(self, src, colours=None):
+    def __init__(self, src, colours=None, stamps=None):
         self.src = src
+        self.stamps = stamps  # (drawn-on gear to add to what he was baked with: {item: material})
         self.meta = {}
         for f in sorted(os.listdir(src)):
             if f.startswith("frames-") and f.endswith(".json"):
@@ -198,11 +199,11 @@ class Kid:
                 cache[key] = self.ramps[key[0]](key[1])
             rgba[y, x] = (*cache[key], 255)
             region[y, x] = self.mats[owner[y, x]][1]
-        self.stamp_face(name, rgba, region, mat, part, line)
+        self.stamp_face(name, rgba, region, mat, part, line, owner)
         self._cache[name] = (rgba, region, owner)
         return self._cache[name]
 
-    def stamp_face(self, name, rgba, region, mat, part, line):
+    def stamp_face(self, name, rgba, region, mat, part, line, owner):
         """Draws his face, only on the skin of his head (so a hand, the ball or his hair in front of it
         still covers it). Features keep whole-pixel places from the point between his eyes, so they don't
         shimmer against each other as he moves."""
@@ -234,8 +235,12 @@ class Kid:
                 rgba[y, x] = (*self.ramps[ids[m]](shade), 255)
                 region[y, x] = reg
 
-        # As Orson's first drawing has them: eyes two wide and three tall, dark with a glint at the upper left;
-        # a thick brow right over each; a speck of shade for his nose; a short mouth in a darker skin tone.
+        # What's his own about his face (LOOK in his file): lashes, brow ("thin", "flat"), eye ("small"),
+        # mouth ("small", "wide"), freckles, blush. Without it, as Orson's first drawing has them: eyes two wide
+        # and three tall, dark with a glint at the upper left; a thick brow right over each; a speck of shade
+        # for his nose; a short mouth in a darker skin tone.
+        look_of = self.meta.get("look") or {}
+        eyes = []  # (each eye drawn: its pixels across, its row, the way out from his nose, how far it faces us)
         for side in "LR":
             x, y, to = place("eye" + side)
             if to < 0.08:
@@ -262,18 +267,38 @@ class Kid:
             # eye is on the side his nose points and the white behind it. Face on, the white is the glint at the left.
             if abs(steady["yaw"]) > 10 and (turned < 0) == (look[1][0] == "W"):
                 look = tuple(r[::-1] for r in look)
-            for row in (-1, 0, 1):
+            if look_of.get("eye") == "small":
+                look = look[:2]
+            for row in range(len(look)):
                 for i, px in enumerate(xs):
-                    dot(px, y + row, look[row + 1][i])
+                    dot(px, y + row - 1, look[row][i])
+            eyes.append((xs, y, out, to))
+            outer = xs[-1] + 1 if out > 0 else xs[0] - 1
+            if look_of.get("lashes") and len(xs) > 1:
+                dot(outer, y - 1, "K")  # her lid runs a pixel past the corner of her eye
+            if look_of.get("freckles") and to > 0.5:
+                dot(xs[0], y + 3, "n")
+                dot(xs[-1], y + 4, "n")
+            if look_of.get("blush") and to > 0.5:
+                dot(outer - out, y + 3, "c")
+                dot(outer - 2 * out, y + 3, "c")
             # his brow: a stroke over the eye and a little past its outer end, thicker in the middle so it arches
             brow = [xs[0] - 1, *xs] if len(xs) > 1 and out < 0 else [*xs, xs[-1] + 1] if len(xs) > 1 else xs
+            style = look_of.get("brow")
+            if style == "thin":
+                brow = xs  # a fine one, no wider than the eye, a pixel higher
+                for px in brow:
+                    dot(px, y - 4, "B")
+                continue
             for px in brow:
                 dot(px, y - 3, "B")
-            for px in (brow[1:-1] if len(brow) > 2 else []):
+            for px in (brow[1:-1] if len(brow) > 2 and style != "flat" else []):
                 dot(px, y - 4, "B")
         for side in "LR":
             x, y, to = place("ear" + side)
             fwd = 1 if feats["nose"][0] > feats["ear" + side][0] else -1  # the way to his face
+            if look_of.get("ears") == "covered" and to > 0.25:
+                continue  # (his hair hangs over them)
             if to > 0.5:
                 # side on, his whole ear as his drawing has it: an oval of skin with a dark rim all round and the fold inside
                 ear = (".EE.", "ESSE", "EfSE", "EfSE", "ESSE", ".EE.")
@@ -298,10 +323,17 @@ class Kid:
             dot(x, y, "n")
         # his mouth: a line with its left corner turned up a touch, and the shade of his lower lip under it
         x, y, to = place("mouth")
-        if to > 0.4:
-            for q in (x - 1, x, x + 1, x + 2):
+        mouth = look_of.get("mouth")
+        if to > 0.4 and mouth == "small":
+            dot(x, y, "M")
+            dot(x + 1, y, "M")
+            dot(x, y + 1, "c")
+        elif to > 0.4:
+            for q in ((x - 2, x - 1, x, x + 1, x + 2) if mouth == "wide" else (x - 1, x, x + 1, x + 2)):
                 dot(q, y, "M")
-            dot(x - 2, y - 1, "M")
+            dot(x - 2 - (mouth == "wide"), y - 1, "M")
+            if mouth == "wide":
+                dot(x + 3, y - 1, "M")
             dot(x, y + 1, "c")
             dot(x + 1, y + 1, "c")
         elif to > 0.1:
@@ -311,6 +343,40 @@ class Kid:
         elif to > -0.3:
             for i in (1, 2):
                 dot(x - turned * i, y, "M")  # side on: the line of his lips
+        # Glasses, drawn (too fine to model): a round frame about each eye, a bridge between, an arm back to his
+        # ear. In the item's own material, so the gear layer finds them and the game tints them.
+        frames_of = {**(self.meta.get("stamps") or {}), **(self.stamps or {})}.get("glasses")
+        if frames_of and eyes:
+            g = ids[frames_of]
+            ink = self.ramps[g](2.2)
+
+            def rim(px, py):
+                if 0 <= py < H and 0 <= px < W and mat[py, px] in (ids["skin"], *hair) and part[py, px] in (2, 8):
+                    rgba[py, px] = (*ink, 255)
+                    region[py, px] = self.mats[g][1]
+                    owner[py, px] = g
+
+            for xs, ey, out, to in eyes:
+                x0, x1 = xs[0] - 1, xs[-1] + 1
+                if len(xs) == 1:
+                    x0, x1 = xs[0] - 1, xs[0] + 1
+                for px in range(x0 + 1, x1):
+                    rim(px, ey - 2)
+                    rim(px, ey + 2)
+                for py in (ey - 1, ey, ey + 1):
+                    rim(x0, py)
+                    rim(x1, py)
+                # the arm, from the frame's outer side back to his ear (when that ear shows)
+                side = "L" if (feats["eyeL"][0] > feats["nose"][0]) == (out > 0) else "R"
+                ex, _ey, eto = place("ear" + side)
+                if eto > 0.25:
+                    edge = x1 if out > 0 else x0
+                    for px in range(min(edge, ex) + 1, max(edge, ex)):
+                        rim(px, ey - 1)
+            if len(eyes) == 2:
+                (a, ya, _o, _t), (b, _yb, _o2, _t2) = sorted(eyes, key=lambda e: e[0][0])
+                for px in range(a[-1] + 2, b[0] - 1):
+                    rim(px, ya - 1)  # the bridge
 
 
 def tidy(mat):
@@ -494,6 +560,8 @@ def gear_layer(kid, worn, placed, out, item, cid):
 
 
 TWO_COLOURS = {"beanie", "socks", "hightops", "sleeve", "goggles"}
+HELD_BALL = 16  # the ball in his hands, in art pixels across: PIXEL_BALL in play/scene.js, the size the game draws it for a pixel sheet
+STAMPED = {"glasses"}  # gear drawn by stamp_face rather than baked on him: its layer needs no bake of its own
 FACE_SIDE = 42  # his picture for pickers, in art pixels: his head (hair to chin) fills about 0.63 of it, as a drawn body's does
 
 
@@ -503,12 +571,15 @@ def pack(src, out, cid="baked", *gear):
     packed with room for it."""
     os.makedirs(out, exist_ok=True)
     kid = Kid(src)
-    worn = {g.split("=")[0]: Kid(g.split("=")[1]) for g in gear}
+    # (an item that's drawn on his face, not modelled, comes from his own frames with it stamped on: STAMPED)
+    worn = {i: Kid(d, stamps={i: "gear1"} if i in STAMPED else None) for i, d in (g.split("=") for g in gear) if i not in (kid.meta.get("stamps") or {})}
     placed = {}
     fx, fy = kid.meta["foot"]
     frames, cells, faces, x, y, rowh, wide = {}, [], {}, 0, 0, 0, 0
     shorts_id = next((i for i, (n, _r, _c) in kid.mats.items() if n == "shorts"), -1)
     MAX_W = 2040  # (under 2048 with room for padding) rows no wider than this, so the sheet suits every phone
+    ball_ids = [i for i, (n, _r, _c) in kid.mats.items() if n in ("ball", "line")]
+    balls = {}  # where the ball he holds goes in each frame that has one: "x,y" of the frame in the sheet -> [middle x, y from the frame's corner, radius]
     for move, info in kid.meta["moves"].items():
         for d in kid.meta["dirs"]:
             if f"{move}-{d}-0" not in kid.meta["frames"]:
@@ -516,7 +587,16 @@ def pack(src, out, cid="baked", *gear):
             frames[f"{move}-{d}"] = []
             for f in range(info["n"]):
                 rgba, region, owner = kid.frame(f"{move}-{d}-{f}")
+                at = kid.meta["frames"][f"{move}-{d}-{f}"].get("ball")
+                if at:
+                    # The ball in his hands is left out of his sheet: the game draws its own there, behind him
+                    # (the ball they chose in the shop, or a bonus ball), through the hole it leaves.
+                    gone = np.isin(owner, ball_ids)
+                    rgba, region = rgba.copy(), region.copy()
+                    rgba[gone], region[gone] = 0, 0
                 l, t, r, b = Image.fromarray(rgba).getbbox()
+                if at:
+                    balls[f"{x if x + r - l <= MAX_W else 0},{y if x + r - l <= MAX_W else y + rowh + 1}"] = [round(at[0] - l, 2), round(at[1] - t, 2), HELD_BALL / 2]
                 for w in worn.values():  # (room for what he wears: a cap's brim reaches past his hair)
                     wl, wt, wr, wb = Image.fromarray(w.frame(f"{move}-{d}-{f}")[0]).getbbox()
                     l, t, r, b = min(l, wl), min(t, wt), max(r, wr), max(b, wb)
@@ -571,7 +651,7 @@ def pack(src, out, cid="baked", *gear):
         # moves drawn at more than one frame for each of the game's: it shows that many in the time of one (play/players.js)
         "steps": {m: i["step"] for m, i in kid.meta["moves"].items() if i.get("step", 1) > 1 and not i["loop"]},
         "releaseOffset": offsets["fl"], "releaseOffsets": offsets,
-        "regions": {n: hexrgb(colours[n]) for n in names.values()}, "colours": colours, "shortsMap": True, "faces": faces,
+        "regions": {n: hexrgb(colours[n]) for n in names.values()}, "colours": colours, "shortsMap": True, "faces": faces, "balls": balls,
         "regionsFile": f"assets/characters/{cid}/regions.png?v={stamp('regions.png')}",
     }
     # His face for pickers (players/recolor.js thumbnail): a square of his card's frame, [x, y, side] from the

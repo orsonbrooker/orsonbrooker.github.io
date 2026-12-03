@@ -36,6 +36,7 @@ elif [ "$what" = gear ]; then
   done
   worn=
   for d in "$W"/moves-*; do [ -f "$d/frames-moves.json" ] && worn="$worn ${d##*/moves-}=$d"; done
+  worn="$worn glasses=$W/moves"  # (drawn on, not baked: from his own frames)
   toon pack "$W/moves" "$R/assets/characters/$id" "$id" $worn
 elif [ "$what" = bake ]; then
   # Blender's part only, for baking several kids at once: his moves, and again in each item. Then `pack`.
@@ -51,6 +52,7 @@ elif [ "$what" = pack ]; then
   id=${3:-baked}
   worn=
   for d in "$W"/moves-*; do [ -f "$d/frames-moves.json" ] && worn="$worn ${d##*/moves-}=$d"; done
+  worn="$worn glasses=$W/moves"  # (drawn on, not baked: from his own frames)
   toon check "$W/moves" "$W/check"
   toon gifs "$W/moves" "$W/gifs"
   toon pack "$W/moves" "$R/assets/characters/$id" "$id" $worn

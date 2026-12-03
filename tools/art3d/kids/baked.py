@@ -45,6 +45,36 @@ def _face_rows(j):
 
 
 FACE_ROWS = _face_rows(JAW)
+FACE_ROWS_OF = _face_rows  # (for a kid with a jaw of their own: FACE_ROWS = FACE_ROWS_OF({**JAW, ...}))
+
+
+def BUILD(torso, limbs, shoulders=1.0, waist=1.0, hips=1.0, depth=1.0, arms=1.0, legs=1.0, neck=1.0):
+    """This body in another build: how wide the shoulders (from the chest up), waist and hips are, how deep the
+    chest is, how thick the arms, legs and neck are, each against the shared kid's. The joints don't move."""
+    wide = lambda z: shoulders if z >= 45 else waist if z >= 33 else hips
+    t = [(z, w * (wide(z) if z < 54 else 1), d * depth, m) for z, w, d, m in torso]
+    k = {"neck": neck, "shoulder": arms, "upper_arm": arms, "lower_arm": arms, "shorts_leg": hips, "upper_leg": legs, "lower_leg": legs, "sock": legs}
+    scale = lambda v, by: tuple(round(x * by, 2) for x in v) if isinstance(v, tuple) else round(v * by, 2)
+    return t, {n: scale(v, k[n]) for n, v in limbs.items()}
+
+
+def BUMPS(middle, half, rings, clear=None, tones=("hair", "hairlight", "hair", "hairshade"), **more):
+    """Round bumps all over a head of hair, for curls: rings down from the top, (how far down in radians, how
+    many, how big, how far out against the hair's half-sizes). `clear`: no bump in front of the face below
+    this height."""
+    import math
+    out = []
+    for r, (down, count, size, reach) in enumerate(rings):
+        for i in range(count):
+            a = 2 * math.pi * (i + 0.5 * (r % 2)) / count
+            d = (math.sin(down) * math.cos(a), math.sin(down) * math.sin(a), math.cos(down))
+            c = tuple(round(m + h * reach * x, 2) for m, h, x in zip(middle, half, d))
+            if clear and c[1] < -3 and c[2] - size < clear:
+                continue
+            out.append(dict(ball=(c, (size, size, size)), tone=tones[(i + r) % len(tones)], **more))
+    return out
+
+
 EAR = ((9.9, 2.6, 67.4), (1.2, 2.0, 2.6))  # his left one; the right is mirrored
 NOSE = ((0, -10.7, 65.0), (1.2, 1.6, 1.3))  # a small one, for his profile
 FACE = (0, -10.3, 67.6)  # the point between his eyes

@@ -5,6 +5,7 @@
   "cap": { "slot": "head", "name": "Cap", "colours": ["jersey", "team"], "hides": "hair", "ready": ["spiky", "buzz", "curly", "ponytail", "buns", "glasses", "mullet", "braids"] },
   "backcap": { "slot": "head", "name": "Cap, backwards", "colours": ["jersey", "team"], "hides": "hair", "ready": ["spiky", "buzz", "curly", "ponytail", "buns", "glasses", "mullet", "braids"] },
   "beanie": { "slot": "head", "name": "Beanie", "colours": ["jersey", "team"], "hides": "hair", "ready": ["spiky", "buzz", "curly", "ponytail", "buns", "glasses", "mullet", "braids"] },
+  "glasses": { "slot": "face", "name": "Glasses", "colours": ["team"], "ready": ["spiky", "buzz", "curly", "ponytail", "buns", "headband", "cap", "mullet", "braids"] },
   "shades": { "slot": "face", "name": "Sunglasses", "colours": ["team"], "ready": ["spiky", "buzz", "curly", "ponytail", "buns", "headband", "cap", "mullet", "braids"] },
   "goggles": { "slot": "face", "name": "Sports goggles", "colours": ["jersey", "team"], "ready": ["spiky", "buzz", "curly", "ponytail", "buns", "headband", "cap", "mullet", "braids"] },
   "paint": { "slot": "face", "name": "Face paint", "colours": ["team"] },

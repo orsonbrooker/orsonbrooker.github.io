@@ -321,6 +321,43 @@ function* keptForSteps(loadedBase, W, H) {
 // builder's preview, recoloured again and again (see keptFor); only for the whole sheet. recolorSliced is
 // the same a slice at a time (players/slices.js), for a whole sheet without freezing the page.
 export const recolor = (loadedBase, colours, rect, opts) => runNow(recolorSteps(loadedBase, colours, rect, opts));
+
+// A plain ball `d` pixels across, as pixel art: for a still picture of a kid whose sheet leaves the ball in his
+// hands to the game (a kid baked from 3D, `balls` in his sprites.json). The game and the builder draw their own.
+const plainBalls = new Map();
+function plainBall(d) {
+  if (plainBalls.has(d)) return plainBalls.get(d);
+  const c = document.createElement("canvas");
+  c.width = c.height = d;
+  const g = c.getContext("2d");
+  const r = d / 2;
+  for (let y = 0; y < d; y++)
+    for (let x = 0; x < d; x++) {
+      const dx = x + 0.5 - r, dy = y + 0.5 - r, far = Math.hypot(dx, dy);
+      if (far > r) continue;
+      const seam = Math.abs(dx - dy * 0.25) < 0.6 || Math.abs(dy + dx * 0.25) < 0.6 || Math.abs(Math.hypot(dx + r * 1.15, dy) - r * 0.95) < 0.55 || Math.abs(Math.hypot(dx - r * 1.15, dy) - r * 0.95) < 0.55;
+      g.fillStyle = far > r - 1 ? "#3a1a10" : seam ? "#5b2a12" : dx + dy > r * 0.55 ? "#b5501d" : dx + dy < -r * 0.7 ? "#f39a55" : "#de6d2b";
+      g.fillRect(x, y, 1, 1);
+    }
+  plainBalls.set(d, c);
+  return c;
+}
+
+/** One frame of a body (`rect`: [x, y, w, h] in its sheet) in a player's colours, as a picture that stands on its
+ * own: with a plain ball in his hands where his sheet leaves the ball out. */
+export function standing(loadedBase, colours, rect) {
+  const art = recolor(loadedBase, colours, rect);
+  const held = loadedBase.meta.balls?.[`${rect[0]},${rect[1]}`];
+  if (!held) return art;
+  const [cx, cy, r] = held;
+  const c = document.createElement("canvas");
+  c.width = art.width;
+  c.height = art.height;
+  const g = c.getContext("2d");
+  g.drawImage(plainBall(Math.round(2 * r)), Math.round(cx - r), Math.round(cy - r)); // behind him, as the game draws it
+  g.drawImage(art, 0, 0);
+  return c;
+}
 export const recolorSliced = (loadedBase, colours, rect, opts = {}) => runSliced(recolorSteps(loadedBase, colours, rect, opts), opts.wanted);
 function* recolorSteps(loadedBase, colours, rect, { keep = false } = {}) {
   const full = [0, 0, loadedBase.atlasImg.width, loadedBase.atlasImg.height];

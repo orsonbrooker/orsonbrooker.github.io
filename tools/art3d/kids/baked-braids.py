@@ -8,6 +8,11 @@ globals().update({k: v for k, v in runpy.run_path(os.path.join(os.path.dirname(o
 
 COLOURS = {**COLOURS, "skin": "#b97f67", "hair": "#56403c", "hairdark": "#352825", "hairlight": "#674d48", "hairshade": "#473431"}  # noqa: F821
 
+# His own build and face: solid, a rounder jaw; rosy cheeks and a small mouth.
+TORSO, LIMBS = BUILD(TORSO, LIMBS, shoulders=1.06, waist=1.08, hips=1.04, depth=1.04, arms=1.1, legs=1.1)  # noqa: F821
+FACE_ROWS = FACE_ROWS_OF({**JAW, "round": 3.4, "chin": 58.8})  # noqa: F821
+LOOK = dict(blush=True, mouth="small")
+
 # His hair: close rows of braids running straight back from his forehead (the lines of shade between them),
 # gathered in a tie at the back of his neck, their short ends hanging below it.
 HAIR = dict(
@@ -17,7 +22,8 @@ HAIR = dict(
     swirl=0,
     swell=0,
     wave=0,
-    clumps=9,
+    clumps=10,
+    row=0.42,  # (each row of braid, and the dark line of scalp beside it)
     halo=(0.6, 2.2),
     line=dict(base=66.0, forehead=9.8, ears=6.0, nape=4.5),
     lag=0,

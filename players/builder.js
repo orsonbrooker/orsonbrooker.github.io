@@ -1530,7 +1530,9 @@ async function setup() {
   fillIcons();
   bases = await loadBases();
   // Start from the link's look, if any, otherwise the first body.
-  const start = bases.find((b) => b.id === params.get("base")) ?? bases[0];
+  const start = bases.find((b) => b.id === params.get("base")) ?? bases.find((b) => !b.retired);
+  // (a body that's now gear on any kid, like Cap, isn't on the wall: only a player who already has it sees it)
+  bases = bases.filter((b) => !b.retired || b === start);
   for (const part of [...LOOK, "shoes"]) colours[part] = hexParam(part) ?? start.colours[part];
 
   // A link with a kit of its own wears it as a team of yours (saved only if you change it).

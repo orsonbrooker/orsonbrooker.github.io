@@ -8,6 +8,11 @@ globals().update({k: v for k, v in runpy.run_path(os.path.join(os.path.dirname(o
 
 COLOURS = {**COLOURS, "skin": "#c08368", "hair": "#80574a", "hairdark": "#4f362e", "hairlight": "#9a6859", "hairshade": "#69473d"}  # noqa: F821
 
+# Her own build and face: narrower shoulders and waist, slim arms, a finer chin; lashes, fine brows, a small mouth.
+TORSO, LIMBS = BUILD(TORSO, LIMBS, shoulders=0.87, waist=0.84, hips=0.97, depth=0.93, arms=0.78, legs=0.88, neck=0.85)  # noqa: F821
+FACE_ROWS = FACE_ROWS_OF({**JAW, "width": 9.0, "chin_round": 0.3, "chin": 58.6})  # noqa: F821
+LOOK = dict(lashes=True, brow="thin", mouth="small")
+
 # Her hair: smooth and close, all of it running back to a tie high on the back of her head; from the tie a
 # long tail, thick at the top and thinning to a point.
 HAIR = dict(
@@ -20,13 +25,13 @@ HAIR = dict(
     wave=0.5,
     clumps=14,
     halo=(0.9, 2.0),
-    line=dict(base=65.5, forehead=10.2, slant=0.05, ears=5.5, nape=4.5),
+    line=dict(base=65.5, forehead=8.6, slant=0.3, ears=5.5, nape=4.5),  # (the fringe sweeps low across to her left)
     lag=1,
     pieces=[
-        dict(ball=((0, 12.7, 80.6), (2.6, 1.7, 2.6)), tone="team"),  # the tie
-        dict(tube=((0, 13.6, 81.2), (0, 17.6, 79.0), 3.0, 3.5)),
-        dict(tube=((0, 17.6, 79.0), (0, 19.6, 71.5), 3.5, 3.4), tone="hairlight"),
-        dict(tube=((0, 19.6, 71.5), (0, 19.0, 63.0), 3.4, 2.7)),
-        dict(tube=((0, 19.0, 63.0), (0, 17.6, 55.5), 2.7, 0.8), tone="hairshade"),
+        dict(ball=((0, 13.2, 79.4), (2.8, 1.7, 2.8)), tone="team"),  # the tie
+        dict(tube=((0, 14.2, 79.2), (0, 18.4, 77.6), 3.2, 4.6), flat=True),
+        dict(tube=((0, 18.4, 77.6), (0, 20.6, 70.5), 4.6, 4.6), tone="hairlight", flat=True),
+        dict(tube=((0, 20.6, 70.5), (0, 20.2, 61.0), 4.6, 3.8), flat=True),
+        dict(tube=((0, 20.2, 61.0), (0, 18.4, 52.0), 3.8, 1.0), tone="hairshade", flat=True),
     ],
 )

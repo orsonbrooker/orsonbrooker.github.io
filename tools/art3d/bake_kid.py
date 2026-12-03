@@ -328,7 +328,7 @@ JITTER = HAIR.get("jitter", 1)  # how uneven the locks are (1: as first made; 0:
 def band(p):
     s, far = strand(hair_dir(p))
     across = (s / (2 * math.pi) * CLUMPS) % 1  # where across its clump
-    if far > 0.3 and across < 0.13:
+    if far > 0.3 and across < HAIR.get("row", 0.13):  # (`row`: how much of each clump is the line of shade beside it)
         return hair_tone(p, "hairshade")
     return hair_tone(p, "hairlight" if HALO[0] < far < HALO[1] and 0.4 < across < 0.8 else "hair")  # (the light is a streak down the middle of each clump)
 
@@ -447,10 +447,10 @@ if HEAD3D and not CAP:
 
 # Pieces: whatever else his hair has, shape by shape from his file: a ponytail, buns, braids, the long back of a
 # mullet, the tie that holds them. Each is a `tube` (from, to, radius at each end) or a `ball` (middle, half-sizes)
-# in a `tone` (a hair tone, or a colour region for a tie). `hat=False`: a hat hides it.
+# in a `tone` (a hair tone, or a colour region for a tie). `hat=False`: a hat hides it; `hat="only"`: it's there only under a hat.
 for piece in HAIR.get("pieces", ()) if HEAD3D else ():
-    if CAP and not piece.get("hat", True):
-        continue
+    if (CAP and not piece.get("hat", True)) or (piece.get("hat") == "only" and not CAP):
+        continue  # (`hat="only"`: what shows instead under a hat, like buns worn low)
     tone = piece.get("tone", "hair")
     paint = (lambda p, tone=tone: hair_tone(p, tone)) if tone.startswith("hair") and not piece.get("flat") else tone
     shape = capsule(*piece["tube"], seg=12, hemi=3) if "tube" in piece else ellipsoid(*piece["ball"], seg=16, rings=8)
@@ -546,8 +546,9 @@ for item, (m1, m2) in WORN.items():
         cap_b.add(ellipsoid((0, 1.0, 90.6), (2.7, 2.7, 2.5), seg=12, rings=6), m2, "cap", "head")
     if item == "headband":
         # A sweatband round his head, over his hair: across his forehead above the brows, level round the back.
-        z0, z1 = 75.2, 78.4
-        cap_b.add(loft([(z, *head_round(z, 1.6)) for z in (z0, (z0 + z1) / 2, z1)], seg=40), m1, "cap", "head")
+        # (a kid who always wears one can have his own: BAND = (bottom, top, how far off his hair) in his file)
+        z0, z1, off = KID.get("BAND", (75.2, 78.4, 1.6)) if item in WEARS else (75.2, 78.4, 1.6)
+        cap_b.add(loft([(z, *head_round(z, off)) for z in (z0, (z0 + z1) / 2, z1)], seg=40), m1, "cap", "head")
     if item in ("glasses", "shades", "goggles"):
         # Glasses: two round rims in front of his eyes, a bridge, and arms back to his ears. Sunglasses have dark
         # lenses filling the rims; goggles are one wide band with a strap round his head.
@@ -557,12 +558,12 @@ for item, (m1, m2) in WORN.items():
             n = 10
             ring = [c + Vector((r * math.cos(2 * math.pi * k / n), 0, r * 0.92 * math.sin(2 * math.pi * k / n))) for k in range(n)]
             if item == "glasses":
-                for k in range(n):
-                    cap_b.add(capsule(ring[k], ring[(k + 1) % n], 0.62, 0.62, seg=6, hemi=2), m1, "cap", "head")
+                continue  # (plain glasses are too fine to model at this size: bake_toon.py draws them on his face, STAMPS below)
             else:
                 cap_b.add(ellipsoid(c + Vector((0, 0.2, 0)), (r + 0.5, 0.7, r * 0.92 + 0.4), seg=14, rings=6), m1 if item == "shades" else m2, "cap", "head")
             cap_b.add(capsule((6.8 * sx, ey + 0.4, ez + 0.6), (10.6 * sx, 1.5, ez + 1.0), 0.5, 0.5, seg=6, hemi=2), m1, "cap", "head")  # the arm
-        cap_b.add(capsule((-1.6, ey, ez + 0.5), (1.6, ey, ez + 0.5), 0.5, 0.5, seg=6, hemi=2), m1, "cap", "head")  # the bridge
+        if item != "glasses":
+            cap_b.add(capsule((-1.6, ey, ez + 0.5), (1.6, ey, ez + 0.5), 0.5, 0.5, seg=6, hemi=2), m1, "cap", "head")  # the bridge
         if item == "goggles":
             cap_b.add(loft([(z, *head_round(z, 0.7)) for z in (ez - 0.4, ez + 0.6, ez + 1.6)], seg=40), lambda p, m1=m1: m1, "cap", "head")  # the strap
 cap = cap_b.make("cap")
@@ -1166,7 +1167,9 @@ def shoot(name, pose, facing, tilt=None):
 
 rig.scale = (SIZE, SIZE, SIZE)
 meta = {"kid": KID_ID, "frame": [FW, FH], "foot": list(FOOT), "ss": SS, "mats": {n: [MAT_ID[n], MATS[n][0], MATS[n][1]] for n in MATS}, "parts": PARTS,
-        "depth_px": [(d - CAM_DIST) / U for d in DEPTH], "dirs": DIRS, "frames": {}, "moves": {}}
+        "depth_px": [(d - CAM_DIST) / U for d in DEPTH], "dirs": DIRS, "frames": {}, "moves": {},
+        # what bake_toon.py draws on his face: his own look (LOOK in his file), and anything worn that's drawn, not modelled: {item: its material}
+        "look": KID.get("LOOK") or {}, "stamps": {i: m[0] for i, m in WORN.items() if i == "glasses"}}
 if WHAT in ("rigtest", "all"):
     for name, pose in TESTS.items():
         for d, facing in ((d, DIRS[d]) for d in TEST_DIRS):

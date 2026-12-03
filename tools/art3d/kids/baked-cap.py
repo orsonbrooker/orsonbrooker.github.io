@@ -8,7 +8,7 @@ globals().update({k: v for k, v in runpy.run_path(os.path.join(os.path.dirname(o
 
 COLOURS = {**COLOURS, "skin": "#e0a183", "hair": "#8c6652", "hairdark": "#573f33", "hairlight": "#a87a62", "hairshade": "#735443"}  # noqa: F821
 
-WEARS = {"backcap": ("jersey", "jersey")}  # part of him, in his jersey's colour
+WEARS = {"backcap": ("sock", "sock")}  # part of him: white, as he was first drawn
 
 # His hair: short, most of it under his cap; a bit of fringe shows in the cap's opening and the rest below its rim.
 HAIR = dict(

@@ -10,6 +10,11 @@ globals().update({k: v for k, v in runpy.run_path(os.path.join(os.path.dirname(o
 
 COLOURS = {**COLOURS, "skin": "#c98f6f", "hair": "#7a5b50", "hairdark": "#4f3a35", "hairlight": "#8d6c5f", "hairshade": "#644a42"}  # noqa: F821
 
+# His own build and face: stocky, a square jaw, flat brows and a wide grin.
+TORSO, LIMBS = BUILD(TORSO, LIMBS, shoulders=1.12, waist=1.14, hips=1.08, depth=1.1, arms=1.2, legs=1.15, neck=1.15)  # noqa: F821
+FACE_ROWS = FACE_ROWS_OF({**JAW, "width": 9.5, "round": 3.7, "chin": 58.5})  # noqa: F821
+LOOK = dict(brow="flat", mouth="wide")
+
 # His hair: cropped close all over, so it's his skull's shape a little bigger, with a high square hairline
 # and nothing standing off it.
 HAIR = dict(
