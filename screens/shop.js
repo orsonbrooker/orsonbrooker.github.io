@@ -1,10 +1,13 @@
-// The shop: ball styles bought with coins earned by playing, and a pairing code to bring them to
-// another device. Opens over whichever screen is showing and goes back to it, like help.
+// The shop: ball styles and gear (behind its flag) bought with coins earned by playing, and a pairing code to
+// bring them to another device. Opens over whichever screen is showing and goes back to it, like help.
 
 import { BALL_FRAMES, BALL_PX, makeBallFrames } from "../engine/draw.js";
-import { buyBall, hasProgress, joinWithCode, onProgress, owns, pairCode, progress, refreshProgress, useBall } from "../progress.js";
+import { flagOn } from "../flags.js";
+import { GEAR, itemArt, loadGear, madeFor } from "../players/gear.js";
+import { loadBase, loadBases, recolor } from "../players/recolor.js";
+import { buyBall, buyGear, hasProgress, joinWithCode, onProgress, owns, pairCode, progress, refreshProgress, useBall } from "../progress.js";
 import { $, backToGame, openScreen, screens, showScreen, stage } from "../screens/base.js";
-import { BALL_STYLES } from "../shared/shop.js";
+import { BALL_STYLES, GEAR_PRICES } from "../shared/shop.js";
 import { confirmDialog } from "../ui/confirm.js";
 import { icon } from "../ui/icons.js";
 
@@ -60,6 +63,73 @@ function render() {
       return card;
     }),
   );
+  renderGear();
+}
+
+// ---------- Gear: what players made in the builder can wear (kids baked from 3D), behind its flag ----------
+
+// Each item is shown on one of the builder's kids, in that kid's own colours. Loaded when the shop first
+// opens with gear out: the kid's sheet and every item's layer.
+let gearShown = null; // a promise of [{ id, art }]
+function gearCards() {
+  gearShown ??= (async () => {
+    const entry = (await loadBases()).find((b) => b.baked && !b.retired);
+    if (!entry) return [];
+    const [base, made] = await Promise.all([loadBase(entry), madeFor(entry.id)]);
+    const ids = Object.keys(GEAR_PRICES).filter((id) => made[GEAR[id]?.slot]?.includes(id));
+    const layers = await Promise.all(ids.map((id) => loadGear(entry.id, [id]).then((l) => l[0])));
+    const colours = base.colours ?? {};
+    return layers.filter(Boolean).map((layer) => ({ id: layer.id, art: itemArt(layer, colours, 96, (rect) => recolor(base, colours, rect), base.meta) }));
+  })().catch(() => ((gearShown = null), []));
+  return gearShown;
+}
+
+async function renderGear() {
+  const on = flagOn("gear") && flagOn("baked");
+  if (!on) return ($("shop-gear").hidden = true);
+  const items = await gearCards();
+  $("shop-gear").hidden = !items.length;
+  $("gear-styles").replaceChildren(
+    ...items.map(({ id, art }) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "ball-card gear-card";
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 96;
+      canvas.getContext("2d").drawImage(art, 0, 0);
+      const name = Object.assign(document.createElement("strong"), { textContent: GEAR[id].name });
+      const tag = document.createElement("em");
+      if (owns(id)) tag.textContent = "Yours";
+      else {
+        tag.innerHTML = icon("coins");
+        tag.append(String(GEAR_PRICES[id]));
+        tag.classList.add("price");
+        if (GEAR_PRICES[id] > progress.coins) card.classList.add("locked");
+      }
+      card.append(canvas, name, tag);
+      card.addEventListener("click", () => pickGear(id));
+      return card;
+    }),
+  );
+}
+
+async function pickGear(id) {
+  if (busy) return;
+  const name = GEAR[id].name, price = GEAR_PRICES[id];
+  say("");
+  if (owns(id)) return say(`${name}: yours! Put it on in the player builder.`);
+  if (price > progress.coins) return say(`You need ${coinText(price - progress.coins)} more for ${name}. Keep shooting!`);
+  const yes = await confirmDialog(`Get ${name}?`, { yes: `Buy for ${price}`, no: "Not now", yesIcon: "coins", detail: `You have ${coinText(progress.coins)}.` });
+  if (!yes) return;
+  busy = true;
+  try {
+    await buyGear(id);
+    say(`${name}: yours! Put it on in the player builder.`);
+  } catch (err) {
+    say(err.message);
+  } finally {
+    busy = false;
+  }
 }
 
 let busy = false;

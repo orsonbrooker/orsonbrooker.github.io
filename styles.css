@@ -3941,3 +3941,15 @@ body:has(.panel-screen:not([hidden])) .corner {
 #mode-screen .mode-card strong {
   line-height: 1.25;
 }
+
+/* The shop's gear: a kid wearing each item, under the balls. */
+.shop-title {
+  margin: 18px 0 4px;
+  font-size: 12px;
+  text-align: left;
+}
+
+.gear-card canvas {
+  width: 64px;
+  height: 64px;
+}

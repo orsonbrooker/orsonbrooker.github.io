@@ -595,6 +595,7 @@ const FAKE_IDEAS = `(() => {
 })();`;
 const click = (sel) => `document.querySelector(${JSON.stringify(sel)})?.click();`;
 
+const SETTLE = `await new Promise((r) => setTimeout(r, 3000));`; // (gear's pictures load after the screen opens)
 // Each screen: its page and how to get to it (what a kid would tap first; the check itself is all keys).
 const KEY_SCREENS = {
   home: { path: "/" },
@@ -604,6 +605,9 @@ const KEY_SCREENS = {
   "builder-team": { path: "/players/", steps: [click("#tab-team")] },
   "builder-team-editor": { path: "/players/", steps: [click("#tab-team"), click(".make-team")] },
   "builder-gear": { path: "/players/", steps: [click("#tab-gear")] },
+  // with gear out (its flag): the kids baked from 3D wear it, and it's sold here and in the game's shop
+  "builder-gear-on": { path: "/players/?flags=baked,gear", steps: [click("#tab-gear"), SETTLE] },
+  "shop-gear": { path: "/games/shootaround/?flags=baked,gear", steps: [click("#shop-button"), SETTLE] },
   // Done, with a team picked so it opens its sheet
   "builder-done": { path: "/players/", steps: [click("#tab-team"), click(".team-pick"), click("#tab-character")] },
   "choose-player": { path: "/games/shootaround/", keys: [" ", "Enter"] },

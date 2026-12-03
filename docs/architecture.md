@@ -798,7 +798,7 @@ flowchart LR
   `?gear=cap` tries one. Ten items are modelled, each once for every kid: cap, backwards cap, beanie, headband,
   sunglasses, goggles, wristbands, an arm sleeve, long socks, high-tops. Gear is bought with coins
   like a ball style (`GEAR_PRICES` in `shared/shop.js`; the Worker's `/api/progress/buy` checks the price and
-  the `gear` flag): tapping an item they don't have tries it on, with Buy or Cancel. Bought once, it's theirs
+  the `gear` flag): tapping an item they don't have tries it on, with Buy or Cancel. The game's shop (`screens/shop.js`) sells the same gear under its balls while the `gear` and `baked` flags are on, shown on one of the builder's kids; it's put on in the builder. Bought once, it's theirs
   for every player they make, and only bought gear is saved with a player (on their device and in their save).
 - **Moves:** idle, turn, dribble, run, gather, jump, release, recover, start, in 8 directions. The game uses
   the extra moves when a sheet has them (`canJog()`, `hasMove()` in `play/players.js`). The jump, release,
