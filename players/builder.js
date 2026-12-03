@@ -416,8 +416,10 @@ async function paintWear() {
   if (token !== wearToken) return; // a newer paint started
   const slots = SLOTS.filter(([id]) => made[id]?.length);
   box.hidden = !slots.length;
+  if (!slots.some(([id]) => id === wearSlot)) wearSlot = slots[0]?.[0] ?? wearSlot;
+  // (the shoes' colour sits with the shoes; with no gear to wear it's all there is here)
+  $("shoe-colours").hidden = slots.length > 0 && wearSlot !== "shoes";
   if (!slots.length) return;
-  if (!slots.some(([id]) => id === wearSlot)) wearSlot = slots[0][0];
   $("wear-slots").replaceChildren(
     ...slots.map(([id, name]) => {
       const b = button({ className: "slot-chip", role: "tab", ariaSelected: String(id === wearSlot) }, name);
@@ -1070,7 +1072,8 @@ async function paintNow() {
   const cols = { ...colours };
   const wanted = () => current === body && !paintAgain;
   // (a kid baked from 3D wears his gear before he's coloured, as in the game: players/built.js)
-  const gearKey = JSON.stringify([cols.jersey, cols.team]);
+  // (re-done when a colour his gear takes changes: the jersey and team for a cap, the shoes for high-tops)
+  const gearKey = JSON.stringify([...new Set(worn.flatMap((layer) => layer.info.colours))].sort().map((part) => cols[part]));
   if (body.baked && worn.length && !(patched?.base === body && patched.worn === worn && patched.key === gearKey))
     patched = { base: body, worn, key: gearKey, body: await runSliced(patchGearSteps(body, worn, { ...body.colours, ...cols }), wanted) };
   const dressed = body.baked && worn.length ? patched.body : body;

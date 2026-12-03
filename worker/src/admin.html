@@ -642,8 +642,13 @@
 			// Until it's drawn the plain body shows; if it can't be drawn, the picture says so.
 			let recolorKit;
 			const kit = () => (recolorKit ??= import(`${SITE}/players/recolor.js`));
+			// (With the baked flag on, every body is its kid baked from 3D, as in the game and the builder.)
 			let basesList;
-			const bases = () => (basesList ??= kit().then(({ loadBases }) => loadBases(`${SITE}/`)));
+			const bases = () =>
+				(basesList ??= kit().then(({ loadBases, useBakedKid }) => {
+					useBakedKid(flags.find((f) => f.key === "baked")?.on === true);
+					return loadBases(`${SITE}/`);
+				}));
 			// The colours exactly as the game reads a builder player (play/players.js).
 			const lookOf = (p) => ({ skin: p.skin, hair: p.hair, jersey: p.jersey, team: p.team, shorts: p.shorts, shoes: p.shoes, number: p.number ?? "", teamName: p.team_name ?? "KINGS" });
 			function paintPlayer(img, p) {
@@ -655,16 +660,20 @@
 						const loaded = await loadBase(base, `${SITE}/`);
 						const look = lookOf(p);
 						// Standing facing us (team name and number on the front), and dribbling away (number on the back).
-						const frames = [loaded.meta.frames.idle[0], loaded.meta.frames.dribble?.[0]].filter(Boolean);
+						const frames = [loaded.meta.frames.idle[0], (loaded.meta.frames["dribble-br"] ?? loaded.meta.frames.dribble)?.[0]].filter(Boolean); // (a baked kid has his own back view)
 						const sheets = frames.map((f) => recolor(loaded, look, f.slice(0, 4)));
 						const gap = 6;
+						// (a kid baked from 3D is small pixel art: drawn 3 times bigger with hard edges, so the page
+						// scaling it to fit doesn't blur it)
+						const k = base.baked ? 3 : 1;
 						const c = document.createElement("canvas");
-						c.width = sheets.reduce((w, s) => w + s.width, 0) + gap * (sheets.length - 1);
-						c.height = Math.max(...sheets.map((s) => s.height));
+						c.width = (sheets.reduce((w, s) => w + s.width, 0) + gap * (sheets.length - 1)) * k;
+						c.height = Math.max(...sheets.map((s) => s.height)) * k;
 						const g = c.getContext("2d");
+						g.imageSmoothingEnabled = false;
 						let x = 0;
 						for (const s of sheets) {
-							g.drawImage(s, x, c.height - s.height);
+							g.drawImage(s, x * k, c.height - s.height * k, s.width * k, s.height * k);
 							x += s.width + gap;
 						}
 						// Only the latest change shows, if the editor redraws quickly.
@@ -1229,6 +1238,7 @@
 								localStorage.removeItem("orson-flags");
 							} catch {}
 							toast(`${f.name} is ${f.on ? "off" : "on"}.${!f.on && f.idea_id ? " Its idea is done." : ""}`);
+							if (f.key === "baked") basesList = undefined; // players are drawn on the other bodies now
 							await load();
 						} catch (err) {
 							toast(err.message);

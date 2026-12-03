@@ -41,8 +41,8 @@ let basesList;
 export const BAKED_LIST = "assets/characters/baked.json";
 let bakedKid = false;
 /** Spiky (Orson's body) is the kid baked from 3D (tools/art3d/): the baked flag, shared/flags.js. Call before loadBases. */
-export function useBakedKid() {
-  bakedKid = true;
+export function useBakedKid(on = true) {
+  bakedKid = on;
   basesList = null;
 }
 
