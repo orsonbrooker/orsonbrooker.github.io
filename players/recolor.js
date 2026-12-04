@@ -52,7 +52,7 @@ export function loadBases(root = "/") {
     // (a baked kid is a body's new art, `as` in his entry: he takes that body's place)
     .then(([list, baked = []]) => list.map((b) => {
       const art = baked.find((a) => a.as === b.id);
-      return art ? { ...art, id: b.id, name: b.name, as: undefined } : b;
+      return art ? { ...art, id: b.id, name: art.bodyName ?? b.name, as: undefined } : b; // (`bodyName`: the body's name once it's this kid, where the drawn one's no longer fits: Headband is Wavy, his band is gear)
     }));
   return basesList;
 }

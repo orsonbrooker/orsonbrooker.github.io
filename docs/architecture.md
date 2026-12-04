@@ -549,8 +549,8 @@ the ones switched on or off, and which idea each delivers. A flag with no row is
 
 The flags now:
 - `threepoint` (the 3-point contest) and `freeplay` (Free play): their cards, tabs and help.
-- `gear` (what kids baked from 3D wear: caps, a beanie, a headband, sunglasses, goggles, wristbands, a sleeve,
-  long socks and high-tops; only shows with `baked`).
+- `gear` (what kids baked from 3D wear: caps, a beanie, a headband, glasses, goggles, face paint, wristbands, a sleeve,
+  long socks, high-tops, flame shoes, jersey prints and a hoodie; only shows with `baked`).
 - `orsonvideo` (Orson from video, with turning, jogging between shots and picking the dribble back up): off,
   `loadRoster()` in `play/players.js` gives him `assets/sprites.webp`, his earlier art.
 - `baked` (the kids baked from our own 3D model, `tools/art3d/`): Orson is drawn as one (`loadRoster()` gives Orson
@@ -782,11 +782,12 @@ flowchart LR
   `assets/characters/baked.json`, their own list, with `as: "<body>"`; read only with the flag on); Orson is drawn as the first,
   `baked`, who is also Spiky. They share a skeleton and every move, and differ in their colours, their
   hair (`pieces` for a ponytail, buns, braids' ends, a mullet's back), their build and jaw (`BUILD` and
-  `FACE_ROWS_OF` in `kids/baked.py`), their face (`LOOK`: lashes, brows, mouth, freckles, blush) and what three
-  of them always wear (`WEARS`: a headband, glasses, a backwards cap). Glasses and Cap are `retired` in
+  `FACE_ROWS_OF` in `kids/baked.py`), their face (`LOOK`: lashes, brows, mouth, freckles, blush) and what two
+  of them always wear (`WEARS`: glasses, a backwards cap; the body drawn as Headband is baked as Wavy, a boy
+  with long hair, and his headband is gear). Glasses and Cap are `retired` in
   `baked.json`: glasses and caps are gear any kid can wear, so those two bodies aren't on the builder's wall
   (a player who already has one still sees it). Plain glasses are drawn on the face by `stamp_face`
-  (`STAMPED` in `bake_toon.py`), not modelled, so their gear layer needs no bake of its own. Without the flag every body is its hand-drawn sheet and
+  (`STAMPED` in `bake_toon.py`), not modelled, and so is face paint, so their gear layers need no bake of their own. Without the flag every body is its hand-drawn sheet and
   Orson his sheet from video.
 - **The sheet** is true pixel art (`meta.pixel`, 5 court pixels to an art pixel), small enough that it needs
   no smaller copies for phones. Its region map marks skin, hair, jersey, team and shoes in red and his shorts
@@ -797,8 +798,10 @@ flowchart LR
   item and only what changes is kept (the item's pixels, the body pixels it hides, and bits of him that look
   different under it). `patchGearSteps` in `players/gear.js` puts worn items into his sheet and region map
   before he's recoloured. Picked in the builder's Gear tab (only items `ready` for that kid; the `gear` flag);
-  `?debug&gear=cap` tries one (only in test mode: anywhere else a link would be gear for free). Ten items are modelled, each once for every kid: cap, backwards cap, beanie, headband,
-  sunglasses, goggles, wristbands, an arm sleeve, long socks, high-tops. Gear is bought with coins
+  `?debug&gear=cap` tries one (only in test mode: anywhere else a link would be gear for free). Fourteen items are modelled, each once for every kid: cap, backwards cap, beanie, headband,
+  sunglasses, goggles, wristbands, an arm sleeve, long socks, high-tops, flame shoes, a hoodie and two jersey
+  prints (stripes beside his number, a lightning bolt on each side of him: his number keeps his chest and back,
+  since it prints only on jersey pixels; the hoodie covers it). Glasses and face paint are drawn on his face. Gear is bought with coins
   like a ball style (`GEAR_PRICES` in `shared/shop.js`; the Worker's `/api/progress/buy` checks the price and
   the `gear` flag): tapping an item they don't have tries it on, with Buy or Cancel. The game's shop (`screens/shop.js`) sells the same gear under its balls while the `gear` and `baked` flags are on, shown on one of the builder's kids; it's put on in the builder. Bought once, it's theirs
   for every player they make, and only bought gear is saved with a player (on their device and in their save).

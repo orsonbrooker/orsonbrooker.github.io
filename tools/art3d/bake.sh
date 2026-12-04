@@ -9,7 +9,7 @@
 #                                                                  every frame (art pixels; below 0 they pass through it)
 #   sh tools/art3d/bake.sh gear <work-dir> [character id] [items]  after `all`: bakes him again in each item (default cap; any of
 #                                                                  cap backcap beanie headband shades goggles wrist sleeve socks
-#                                                                  hightops) and packs every item baked so far as a gear layer
+#                                                                  hightops flames stripes bolt hoodie; glasses and paint are drawn) and packs every item baked so far as a gear layer
 #                                                                  over his sheet (assets/characters/gear/<item>/<id>.*)
 #   sh tools/art3d/bake.sh bake <work-dir> <character id> [items]  Blender's part of `all` and `gear` only (several kids can bake
 #                                                                  at once); then `pack <work-dir> <character id>`, one kid at a time
@@ -36,7 +36,7 @@ elif [ "$what" = gear ]; then
   done
   worn=
   for d in "$W"/moves-*; do [ -f "$d/frames-moves.json" ] && worn="$worn ${d##*/moves-}=$d"; done
-  worn="$worn glasses=$W/moves"  # (drawn on, not baked: from his own frames)
+  worn="$worn glasses=$W/moves paint=$W/moves"  # (drawn on, not baked: from his own frames)
   toon pack "$W/moves" "$R/assets/characters/$id" "$id" $worn
 elif [ "$what" = bake ]; then
   # Blender's part only, for baking several kids at once: his moves, and again in each item. Then `pack`.
@@ -52,7 +52,7 @@ elif [ "$what" = pack ]; then
   id=${3:-baked}
   worn=
   for d in "$W"/moves-*; do [ -f "$d/frames-moves.json" ] && worn="$worn ${d##*/moves-}=$d"; done
-  worn="$worn glasses=$W/moves"  # (drawn on, not baked: from his own frames)
+  worn="$worn glasses=$W/moves paint=$W/moves"  # (drawn on, not baked: from his own frames)
   toon check "$W/moves" "$W/check"
   toon gifs "$W/moves" "$W/gifs"
   toon pack "$W/moves" "$R/assets/characters/$id" "$id" $worn

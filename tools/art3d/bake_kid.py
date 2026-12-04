@@ -65,7 +65,7 @@ MATS = {
 }
 MATS = {n: (region, colour or KID["COLOURS"][n]) for n, (region, colour) in MATS.items()}  # (the kid's own colours come from his file)
 MAT_ID = {n: i + 1 for i, n in enumerate(MATS)}
-PARTS = {"torso": 1, "head": 2, "armR": 3, "armL": 4, "legR": 5, "legL": 6, "ball": 7, "cap": 9, "hair": 8, "brim": 10}
+PARTS = {"torso": 1, "head": 2, "armR": 3, "armL": 4, "legR": 5, "legL": 6, "ball": 7, "cap": 9, "hair": 8, "brim": 10, "hood": 11}
 
 scene = bpy.context.scene
 for o in list(bpy.data.objects):
@@ -124,12 +124,12 @@ def ellipsoid(c, half, seg=18, rings=9, rot=None, keep=None):
     return verts, faces
 
 
-def loft(rows, seg=40):
+def loft(rows, seg=40, per=1):
     """A body of stacked ovals: rows of (z, half-width, half-depth, y), with a ring every art pixel
-    between them so clothes can be painted on with clean edges."""
+    between them (`per` rings a pixel) so clothes can be painted on with clean edges."""
     fine = []
     for a, b in zip(rows, rows[1:]):
-        n = max(1, round(b[0] - a[0]))
+        n = max(1, round((b[0] - a[0]) * per))
         fine += [tuple(x + (y - x) * i / n for x, y in zip(a, b)) for i in range(n)]
     rows = fine + [rows[-1]]
     ring = lambda z, rx, ry, y: [Vector((rx * math.cos(2 * math.pi * i / seg), y + ry * math.sin(2 * math.pi * i / seg), z)) for i in range(seg)]
@@ -240,6 +240,54 @@ def torso_paint(p):
 
 kid = Build()
 kid.add(loft(KID["TORSO"]), torso_paint, "torso", torso_weights)
+
+
+def over_torso(out, low=33.6, high=56.0, top=None, seg=40, per=1):
+    """A shell `out` art pixels off his torso between two heights (a print on his jersey, a hoodie over it)."""
+    rows = sorted(KID["TORSO"])
+    at = lambda z: next(tuple(x + (y - x) * (z - a[0]) / (b[0] - a[0]) for x, y in zip(a, b)) for a, b in zip(rows, rows[1:]) if a[0] <= z <= b[0])
+    cut = [at(low)] + [r for r in rows if low < r[0] < high] + [at(high)]
+    return loft([(z, w + out, d + out, m) for z, w, d, m in cut] + ([top] if top else []), seg=seg, per=per)
+
+
+def flank(p):
+    """Where a point of his jersey lies round his body, in degrees: 0 at his side, 90 the middle of his chest, -90 of his back."""
+    return math.degrees(math.atan2(-p.y / 6.3, abs(p.x) / 10.0))
+
+
+def stripes_at(p):
+    """Two stripes: one down each side of his chest and of his back, hem to shoulder, clear of his number."""
+    return 25 < abs(flank(p)) < 45 and not scoop(p, 1.3)
+
+
+# A lightning bolt down each side of his jersey, under his arm (his number has his chest and back): two slanted
+# strokes, the lower one starting back from where the upper ends and running to a point. (flank degrees, height)
+BOLT = [((34, 50.4), (-14, 42.4), 11.5, 11.5), ((22, 45.0), (-24, 34.2), 12.5, 1.5)]
+
+
+def bolt_at(p):
+    u, z = flank(p), p.z
+    for (u0, z0), (u1, z1), w0, w1 in BOLT:
+        t = (z0 - z) / (z0 - z1)
+        if 0 <= t <= 1 and abs(u - (u0 + (u1 - u0) * t)) < (w0 + (w1 - w0) * t):
+            return True
+    return False
+
+
+# Jersey prints: a thin, finely cut shell just over his jersey, only where the print is, so his body is the same mesh
+# with or without it.
+for item, (m1, m2) in WORN.items():
+    if item in ("stripes", "bolt"):
+        v, f = over_torso(0.3, 33.7, 54.0, seg=160, per=3)
+        on = stripes_at if item == "stripes" else bolt_at
+        mid = lambda face: sum((v[i] for i in face), Vector()) / len(face)
+        kid.add((v, [face for face in f if len(face) == 4 and on(mid(face))]), m1, "torso", torso_weights)
+    if item == "hoodie":
+        # A hoodie over his singlet: its body from his neck down past his waistband (a band of the second colour at
+        # the hem, two drawstrings), and the hood lying behind his neck. The sleeves are with his arms, below.
+        kid.add(over_torso(0.9, 31.6, 54.3, top=(56.4, 4.7, 4.5, 0.9)),
+                lambda p, m1=m1, m2=m2: m2 if p.z < 33.3 or (p.y < 0 and abs(abs(p.x) - 1.7) < 0.75 and 48.0 < p.z < 53.6) else m1, "torso", torso_weights)
+        kid.add(ellipsoid((0, 6.4, 54.6), (7.0, 3.5, 4.4)), lambda p, m1=m1, m2=m2: m2 if p.z > 57.3 and p.y < 7.2 else m1, "hood", "spine_03")
 kid.add(capsule((0, 1.4, 54), (0, 3.2, 63), LIMBS["neck"], LIMBS["neck"]), "skin", "torso", "neck")  # set back under his head, so his chin and jaw stand clear of it
 # The head, from the kid's file: a skull, a face of stacked ovals, ears and a nose. The face itself (eyes, brows,
 # mouth) is too small to model: bake_toon.py stamps a drawn one at FACE, a point between his eyes.
@@ -495,6 +543,19 @@ for side, s in (("L", 1), ("R", -1)):
             kid.add(ellipsoid((ankle.x, -3.4, 3.7), (4.45, 7.75, 3.6)), m1, leg, f"foot.{side}")
             kid.add(ellipsoid((ankle.x, 0.6, 5.3), (4.05, 4.15, 3.6)), m1, leg, f"foot.{side}")
             kid.add(capsule((ankle.x, 0.7, 4.6), (ankle.x, 0.9, 10.4), 4.3, 3.7, flat_b=True), lambda p: m2 if 8.0 < p.z < 9.6 else m1, leg, f"lower_leg.{side}")
+        if item == "flames":  # the whole shoe in the item's colour, with flames of the second licking back from the toe
+            def flame(p, m1=m1, m2=m2):
+                d = p.y + 11.15  # how far back from the tip of the toe
+                lick = 1 - ((d - 2.6) / 3.7) % 1 if d > 2.6 else 1  # each tongue: tall at its front, sloping away behind
+                return m2 if p.z < 2.3 + 5.0 * lick * max(0.45, 1 - d / 15) else m1
+            kid.add(ellipsoid((ankle.x, -3.4, 3.7), (4.45, 7.75, 3.6), seg=36, rings=18), flame, leg, f"foot.{side}")
+            kid.add(ellipsoid((ankle.x, 0.6, 5.3), (4.05, 4.15, 3.6), seg=24, rings=12), flame, leg, f"foot.{side}")
+        if item == "hoodie":  # its sleeves: shoulder to wrist, a little fatter than his arm, a cuff of the second colour
+            kid.add(ellipsoid(sh, tuple(r + 0.8 for r in LIMBS["shoulder"])), m1, arm, f"upper_arm.{side}")
+            c = capsule(sh, el, LIMBS["upper_arm"][0] + 0.8, LIMBS["upper_arm"][1] + 0.8)
+            kid.add(c, m1, arm, twist(f"upper_arm.{side}")(c[2]))
+            kid.add(capsule(el, el.lerp(wr, 0.92), LIMBS["lower_arm"][0] + 0.8, LIMBS["lower_arm"][1] + 0.9, flat_b=True),
+                    lambda p, m1=m1, m2=m2, el=el, wr=wr: m2 if (p - el).dot(wr - el) / (wr - el).length_squared > 0.74 else m1, arm, f"lower_arm.{side}")
 body = kid.make("kid")
 
 # What he wears on his head: its own small model on the head bone, in two materials (gear1 and gear2 for an item of
@@ -1169,7 +1230,7 @@ rig.scale = (SIZE, SIZE, SIZE)
 meta = {"kid": KID_ID, "frame": [FW, FH], "foot": list(FOOT), "ss": SS, "mats": {n: [MAT_ID[n], MATS[n][0], MATS[n][1]] for n in MATS}, "parts": PARTS,
         "depth_px": [(d - CAM_DIST) / U for d in DEPTH], "dirs": DIRS, "frames": {}, "moves": {},
         # what bake_toon.py draws on his face: his own look (LOOK in his file), and anything worn that's drawn, not modelled: {item: its material}
-        "look": KID.get("LOOK") or {}, "stamps": {i: m[0] for i, m in WORN.items() if i == "glasses"}}
+        "look": KID.get("LOOK") or {}, "stamps": {i: m[0] for i, m in WORN.items() if i in ("glasses", "paint")}}
 if WHAT in ("rigtest", "all"):
     for name, pose in TESTS.items():
         for d, facing in ((d, DIRS[d]) for d in TEST_DIRS):
