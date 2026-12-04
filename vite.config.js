@@ -17,6 +17,7 @@ const PAGES = {
   playersOld: "players/index.html", // the builder's old address: sends them on
   ideas: "ideas/index.html",
   lab: "lab/index.html",
+  robotCheck: "robot-check/index.html", // the iOS app's robot check, shown in a frame there
   notFound: "404.html",
 };
 

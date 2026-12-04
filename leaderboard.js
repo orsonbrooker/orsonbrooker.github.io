@@ -8,7 +8,7 @@
 import { say } from "./ui/form.js";
 import { icon } from "./ui/icons.js";
 import { confirmDialog } from "./ui/confirm.js";
-import { API } from "./api.js";
+import { API, IN_APP, SITE } from "./api.js";
 import { offline } from "./offline.js";
 import { lowWins } from "./shared/rules.js";
 import { keptTeams, refreshTeams, teamStanding } from "./players/community.js";
@@ -72,6 +72,7 @@ export function loadTurnstile() {
     config = fetch(`${API}/config`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("offline"))));
     config.catch(() => (config = undefined));
   }
+  if (!turnstileLoading && IN_APP) turnstileLoading = Promise.resolve(appCheck);
   if (!turnstileLoading) {
     turnstileLoading = new Promise((resolve, reject) => {
       const s = Object.assign(document.createElement("script"), { src: "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", async: true });
@@ -83,6 +84,37 @@ export function loadTurnstile() {
   }
   return Promise.all([config, turnstileLoading]).then(([cfg, turnstile]) => ({ turnstile, sitekey: cfg.turnstileSiteKey }));
 }
+// In the iOS app the check can't run on the game's own page (it comes from inside the app, which the check
+// doesn't take as this site), so it runs on a page of the live site in a frame (robot-check/), which tells
+// the game what happened. This stands in for the check's own script: the same render, reset and remove.
+const frames = new Map(); // a frame, or the element it was put in -> { frame, heard }
+const appCheck = {
+  render(into, opts) {
+    const q = new URLSearchParams({ theme: opts.theme ?? "auto", appearance: opts.appearance ?? "always" });
+    const frame = Object.assign(document.createElement("iframe"), { src: `${SITE}/robot-check/?${q}`, title: "Robot check", width: 300, height: 65 });
+    frame.style.border = "0";
+    const calls = { passed: "callback", expired: "expired-callback", error: "error-callback", timeout: "timeout-callback", interactive: "before-interactive-callback" };
+    const heard = (e) => {
+      if (e.origin !== SITE || e.source !== frame.contentWindow) return;
+      opts[calls[e.data?.robotCheck]]?.(e.data.token);
+    };
+    addEventListener("message", heard);
+    into.append(frame);
+    frames.set(frame, { frame, heard }).set(into, { frame, heard });
+    return frame;
+  },
+  reset(at) {
+    frames.get(at)?.frame.contentWindow?.postMessage({ robotCheck: "reset" }, SITE);
+  },
+  remove(at) {
+    const found = frames.get(at);
+    if (!found) return;
+    removeEventListener("message", found.heard);
+    for (const [key, value] of frames) if (value === found) frames.delete(key);
+    found.frame.remove();
+  },
+};
+
 function robotCheck(into) {
   return loadTurnstile().then(
     ({ turnstile, sitekey }) =>

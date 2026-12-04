@@ -136,8 +136,10 @@ python3 tools/dev/copy_live_db.py                     # optional: real ideas, pl
   `tools/app/prepare.mjs`, making `dist-app/`, which opens on the game), then `npx cap sync ios`, then build
   in Xcode (`npx cap open ios`) or `xcodebuild` for a simulator. In the app, pages come from
   `capacitor://localhost` and talk to the live API (`api.js`); the Worker allows that origin. Haptics are
-  `haptics.js`. The robot check (Turnstile) inside the app is untested: sending a score or a player from
-  the app may need App Attest instead.
+  `haptics.js`. The robot check (Turnstile) doesn't pass on the app's own pages, so the app
+  shows the live site's `/robot-check/` in a frame and is told the result (`appCheck` in `leaderboard.js`). That
+  page must be allowed in a frame (the zone sets `X-Frame-Options: SAMEORIGIN` on everything). Untested on a
+  phone until that's live.
 - **Test mode:** add `?debug` to the game URL: shows the rim and lines, exposes `window.game`, and scores
   can't be sent. `await window.game.setCourt("gym-low-gravity")` (or `"gym-windy"`) tries a test court
   from `content/courts.js`.

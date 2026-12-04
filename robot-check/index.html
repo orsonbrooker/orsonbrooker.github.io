@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Robot check</title>
+    <!-- The robot check for the iOS app. The app's own pages come from inside the app, which the check doesn't
+         take as this site, so the app shows this page in a frame and is told when the check is passed (check.js). -->
+    <meta name="robots" content="noindex" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+        overflow: hidden;
+      }
+    </style>
+    <script type="module" src="./check.js"></script>
+  </head>
+  <body>
+    <div id="check"></div>
+  </body>
+</html>
