@@ -63,8 +63,8 @@ flowchart LR
   sites are never touched (so feature flags, `/api/flags`, always come from the server, or the copy
   `flags.js` kept). After the title screen the game asks it to keep every player's and builder body's
   sheets, at the size this device draws them, and the announcer's and sounds' clips, so any player can be
-  chosen offline. Only what's out is kept ahead: the lists already follow the flags (Orson's old art until
-  `orsonvideo`, the baked kid only with `baked`), and gear is only fetched when worn. A score from an offline game says
+  chosen offline. Only what's out is kept ahead: the lists already follow the flags (the baked kid only
+  with `baked`), and gear is only fetched when worn. A score from an offline game says
   "Scores need the internet." instead of sending.
 
 ```mermaid
@@ -527,7 +527,7 @@ the ones switched on or off, and which idea each delivers. A flag with no row is
   (`GET` and `POST /api/admin/flags`, behind Access and the token check like every admin change). Each idea
   on the Ideas section has the same link from its side.
 - **Ideas:** a flag can be linked to the idea it delivers (optional: many ideas won't map to one flag, and
-  flags like `orsonvideo` don't come from an idea). While the flag is off, `GET /api/ideas` marks the idea
+  flags like `baked` don't come from an idea). While the flag is off, `GET /api/ideas` marks the idea
   `coming_soon` and the board shows "Coming soon" (never the flag's name). Switching the flag on marks the
   idea done and sets its `done_at` if it has none, so there's no separate step; a hidden idea stays hidden.
 - **Public:** `GET /api/flags` answers `{ flags: { key: true/false } }`, edge-cached like the boards (a change
@@ -551,17 +551,15 @@ The flags now:
 - `threepoint` (the 3-point contest) and `freeplay` (Free play): their cards, tabs and help.
 - `gear` (what kids baked from 3D wear: caps, a beanie, a headband, glasses, goggles, face paint, wristbands, a sleeve,
   long socks, high-tops, flame shoes, jersey prints and a hoodie; only shows with `baked`).
-- `orsonvideo` (Orson from video, with turning, jogging between shots and picking the dribble back up): off,
-  `loadRoster()` in `play/players.js` gives him `assets/sprites.webp`, his earlier art.
 - `baked` (the kids baked from our own 3D model, `tools/art3d/`): Orson is drawn as one (`loadRoster()` gives Orson
   the `baked` entry's sheet, which is never a player of its own), and so is every builder body
   (`useBakedKid()`: an entry in the bodies list with `as: "<body>"` takes that body's place). Off, all are
-  as drawn. A kid's gear goes on before his colours (`patchGearSteps` in `players/gear.js`), and his number prints
+  as drawn, and Orson is his art from video (`?old` plays his earlier art, `assets/sprites.webp`). A kid's gear goes on before his colours (`patchGearSteps` in `players/gear.js`), and his number prints
   on patches the bake wrote (`faces`).
 
 Jogging between shots, facing the hoop from each side and the extra moves aren't flagged on their own: the
-game only does them when the player's sheet has those moves (`canJog()`, `hasMove()`), so with `orsonvideo`
-and `baked` off every player moves as before. To retire a flag once something is out for good, take out
+game only does them when the player's sheet has those moves (`canJog()`, `hasMove()`), so with
+`baked` off the drawn builder bodies move as before. To retire a flag once something is out for good, take out
 its checks, then its entry. Anything a flag reveals that scores or shows on a card still follows
 `FEATURE_FROM` in `worker/src/scores.ts`: it counts from when it went live.
 

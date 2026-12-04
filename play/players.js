@@ -184,8 +184,7 @@ export async function loadRoster() {
   // &number=7&teamName=HAWKS recolours him the way the builder's players are, to try customising.
   const params = new URLSearchParams(location.search);
   const orson = characters.list.find((c) => c.id === "orson");
-  // His art from video waits for the orsonvideo flag (shared/flags.js); until then, his current art.
-  if (orson && (params.has("old") || !flagOn("orsonvideo"))) Object.assign(orson, { atlas: "assets/sprites.webp", meta: "assets/sprites.json", sizes: undefined });
+  if (orson && params.has("old")) Object.assign(orson, { atlas: "assets/sprites.webp", meta: "assets/sprites.json", sizes: undefined });
   if (orson && params.has("pixel")) Object.assign(orson, { atlas: "assets/characters/orson-pixel/sprites.png", meta: "assets/characters/orson-pixel/sprites.json", sizes: undefined });
   // Orson as the kid baked from 3D (tools/art3d/) waits for the baked flag. His sheet is the "baked" entry in the
   // baked kids' own list.
