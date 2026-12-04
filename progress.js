@@ -30,6 +30,8 @@ const listeners = new Set();
 export const onProgress = (fn) => listeners.add(fn);
 
 export const hasProgress = () => !!load(KEY, null);
+/** This device's key, sent with a player so the server can see which gear is theirs. */
+export const progressKey = () => load(KEY, null);
 export const ballLook = () => (ballStyle(progress.ball) ?? BALL_STYLES[0]).look;
 export const owns = (id) => id === DEFAULT_BALL || progress.items.includes(id);
 

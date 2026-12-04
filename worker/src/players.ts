@@ -1,9 +1,10 @@
 // Players made with the builder: a base body, five colours, a nickname, maybe a pronoun (for the
 // announcer's lines), maybe a size (height and bulk, from the builder's sliders) and maybe gear (what a kid baked from 3D wears). They wait for approval in the admin inbox before they're in the game.
 
-import { GEAR_PRICES } from "../../shared/shop.js";
+import { GEAR_CAME_WITH, GEAR_PRICES } from "../../shared/shop.js";
 import { requireBodyOut, requireFlag } from "./flags.ts";
 import { HttpError } from "./http.ts";
+import { ownedGear } from "./progress.ts";
 import { checkTurnstile, clean, hash, ipKey, isUnfriendly, json, rateLimit, readJson, RUDE } from "./util.ts";
 import type { Env } from "./util.ts";
 
@@ -54,9 +55,8 @@ export const GEAR_SLOTS = ["head", "face", "jersey", "arms", "legs", "shoes"] as
 /**
  * What a player wears, tidied like a save's (shared/save.js): { slot: item id }, a known slot and an item
  * that's for sale (GEAR_PRICES in shared/shop.js), each item once. Anything else is dropped; null when
- * nothing's left. (An item under another slot's name is drawn where it belongs: players/gear.js goes by the item.) Whether the sender bought each item isn't checked: a send doesn't carry their saved
- * progress, the builder only sends gear they have, and gear changes nothing but how a player looks, which
- * Luke sees (wearing it) before approving.
+ * nothing's left. (An item under another slot's name is drawn where it belongs: players/gear.js goes by the item.)
+ * Whether it's theirs is checked when it's sent in (theirGear).
  */
 export function parseGear(value: unknown): Record<string, string> | null {
 	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -69,6 +69,19 @@ export function parseGear(value: unknown): Record<string, string> | null {
 		gear[slot] = id;
 	}
 	return worn.size ? gear : null;
+}
+
+/**
+ * The gear of a player being sent in that's really theirs: bought with the coins of the device's key
+ * (progress.ts), or what that body came with. Anything else is left off without a fuss (the player still
+ * goes in): the builder only sends gear they have, so it's an old save or someone poking.
+ */
+export async function theirGear(env: Env, gear: Record<string, string> | null, base: string, key: unknown): Promise<Record<string, string> | null> {
+	if (!gear) return null;
+	const came = Object.hasOwn(GEAR_CAME_WITH, base) ? Object.values(GEAR_CAME_WITH[base]) : [];
+	const bought = Object.values(gear).every((id) => came.includes(id)) ? new Set<string>() : await ownedGear(env, key);
+	const mine = Object.entries(gear).filter(([, id]) => came.includes(id) || bought.has(id));
+	return mine.length ? Object.fromEntries(mine) : null;
 }
 
 /** A saved player's gear for the game (tidied again, so an item since taken off sale is left off), or null. */
@@ -108,8 +121,8 @@ export async function createPlayer(request: Request, env: Env): Promise<Response
 	if (build === "bad") throw new HttpError(400, "Pick a height and build.");
 	if (build) throw new HttpError(400, "That isn't out yet."); // no body changes size (kids from video did; they were retired)
 	// What they wear: nothing unless some was sent, and then only once gear is out.
-	const gear = parseGear(body.gear);
 	if (body.gear && typeof body.gear === "object" && Object.keys(body.gear).length) await requireFlag(env, "gear");
+	const gear = await theirGear(env, parseGear(body.gear), base, body.key);
 	if (await isUnfriendly(env, name, teamName)) throw new HttpError(400, RUDE);
 	await checkTurnstile(request, env, body.turnstileToken);
 	// Every send counts towards the day's, resends too, so replacing a waiting request can't go on forever.

@@ -16,7 +16,7 @@ import { flagOn } from "../flags.js";
 import { markField, say } from "../ui/form.js";
 import { fillIcons, icon } from "../ui/icons.js";
 import { ballFrame, ballPicture, makeBallSprites } from "../engine/draw.js";
-import { buyBall, buyGear, hasProgress, onProgress, owns, progress, refreshProgress, useBall } from "../progress.js";
+import { buyBall, buyGear, hasProgress, onProgress, owns, progress, progressKey, refreshProgress, useBall } from "../progress.js";
 import { BALL_STYLES, DEFAULT_BALL, ballStyle, gearItem } from "../shared/shop.js";
 import { regionFaceLayersSteps } from "../players/pixelkit.js";
 import { kitOf, prepareBuilt } from "../players/built.js";
@@ -1578,6 +1578,7 @@ form.addEventListener("submit", async (e) => {
         number: numberInput.value,
         teamName: colours.teamName ?? DEFAULT_TEAM,
         gear: look().gear, // (what they wear goes with them: only gear they've bought, and only while gear is out)
+        key: look().gear && Object.keys(look().gear).length ? progressKey() : undefined, // (so the server can see it's theirs)
         localId: same?.id,
         device,
         turnstileToken: token,
