@@ -1,7 +1,8 @@
 // Players made with the builder: a base body, five colours, a nickname, maybe a pronoun (for the
-// announcer's lines) and maybe a size (height and bulk, from the builder's sliders). They wait for approval in the admin inbox before they're in the game.
+// announcer's lines), maybe a size (height and bulk, from the builder's sliders) and maybe gear (what a kid baked from 3D wears). They wait for approval in the admin inbox before they're in the game.
 
-import { requireBodyOut } from "./flags.ts";
+import { GEAR_PRICES } from "../../shared/shop.js";
+import { requireBodyOut, requireFlag } from "./flags.ts";
 import { HttpError } from "./http.ts";
 import { checkTurnstile, clean, hash, ipKey, isUnfriendly, json, rateLimit, readJson, RUDE } from "./util.ts";
 import type { Env } from "./util.ts";
@@ -47,11 +48,44 @@ export function parseBuild(value: unknown): Build | undefined | "bad" {
 export const buildOf = (row: { height: number | null; bulk: number | null }): Build | null =>
 	row.height === null && row.bulk === null ? null : { height: row.height ?? 0, bulk: row.bulk ?? 0 };
 
+/** The slots gear is worn in, as in content/gear.json (and shared/save.js). */
+export const GEAR_SLOTS = ["head", "face", "jersey", "arms", "legs", "shoes"] as const;
+
+/**
+ * What a player wears, tidied like a save's (shared/save.js): { slot: item id }, a known slot and an item
+ * that's for sale (GEAR_PRICES in shared/shop.js), each item once. Anything else is dropped; null when
+ * nothing's left. (An item under another slot's name is drawn where it belongs: players/gear.js goes by the item.) Whether the sender bought each item isn't checked: a send doesn't carry their saved
+ * progress, the builder only sends gear they have, and gear changes nothing but how a player looks, which
+ * Luke sees (wearing it) before approving.
+ */
+export function parseGear(value: unknown): Record<string, string> | null {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+	const worn = new Set<string>();
+	const gear: Record<string, string> = {};
+	for (const slot of GEAR_SLOTS) {
+		const id = (value as Record<string, unknown>)[slot];
+		if (typeof id !== "string" || !Object.hasOwn(GEAR_PRICES, id) || worn.has(id)) continue;
+		worn.add(id);
+		gear[slot] = id;
+	}
+	return worn.size ? gear : null;
+}
+
+/** A saved player's gear for the game (tidied again, so an item since taken off sale is left off), or null. */
+export function gearOf(stored: unknown): Record<string, string> | null {
+	if (typeof stored !== "string") return null;
+	try {
+		return parseGear(JSON.parse(stored));
+	} catch {
+		return null;
+	}
+}
+
 export async function listPlayers(env: Env): Promise<Response> {
 	const players = await env.DB.prepare(
-		"SELECT id, name, base, skin, hair, jersey, team, shorts, shoes, number, team_name, pronoun, height, bulk FROM players WHERE status = 'approved' ORDER BY name COLLATE NOCASE",
+		"SELECT id, name, base, skin, hair, jersey, team, shorts, shoes, number, team_name, pronoun, height, bulk, gear FROM players WHERE status = 'approved' ORDER BY name COLLATE NOCASE",
 	).all<Record<string, unknown> & { height: number | null; bulk: number | null }>();
-	return json({ players: players.results.map(({ height, bulk, ...p }) => ({ ...p, build: buildOf({ height, bulk }) })) }, 200, 60);
+	return json({ players: players.results.map(({ height, bulk, gear, ...p }) => ({ ...p, build: buildOf({ height, bulk }), gear: gearOf(gear) })) }, 200, 60);
 }
 
 export async function createPlayer(request: Request, env: Env): Promise<Response> {
@@ -73,6 +107,9 @@ export async function createPlayer(request: Request, env: Env): Promise<Response
 	const build = parseBuild(body.build);
 	if (build === "bad") throw new HttpError(400, "Pick a height and build.");
 	if (build) throw new HttpError(400, "That isn't out yet."); // no body changes size (kids from video did; they were retired)
+	// What they wear: nothing unless some was sent, and then only once gear is out.
+	const gear = parseGear(body.gear);
+	if (body.gear && typeof body.gear === "object" && Object.keys(body.gear).length) await requireFlag(env, "gear");
 	if (await isUnfriendly(env, name, teamName)) throw new HttpError(400, RUDE);
 	await checkTurnstile(request, env, body.turnstileToken);
 	// Every send counts towards the day's, resends too, so replacing a waiting request can't go on forever.
@@ -97,7 +134,7 @@ export async function createPlayer(request: Request, env: Env): Promise<Response
 	if ((recent?.n ?? 0) >= PLAYERS_PER_HOUR) throw new HttpError(429, "That's a lot of players! Try again in a bit.");
 
 	const insert = env.DB.prepare(
-		"INSERT INTO players (name, base, skin, hair, jersey, team, shoes, shorts, number, team_name, pronoun, height, bulk, ip_hash, local_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"INSERT INTO players (name, base, skin, hair, jersey, team, shoes, shorts, number, team_name, pronoun, height, bulk, gear, ip_hash, local_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 	).bind(
 		name,
 		base,
@@ -108,6 +145,7 @@ export async function createPlayer(request: Request, env: Env): Promise<Response
 		pronoun,
 		null, // (height and bulk: no body changes size)
 		null,
+		gear ? JSON.stringify(gear) : null,
 		ipHash,
 		localKey,
 	);

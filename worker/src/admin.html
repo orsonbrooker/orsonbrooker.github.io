@@ -258,7 +258,9 @@
 			let data = { submissions: [], ideas: [], apps: [], players: [], scores: [] };
 			let flags = []; // feature flags (worker/src/flags.ts), each maybe linked to an idea
 			// Pictures and the builder live on the main site (a different port when testing locally).
-			const SITE = location.hostname === "localhost" ? "http://localhost:5173" : "";
+			// (?site=5176 when testing with the site on another port: admin.ts allows the same one)
+			const sitePort = /^\d{4,5}$/.test(new URLSearchParams(location.search).get("site") ?? "") ? new URLSearchParams(location.search).get("site") : "5173";
+			const SITE = location.hostname === "localhost" ? `http://localhost:${sitePort}` : "";
 			// The pixel font comes from the main site too (the build copies it to /fonts/), never a font
 			// service: the same files, subsets and font-display: swap as the site's pages.
 			for (const [subset, unicodeRange] of [
@@ -650,6 +652,17 @@
 					return loadBases(`${SITE}/`);
 				}));
 			// The colours exactly as the game reads a builder player (play/players.js).
+			// What a kid baked from 3D wears (players/gear.js), put on before the colours as the game does
+			// (players/built.js): only with the gear flag on, and only items ready for that kid.
+			let gearKit;
+			const gearCode = () => (gearKit ??= Promise.all([import(`${SITE}/players/gear.js`), import(`${SITE}/players/slices.js`)]).then(([gear, slices]) => ({ ...gear, ...slices })));
+			const gearOn = () => flags.find((f) => f.key === "gear")?.on === true;
+			async function dressed(loaded, base, p, look) {
+				if (!base.baked || !gearOn() || !p.gear || !Object.keys(p.gear).length) return loaded;
+				const { loadGear, patchGearSteps, readyGear, runNow } = await gearCode();
+				const worn = await loadGear(base.id, readyGear(base.id, p.gear), `${SITE}/`);
+				return runNow(patchGearSteps(loaded, worn, { ...base.colours, ...look }));
+			}
 			const lookOf = (p) => ({ skin: p.skin, hair: p.hair, jersey: p.jersey, team: p.team, shorts: p.shorts, shoes: p.shoes, number: p.number ?? "", teamName: p.team_name ?? "KINGS" });
 			function paintPlayer(img, p) {
 				const ticket = (img.dataset.ticket = String(Number(img.dataset.ticket ?? 0) + 1));
@@ -657,8 +670,8 @@
 					.then(async ({ loadBase, recolor, standing = recolor }) => { // (`standing`: with the ball a baked kid's sheet leaves out)
 						const base = (await bases()).find((b) => b.id === p.base);
 						if (!base) throw new Error(`No body called ${p.base}`);
-						const loaded = await loadBase(base, `${SITE}/`);
 						const look = lookOf(p);
+						const loaded = await dressed(await loadBase(base, `${SITE}/`), base, p, look);
 						// Standing facing us (team name and number on the front), and dribbling away (number on the back).
 						const frames = [loaded.meta.frames.idle[0], loaded.meta.frames.spin?.at(-1) ?? loaded.meta.frames.dribble?.[0]].filter(Boolean); // (a baked kid has his own back view: the last of his spin)
 						const sheets = frames.map((f) => standing(loaded, look, f.slice(0, 4)));
@@ -715,6 +728,8 @@
 						{},
 						el("div", { className: "name", textContent: p.name }),
 						el("div", { className: "meta", textContent: `${p.base} · ${p.team_name} ${p.number ? `#${p.number}` : "(no number)"} · ${p.pronoun ?? "he/she by body"} · ${p.created_at.slice(0, 10)}` }),
+						// (what they were sent in wearing; drawn on them while the gear flag is on)
+						p.gear ? el("div", { className: "meta", textContent: `Wears: ${Object.values(p.gear).join(", ")}${gearOn() ? "" : " (gear is switched off)"}` }) : null,
 						el("div", { className: "swatches" }, ...PARTS.map((part) => el("span", { title: part, style: `background:${p[part]}` }))),
 					),
 					warn ? el("div", { className: "warn", textContent: warn }) : null,

@@ -10,7 +10,7 @@ import { forget } from "./cache.ts";
 import { adminFlags, setFlag } from "./flags.ts";
 import { HttpError } from "./http.ts";
 import { MAX_CREDIT, MAX_TEXT, STATUSES, mergeCredit, recount } from "./ideas.ts";
-import { MAX_PLAYER_NAME, MAX_TEAM_NAME, parsePronoun, parseShorts, PLAYER_PARTS } from "./players.ts";
+import { gearOf, MAX_PLAYER_NAME, MAX_TEAM_NAME, parsePronoun, parseShorts, PLAYER_PARTS } from "./players.ts";
 import { stats } from "./stats.ts";
 import { adminTeams, editTeam } from "./teams.ts";
 import { blockReportedName, clearReports, ODD_UNCHECKED, REPORTED, renameScores } from "./scores.ts";
@@ -51,8 +51,11 @@ export async function adminCsp(site: string): Promise<string> {
 
 export async function adminHtml(request: Request, env: Env): Promise<Response> {
 	await requireAdmin(request, env);
-	// The page loads pictures and code from the main site: the local one on port 5173 when testing.
-	const site = new URL(request.url).hostname === "localhost" ? "http://localhost:5173" : new URL(env.SITE_URL).origin;
+	// The page loads pictures and code from the main site: the local one on port 5173 when testing
+	// (or /admin?site=5176, when another session's site holds that port).
+	const url = new URL(request.url);
+	const port = /^\d{4,5}$/.test(url.searchParams.get("site") ?? "") ? url.searchParams.get("site") : "5173";
+	const site = url.hostname === "localhost" ? `http://localhost:${port}` : new URL(env.SITE_URL).origin;
 	return new Response(adminPage, {
 		headers: {
 			"Content-Type": "text/html; charset=utf-8",
@@ -78,7 +81,7 @@ export async function admin(request: Request, env: Env, url: URL): Promise<Respo
 			env.DB.prepare("SELECT id, app, title, description, credit, status, votes FROM ideas ORDER BY app, votes DESC"),
 			env.DB.prepare("SELECT slug, name FROM apps ORDER BY name"),
 			env.DB.prepare(
-				"SELECT id, name, base, skin, hair, jersey, team, shorts, shoes, number, team_name, pronoun, status, created_at FROM players ORDER BY status = 'new' DESC, id DESC",
+				"SELECT id, name, base, skin, hair, jersey, team, shorts, shoes, number, team_name, pronoun, gear, status, created_at FROM players ORDER BY status = 'new' DESC, id DESC",
 			),
 			env.DB.prepare(
 				// Reported ones (with how many open reports) and odd ones not yet looked at first, then the last two weeks.
@@ -96,7 +99,7 @@ export async function admin(request: Request, env: Env, url: URL): Promise<Respo
 		// Community teams (teams.ts): reported ones and ones asking for anyone to join are inbox items, all of them are in Teams.
 		const teams = await adminTeams(env);
 		return json(
-			{ submissions: submissions.results, ideas: ideas.results, apps: apps.results, players: players.results, scores: scores.results, blocked: blocked.results, words: words.results, digest, teams },
+			{ submissions: submissions.results, ideas: ideas.results, apps: apps.results, players: (players.results as Record<string, unknown>[]).map((p) => ({ ...p, gear: gearOf(p.gear) })), scores: scores.results, blocked: blocked.results, words: words.results, digest, teams },
 			200,
 			0,
 		);

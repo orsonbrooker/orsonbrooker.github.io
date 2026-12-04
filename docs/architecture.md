@@ -80,7 +80,9 @@ flowchart LR
   page has one address per section (`/admin` is the inbox, then `/admin/ideas`, `/admin/players`,
   `/admin/scores`, `/admin/words`, `/admin/stats`, `/admin/flags`), all the same page behind the same sign-in check. It draws players front and back with
   the site's own `players/recolor.js`, which the build copies to a fixed address for it, with every module it
-  imports (`moduleFiles()` in `vite.config.js` follows the imports, so a new one can't break the admin pictures).
+  imports (`moduleFiles()` in `vite.config.js` follows the imports, so a new one can't break the admin pictures),
+  and in their gear with `players/gear.js`, copied the same way (the copy holds `content/gear.json` itself, since a
+  plain file can't import JSON). Locally it loads them from the site on port 5173, or `/admin?site=<port>`.
 - **Edge cache** (`worker/src/cache.ts`): public answers that are the same for everyone (the boards, score
   cards, approved players, config, feature flags, the ideas list without a device) are kept in Cloudflare's cache for 30-60 s,
   keyed by the URL with only the parameters the handler reads. A new score or an admin change clears what it
@@ -800,6 +802,11 @@ flowchart LR
   like a ball style (`GEAR_PRICES` in `shared/shop.js`; the Worker's `/api/progress/buy` checks the price and
   the `gear` flag): tapping an item they don't have tries it on, with Buy or Cancel. The game's shop (`screens/shop.js`) sells the same gear under its balls while the `gear` and `baked` flags are on, shown on one of the builder's kids; it's put on in the builder. Bought once, it's theirs
   for every player they make, and only bought gear is saved with a player (on their device and in their save).
+  A player sent in takes their gear with them (`gear` on the server's `players`, JSON `{ slot: item }`; the Worker
+  refuses any while the `gear` flag is off): the admin draws them wearing it, and once approved everyone who picks
+  them sees it (`GET /api/players`). The Worker tidies it like a save (`parseGear` in `worker/src/players.ts`: known
+  slots, items with a price, each once) but doesn't check the sender bought it: a send doesn't carry their saved
+  progress, it only changes a look, and Luke sees it before approving.
 - **Moves:** idle, turn, dribble, run, gather, jump, release, recover, start, in 8 directions. The game uses
   the extra moves when a sheet has them (`canJog()`, `hasMove()` in `play/players.js`). The jump, release,
   landing (recover) and pick-up (start) are drawn at two frames for each of the game's (`steps` in
