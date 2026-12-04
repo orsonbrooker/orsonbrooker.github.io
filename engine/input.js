@@ -1,5 +1,5 @@
 // Input: one button. Space, a tap or a mouse press anywhere on the game area presses it, letting go
-// releases it. Escape backs out of a screen (the arrow keys on screens are ui/keys.js). In free play the
+// releases it (in free play on a touch screen only the on-screen shoot button does, not a tap anywhere). Escape backs out of a screen (the arrow keys on screens are ui/keys.js). In free play the
 // arrow keys and WASD steer the player instead. (The on-screen joystick and shoot button for touch
 // screens are in play/controls.js.)
 
@@ -23,9 +23,11 @@ const STEER_KEYS = {
 //   press(), release()
 //   setInput(how)  how they're playing: "keyboard", "mouse" or "touch"
 //   escape()       Escape pressed with no dialog open
+//   padOff(e)      whether a press on the game area does nothing just now (free play on a touch screen,
+//                  where only the joystick and the shoot button play: play/controls.js)
 //   steer(x, y)    the steering keys held now, as a direction on screen (x right, y down, length 0
 //                  or 1); returns whether steering is on (free play), so the arrow keys don't scroll
-export function listenForInput({ pad, stage, press, release, setInput, escape, steer }) {
+export function listenForInput({ pad, stage, press, release, setInput, escape, steer, padOff = () => false }) {
   const held = new Set();
   function steerKeys() {
     let x = 0;
@@ -73,7 +75,7 @@ export function listenForInput({ pad, stage, press, release, setInput, escape, s
   pad.addEventListener("pointerdown", (e) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if (!e.target.closest(OWN_TAPS)) setInput(e.pointerType === "mouse" ? "mouse" : "touch");
-    if (activePointer !== null || e.target.closest(OWN_TAPS)) return;
+    if (activePointer !== null || e.target.closest(OWN_TAPS) || padOff(e)) return;
     activePointer = e.pointerId;
     try {
       pad.setPointerCapture(e.pointerId);

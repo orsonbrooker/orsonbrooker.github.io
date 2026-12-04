@@ -3,6 +3,7 @@
 // quit it (nothing is sent; back to the title).
 
 import { sound } from "../audio.js";
+import { dropControls } from "../play/controls.js";
 import { startGame } from "../play/round.js";
 import { state } from "../play/state.js";
 import { $, backToGame, screens, showScreen, stage } from "../screens/base.js";
@@ -12,6 +13,7 @@ export function openPause() {
   if (state.phase !== "playing" || state.paused) return;
   state.paused = true; // game.js stops stepping the game
   state.pressed = false; // a hold in progress is let go of without shooting
+  dropControls(); // and free play's joystick, which is hidden while paused
   showScreen("pause");
 }
 

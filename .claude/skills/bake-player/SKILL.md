@@ -25,6 +25,7 @@ frame. The rules below each exist to avoid one of those, or something that cost 
 | Run it | `sh tools/art3d/bake.sh head <work-dir> [reference.png] [cap]` (his head from 8 sides, 2 seconds)<br>`sh tools/art3d/bake.sh all <work-dir> [id] [cap]` (everything, about a minute, packed into `assets/characters/<id>`) |
 | Items of gear as layers | `sh tools/art3d/bake.sh gear <work-dir> [id] [items]` (after `all`; default `cap`; it packs every item baked on him so far) |
 | A quick look | `sh tools/art3d/bake.sh head <work-dir> <item>` (his head in an item), `sh tools/art3d/bake.sh look <work-dir> [item]` (all of him standing, 8 sides) |
+| A new or changed move on kids already baked | `sh tools/art3d/bake.sh move <work-dir> <id> <move,move>` (only those moves, on him and in every item baked on him, then packed: 10 seconds an item to bake, about 7 minutes a kid to pack). It needs the kid's work dir with the rest of his frames; `pack` holds a lock on the shared lists, so several kids can pack at once. `bake_toon.py sheet <moves-dir> <out.png> <moves> <dirs> <scale>` lays the moves out to look at, with a GIF a side. |
 | Several kids at once | `sh tools/art3d/bake.sh bake <work-dir> <id> [items]` (Blender only; run a few side by side), then `sh tools/art3d/bake.sh pack <work-dir> <id>` one kid at a time (it writes the shared lists) |
 | Does he shoot as well as Orson? | `node tools/dev/play_as.mjs "<game url>?debug" "<name>" timed 70` |
 
@@ -145,6 +146,11 @@ never change);
   held pointing one way makes the wrist bend back and forth.
   `spin` is him standing from five sides (front round to back); nothing plays it yet (the art lab that did was retired).
   Blender's PNGs differ in bytes from one bake to the next even when no pixel does: compare pixels, or the packed sheet.
+- **The slam dunk** (Free play) is three moves, drawn only from the five sides he can come at the hoop from (`DUNK_DIRS`):
+  `dunk` (sink, leap, the ball up and back in his right hand, thrown down, his hand onto the rim), `hang` (a loop,
+  swinging by that hand) and `land`. The leap is in the frames (`lift`). His wrist stays on one point of the frame
+  from the slam to letting go (`GRIP`, `on_rim()`): `pack` writes where (`dunk.grip`) and the game stands him so
+  it's on the rim. Keep the ball and his arm outside a cap (`capcheck`): the hand goes up at x -15 to -20, not over his head.
 - **The shot goes up in front of his face and to his right**, beyond the tip of a cap's brim, never past
   his ear.
 - **Keep a hand's target inside his reach** (his arm is about 24 art pixels). His guide hand can't reach a

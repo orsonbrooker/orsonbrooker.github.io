@@ -570,11 +570,22 @@ def gear_layer(kid, worn, placed, out, item, cid):
     json.dump({"refs": {"gear1": 150, "gear2": 150}, "frames": frames}, open(os.path.join(d, f"{cid}.json"), "w"), separators=(",", ":"))
     import hashlib
     stamp = hashlib.sha1(b"".join(open(os.path.join(d, f"{cid}.{e}"), "rb").read() for e in ("webp", "png", "json"))).hexdigest()[:8]
-    index = os.path.join(out, "index.json")
-    made = json.load(open(index))
-    made.setdefault(item, {})[cid] = stamp
-    open(index, "w").write(json.dumps(made, indent=1) + "\n")
+    update_list(os.path.join(out, "index.json"), lambda made: made.setdefault(item, {}).__setitem__(cid, stamp))
     print(f"gear {item}: {len(frames)} frames, layer {wide} x {y + rowh}, {stray} changed pixels below his head")
+
+
+def update_list(path, change):
+    """Changes one of the lists every kid's pack writes to (baked.json, gear/index.json), holding a lock on it
+    so kids can be packed side by side. Returns the list as written."""
+    import fcntl
+    with open(path, "r+") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        data = json.load(f)
+        change(data)
+        f.seek(0)
+        f.truncate()
+        f.write(json.dumps(data, indent=1) + "\n")
+    return data
 
 
 TWO_COLOURS = {"beanie", "socks", "hightops", "sleeve", "goggles", "flames", "hoodie"}
@@ -649,6 +660,9 @@ def pack(src, out, cid="baked", *gear):
     stamp = lambda name: hashlib.sha1(open(os.path.join(out, name), "rb").read()).hexdigest()[:8]
     for name in ("turn", "dribble", "gather", "jump", "release", "run", "recover", "start"):
         frames[name] = frames[f"{name}-fl"]
+    for name in ("dunk", "hang", "land"):  # (drawn only from the sides he can come at the hoop from)
+        if f"{name}-bl" in frames:
+            frames[name] = frames[f"{name}-bl"]
     frames["idle"] = frames.pop("idle-f")  # he stands facing you whichever way he'll turn
     if "idle-fl" in frames:
         frames["card"] = frames.pop("idle-fl")  # the builder's card: standing a little side on, like the drawn bodies
@@ -660,12 +674,26 @@ def pack(src, out, cid="baked", *gear):
     for d in kid.meta["dirs"]:
         bx, by = kid.meta["frames"][f"release-{d}-0"]["ball"]
         offsets[d] = [round((bx - fx) / res), round((by - fy) / res)]
+    # The slam dunk (play/round.js): where his wrist holds the rim from his feet on the floor, in court pixels, for
+    # each side it's drawn from (the rim is 3 art pixels above the wrist: his fingers are over it), and which
+    # frames matter: the first he's off the floor in, the first without the ball (it's gone through the rim),
+    # and the frame of `land` his feet touch the floor in.
+    dunk = None
+    if "dunk" in kid.meta["moves"]:
+        at = lambda move, d, f: kid.meta["frames"][f"{move}-{d}-{f}"]
+        drawn = [d for d in kid.meta["dirs"] if f"dunk-{d}-0" in kid.meta["frames"]]
+        every = lambda move: range(kid.meta["moves"][move]["n"])
+        dunk = {"grip": {d: [round((at("hang", d, 0)["wristR"][0] - fx) / res), round((at("hang", d, 0)["wristR"][1] - 3 - fy) / res)] for d in drawn},
+                "leave": next(f for f in every("dunk") if at("dunk", drawn[0], f)["lift"] > 0),
+                "slam": next(f for f in every("dunk") if at("dunk", drawn[0], f)["ball"] is None),
+                "touch": next(f for f in every("land") if f > 0 and at("land", drawn[0], f)["lift"] == 0)}
     names = {1: "skin", 2: "hair", 3: "jersey", 4: "team", 5: "shoes"}
     hexrgb = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]
     colours = {name: c for _i, (name, _r, c) in kid.mats.items() if name in names.values()}
     meta = {
         "res": res, "pixel": True, "frames": frames,
-        "fps": {"idle": kid.meta["moves"]["idle"]["fps"], "dribble": 24, "run": kid.meta["moves"]["run"]["fps"], **{f"dribble-{d}": 24 for d in kid.meta["dirs"]}, **{f"{m}-{d}": kid.meta["moves"][m]["fps"] for d in kid.meta["dirs"] for m in ("run", "start")}, "start": 12},
+        "fps": {"idle": kid.meta["moves"]["idle"]["fps"], "dribble": 24, "run": kid.meta["moves"]["run"]["fps"], **{f"dribble-{d}": 24 for d in kid.meta["dirs"]}, **{f"{m}-{d}": kid.meta["moves"][m]["fps"] for d in kid.meta["dirs"] for m in ("run", "start")}, "start": 12,
+                **({"hang": kid.meta["moves"]["hang"]["fps"]} if dunk else {})},
         # moves drawn at more than one frame for each of the game's: it shows that many in the time of one (play/players.js)
         "steps": {m: i["step"] for m, i in kid.meta["moves"].items() if i.get("step", 1) > 1 and not i["loop"]},
         "releaseOffset": offsets["fl"], "releaseOffsets": offsets,
@@ -678,6 +706,8 @@ def pack(src, out, cid="baked", *gear):
     if "idle-fl-0" in placed:
         hx, hy = kid.meta["frames"]["idle-fl-0"]["head"]
         meta["face"] = [round(hx) - FACE_SIDE // 2 - placed["idle-fl-0"][2], round(hy) - 8 - placed["idle-fl-0"][3], FACE_SIDE]
+    if dunk:
+        meta["dunk"] = dunk
     json.dump(meta, open(os.path.join(out, "sprites.json"), "w"), separators=(",", ":"))
     # his face for the picker: the head of the standing frame
     still = "idle-fl-0" if "idle-fl-0" in kid.meta["frames"] else "release-f-6"  # standing a little side on, as on his card
@@ -689,13 +719,13 @@ def pack(src, out, cid="baked", *gear):
     # his entry in the baked kids' own list (assets/characters/baked.json: the game and the builder read it
     # only with the baked flag on, so the live lists don't change)
     bases_at = os.path.join(REPO, "assets", "characters", "baked.json")
-    bases = json.load(open(bases_at))
-    for b in bases:
-        if b["id"] == cid:
-            b.update(atlas=f"assets/characters/{cid}/sprites.webp?v={stamp('sprites.webp')}", meta=f"assets/characters/{cid}/sprites.json?v={stamp('sprites.json')}",
-                     regions=meta["regionsFile"], thumb=f"assets/characters/{cid}/thumb.webp?v={stamp('thumb.webp')}", colours=colours,
-                     pixels=int(sheet.shape[0] * sheet.shape[1]))
-    open(bases_at, "w").write(json.dumps(bases, indent=1) + "\n")
+    def stamps(bases):
+        for b in bases:
+            if b["id"] == cid:
+                b.update(atlas=f"assets/characters/{cid}/sprites.webp?v={stamp('sprites.webp')}", meta=f"assets/characters/{cid}/sprites.json?v={stamp('sprites.json')}",
+                         regions=meta["regionsFile"], thumb=f"assets/characters/{cid}/thumb.webp?v={stamp('thumb.webp')}", colours=colours,
+                         pixels=int(sheet.shape[0] * sheet.shape[1]))
+    bases = update_list(bases_at, stamps)
     # (his gear is filed under the builder body he's the new art for, `as` in his entry: the id players have)
     wearer = next((b.get("as", cid) for b in bases if b["id"] == cid), cid)
     for item, w in worn.items():
@@ -722,6 +752,27 @@ def gifs(src, out, dirs="fl,br,bl"):
             each = [max(20, ms // kid.meta["moves"][m].get("step", 1)) for m in group for _f in range(kid.meta["moves"][m]["n"])]  # (a move drawn finer plays in the same time)
             ims[0].save(os.path.join(out, f"{name}-{d}.gif"), save_all=True, append_images=ims[1:], duration=each, loop=0)
             print(os.path.join(out, f"{name}-{d}.gif"))
+
+
+def sheet(src, out, moves="dunk,hang,land", dirs="bl,b,br", scale="3"):
+    """Every frame of some moves, a row for each direction, to look a move over (and a GIF of each row beside it)."""
+    kid = Kid(src)
+    names = {d: [f"{m}-{d}-{f}" for m in moves.split(",") for f in range(kid.meta["moves"][m]["n"])] for d in dirs.split(",")}
+    box = crop_box(kid, [n for row in names.values() for n in row], 3)
+    rows = []
+    for d, row in names.items():
+        im = big(strip(kid, row, box), int(scale))
+        label(im, f"{moves} {d}")
+        rows.append(im)
+        ims = []
+        for n in row:
+            one = Image.new("RGBA", (box[2] - box[0], box[3] - box[1]), BG)
+            one.alpha_composite(Image.fromarray(kid.frame(n)[0]).crop(box))
+            ims.append(big(one, 4).convert("P", palette=Image.ADAPTIVE))
+        each = [round(1000 / (kid.meta["moves"][m].get("fps") or 12)) for m in moves.split(",") for _f in range(kid.meta["moves"][m]["n"])]
+        ims[0].save(out.replace(".png", f"-{d}.gif"), save_all=True, append_images=ims[1:], duration=each, loop=0)
+    stack(rows).save(out)
+    print(out)
 
 
 def heads(src, out, scale="8", *names):
@@ -755,4 +806,4 @@ def beside(reference, sheet, out):
 
 if __name__ == "__main__":
     cmd, args = sys.argv[1], sys.argv[2:]
-    {"rigsheet": rigsheet, "check": check, "pack": pack, "gifs": gifs, "heads": heads, "beside": beside}[cmd](*args)
+    {"rigsheet": rigsheet, "check": check, "pack": pack, "gifs": gifs, "heads": heads, "beside": beside, "sheet": sheet}[cmd](*args)

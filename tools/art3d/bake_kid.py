@@ -36,6 +36,7 @@ HEAD3D = "nohead" not in ARGS  # (nohead: the body alone)
 # drawn with a headband, glasses or a cap). A hat presses his hair flat and hides it above its rim.
 WEAR = next((a[5:] for a in ARGS if a.startswith("wear=")), "cap" if "cap" in ARGS else None)
 KID_ID = next((a[4:] for a in ARGS if a.startswith("kid=")), "baked")
+ONLY = next((a[5:].split(",") for a in ARGS if a.startswith("only=")), None)  # just these moves, added to a work dir that has the rest (bake.sh move)
 LAG = next((float(a[4:]) for a in ARGS if a.startswith("lag=")), None)  # (to try a hair lag without changing his file)
 KID = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "kids", KID_ID + ".py"))  # what makes this kid this kid
 os.makedirs(OUT, exist_ok=True)
@@ -1047,9 +1048,73 @@ def finer(move, step):
             "keys": {round(f * step, 3): k for f, k in move["keys"].items()}}
 
 
+# ---------------------------------------------------------------- the slam dunk (Free play)
+# Three moves, right-handed, drawn only from the sides he can come at the hoop from (it's on the back wall, so
+# never facing you). `dunk`: from the dribble he sinks, leaps with the ball in both hands, takes it up and back in
+# his right, and throws it down through the rim; his hand follows it onto the rim. `hang`: a loop, swinging under
+# the rim by that hand, for as long as they hold the button. `land`: he swings back, lets go, drops, lands soft
+# and stands ready for the ball, where `start` picks up. The leap is in the frames (`lift`), like the jump shot's.
+#
+# The game never knows where the rim is in these numbers. His wrist stays on one point of the frame from the
+# end of the slam to letting go (GRIP, whatever the lift), `pack` writes where that is for each side (`dunk.grip`
+# in sprites.json), and the game stands him where it lands on the near edge of the rim (play/round.js).
+GRIP = (-15, -11, 94)  # where his wrist holds the rim, from the floor under him
+DUNK_DIRS = ("l", "bl", "b", "br", "r")
+_K = math.cos(math.radians(ELEVATION)) * SIZE
+snap_lift = lambda lift: round(lift * _K) / _K  # (apply() snaps the lift to whole art pixels: the hand has to allow for the same)
+on_rim = lambda lift: dict(lift=("lin", snap_lift(lift)), handR=("lin", (GRIP[0], GRIP[1], GRIP[2] - snap_lift(lift))))
+RIM_HAND = (0, -0.85, 0.5, 0, -0.5, -0.85)  # fingers over the rim, palm down on it
+HANG_LIFT = 15
+TUCK = dict(kneeR=(-9, -60, 30), kneeL=(9, -60, 30))
+# Hanging: his arm straight up to the rim, his shoulder pulled up to his ear, his other arm out for balance, his
+# knees a little bent and his toes down. He swings from the hand: hips forward and feet behind, then the other way.
+HANG_FWD = dict(**on_rim(HANG_LIFT), **TUCK, palmR=RIM_HAND, elbR=(-30, 20, 60), shrugR=22, shrugL=-2, pelvis=(0, -9, 0.5), pelvis_rot=(-12, 0, 0), spine=(-10, 6, -3), head=(2, -4, -10),
+                footR=(-6, -15, 9), footL=(6, -11, 7.5), pitchR=18, pitchL=24, toeR=6, toeL=6, handL=(22, -10, 44), elbL=(34, 30, 30), palmL=None, ball=None)
+HANG_BACK = dict(**on_rim(HANG_LIFT), pelvis=(0, -1, 1), pelvis_rot=(10, 0, 0), spine=(8, 4, -2), head=(-10, -3, -10), footR=(-6, 11, 11), footL=(6, 14, 13), pitchR=58, pitchL=64,
+                 handL=(21, 2, 42), elbL=(34, 40, 30))
+HANG = dict(n=6, fps=10, loop=True, dirs=DUNK_DIRS, keys={0: HANG_FWD, 3: HANG_BACK, 6: HANG_FWD})
+one_hand = lambda b, back=5.5, under=8.5: dict(ball=b, handR=add(b, (0.5, back, -under)), palmR=grip((0.5, back, -under), (0, -0.5, 0.85)))
+DUNK = dict(n=14, fps=24, dirs=DUNK_DIRS, keys={
+    # (starts close to the dribble and the run: the ball low at his right, the left hand coming across to it)
+    0: dict(**STANCE, **LOW, ball=(-12.5, -17, 27), handR=(-12.8, -12.8, 36.8), handL=(0, -12, 30), palmR=palm_down(4), palmL=grip((10, 5.5, 4.5), (0, -1, 0)), pelvis=(0, 2, -5.5), pelvis_rot=(7, 0, 0),
+            spine=(12, -3, 1), head=(-12, 1, 0), lift=0, pitchR=0, pitchL=0, shrugR=0, shrugL=0),
+    2: dict(**two_hands((-4, -16, 19)), pelvis=(0, 7, -14), pelvis_rot=(20, 0, 0), spine=(30, 0, 0), head=(-28, 0, 0)),  # the sink
+    3: dict(lift=0, footR=STANCE["footR"], footL=STANCE["footL"]),
+    4: dict(**two_hands((-9, -15, 44)), pelvis=(0, 2, -1), pelvis_rot=(6, 0, 0), spine=(8, -4, 0), head=(-14, 2, 0), lift=("in", 4), pitchR=34, pitchL=34,  # off the floor, legs straight
+            footR=(-8, 1, 6.5), footL=(8, 0, 6.5), kneeR=(-20, -60, 18), kneeL=(20, -60, 18)),
+    # (up: the ball goes up and back in his right hand, outside his head; his knees come up, his left arm reaches forward)
+    6: dict(**one_hand((-19.5, -4, 76), 6, 7), elbR=(-40, 30, 50), handL=(15, -15, 55), elbL=(30, 20, 30), palmL=LOOSE_L, lift=("out", 24), pelvis=(0, 0, 1), pelvis_rot=(-4, 0, 0),
+            spine=(-6, -12, 0), head=(-4, 8, 0), shrugR=14, footR=(-8, 5, 15), footL=(8, 9, 20), pitchR=50, pitchL=56, **TUCK),
+    8: dict(**one_hand((-20, 3.5, 86.5), 3, 9.5), lift=("out", 35), spine=(-12, -18, 0), pelvis_rot=(-8, 0, 0), head=(0, 12, 0), shrugR=22, handL=(16, -18, 60),  # the top: cocked right back, chest out
+            footR=(-8, 8, 17), footL=(8, 13, 23)),
+    # (down: he folds forward and throws it through the rim, his legs kicking out behind)
+    9: dict(ball=("in", (-20, -10, 75)), handR=("in", (-19.5, -4, 79)), palmR=grip((0.5, 6, 4), (0, -0.9, -0.4)), lift=36, spine=(4, -2, 0), pelvis_rot=(4, 0, 0), head=(-8, 2, 0)),
+    10: dict(ball=("lin", (-15, -20, 66.5)), handR=("lin", (-15, -14.5, 73.5)), palmR=grip((0, 5.5, 7), (0, -0.8, -0.6)), elbR=(-30, 20, 60), lift=34, spine=(16, 6, -2), pelvis=(0, 2, 2), pelvis_rot=(12, 0, 0),
+             head=(-16, -4, -8), shrugR=18, footR=(-7, 12, 13), footL=(7, 16, 17), pitchR=60, pitchL=66, handL=(20, -2, 46), elbL=(34, 40, 30), palmL=None),
+    # (the ball's gone: his hand comes down onto the rim as he drops under it, and his legs swing through)
+    11: dict(ball=None, **on_rim(27), palmR=RIM_HAND, spine=(6, 6, -3), pelvis=(0, -2, 1.5), pelvis_rot=(2, 0, 0), head=(-8, -4, -10), footR=(-6, 3, 10), footL=(6, 7, 11), pitchR=44, pitchL=50),
+    12: dict(**on_rim(19), spine=(-4, 6, -3), pelvis=(0, -6, 1), pelvis_rot=(-6, 0, 0), footR=(-6, -8, 9), footL=(6, -4, 8), pitchR=28, pitchL=34),
+    13: HANG_FWD,
+})
+LAND = dict(n=8, fps=16, dirs=DUNK_DIRS, keys={
+    0: HANG_FWD,
+    1: HANG_BACK,  # the swing back
+    # (he lets go: his arm stays up a beat as he drops, feet reaching for the floor)
+    2: dict(lift=("lin", 11), handR=(-16, -8, 78), palmR=None, pelvis=(0, 0, 0), pelvis_rot=(2, 0, 0), spine=(2, 0, 0), head=(-8, 0, 0), footR=(-9, 0, 6), footL=(9, 3, 6.5), pitchR=36, pitchL=40,
+            kneeR=(-20, -60, 18), kneeL=(20, -60, 18)),
+    3: dict(lift=("in", 0), footR=("lin", STANCE["footR"]), footL=("lin", STANCE["footL"]), pitchR=10, pitchL=10, toeR=16, toeL=16, handR=(-18, -8, 60), elbR=(-34, 10, 40), handL=(18, -6, 40), shrugR=6),
+    # (he lands soft: sinks well past where he'll stand, comes back up, settles, hands down in front for the ball)
+    4.4: dict(pitchR=0, pitchL=0, pelvis=(0, 3, -11), pelvis_rot=(12, 0, 0), spine=(18, -1, 0), head=(-14, 1, 0), handR=(-14, -12, 36), handL=(13, -9, 30), elbR=(-18, 60, 34), elbL=(15, 60, 34),
+              shrugR=-2, shrugL=-2),
+    6: dict(pelvis=(0, 1.8, -3.6), pelvis_rot=(5, 0, 0), spine=(8, -2, 0), head=(-10, 1, 0)),
+    7: {**READY, "ball": None},
+})
+
 # The jump, the release and the landing are what's watched most: two frames for each of theirs. So is standing still.
 MOVES = {"idle": finer(IDLE, 2), "turn": TURN, "dribble": DRIBBLE, "gather": GATHER, "jump": finer(JUMP, 2), "release": finer(RELEASE, 2), "recover": finer(RECOVER, 2),
-         "start": finer(START, 2), "run": RUN, "spin": SPIN}
+         "start": finer(START, 2), "run": RUN, "spin": SPIN, "dunk": DUNK, "hang": HANG, "land": LAND}
+if ONLY:
+    MOVES = {name: MOVES[name] for name in ONLY}
 
 # ---------------------------------------------------------------- camera, light and passes
 cam_data = bpy.data.cameras.new("cam")
@@ -1222,7 +1287,7 @@ def shoot(name, pose, facing, tilt=None):
     fwd = head_m.to_3x3() @ Vector((0, -1, 0))
     drawn = {"head_at": screen(crown), "head_depth": round((world_to_camera_view(scene, cam, crown).z - CAM_DIST) / U, 2), "head_up": round(math.degrees(math.asin(max(-1, min(1, fwd.normalized().z)))), 1)}
     info = {**drawn, "lift": lift, "face": screen(face), "face_yaw": FACE_YAW(), "features": feats, "root": screen(rig.matrix_world @ PB["root"].head), "handR": w("hand.R", True), "handL": w("hand.L", True),
-            "head": w("head", True), "chest": chest_face(), "ball": None if ball.hide_render else screen(ball.matrix_world.translation), "ball_r": BALL_R}
+"wristR": w("hand.R"), "head": w("head", True), "chest": chest_face(), "ball": None if ball.hide_render else screen(ball.matrix_world.translation), "ball_r": BALL_R}
     return info
 
 
@@ -1282,10 +1347,11 @@ if WHAT in ("moves", "all"):
             for f in range(move["n"]):
                 turn = smooth(f / (move["n"] - 1)) if move.get("turning") else 1  # (a turning move starts facing you and ends facing this way)
                 meta["frames"][f"{name}-{d}-{f}"] = shoot(f"{name}-{d}-{f}", pose_at(move, f), (-180 if d == "b" else facing) * turn, tilts[f])
-json.dump(meta, open(os.path.join(OUT, f"frames-{WHAT}.json"), "w"), indent=1)
+# (only some moves: their own list beside the work dir's, named to sort after it so they pack after the rest)
+json.dump(meta, open(os.path.join(OUT, f"frames-{WHAT}_{'_'.join(ONLY)}.json" if ONLY else f"frames-{WHAT}.json"), "w"), indent=1)
 
 # ---------------------------------------------------------------- kid.blend: the moves as keyframes, to open and look at
-if WHAT in ("moves", "all") and SS == 1:
+if WHAT in ("moves", "all") and SS == 1 and not ONLY:
     bpy.context.view_layer.material_override = None
     start = 1
     for name, move in MOVES.items():

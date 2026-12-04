@@ -20,7 +20,7 @@ export const JOG_SPEED = 4.5;
 export const JOG_MAX_TIME = 0.9;
 export const JUMP_APEX = 0.29;
 export const TIMING_WINDOW = 0.13;
-export const ANIM_FPS = { idle: 3, turn: 20, dribble: 14, gather: 24, release: 16, recover: 12, start: 12 };
+export const ANIM_FPS = { idle: 3, turn: 20, dribble: 14, gather: 24, release: 16, recover: 12, start: 12, dunk: 24, hang: 10, land: 16 };
 
 // ---------- Phases ----------
 // Where the game is, and where it can go from each phase (docs/architecture.md, "The game's screens", draws
@@ -104,8 +104,8 @@ export const player = {
   path: null, // jogging to the next spot: { from, to, t, dur }
   dir: "bl", // which way he faces the hoop from his spot (b, bl, l...), for sheets drawn that way
   steered: false, // free play: moving because they're steering him
-  dunk: null, // free play: dunking, { from, peak, land, lift } (play/round.js)
-  lift: 0, // metres off the floor, while dunking
+  dunk: null, // free play: dunking (play/round.js startDunk: where from, where to, and whether his sheet has the move drawn)
+  lift: 0, // metres off the floor, while dunking without the move drawn (a drawn dunk's leap is in its frames)
   attrs: NEUTRAL, // what this player is good at (content/attributes.js), set when they're chosen
   pronoun: "he", // "he", "she" or "" (not set): which of the announcer's lines suit them (phrases.js)
   airT: 0, // how long he'd been in the air when he let go (for drawing a higher jump)
