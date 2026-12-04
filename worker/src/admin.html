@@ -149,6 +149,9 @@
 			.player .editor { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 			.player .editor .wide { grid-column: 1 / -1; }
 			.player .editor .colours { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+			/* (gear: six slots, three to a row so an item's name fits) */
+			.player .editor .wear { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+			.player .editor .wear select { width: 100%; }
 			.player a { color: #fff; font-size: 12px; }
 
 			/* Scores: one line each, with the shot by shot behind "Details". */
@@ -765,7 +768,7 @@
 				);
 				// What they wear: a choice per slot (players/gear.js), filled in once the site's list is here. Until
 				// then (or if the site can't be reached) nothing about their gear is sent, so it stays as it is.
-				const wear = el("div", { className: "colours" });
+				const wear = el("div", { className: "wear" });
 				let slots = null; // [[slot, select], ...]
 				const gearNow = () => (slots ? Object.fromEntries(slots.map(([slot, pick]) => [slot, pick.value]).filter(([, id]) => id)) : undefined);
 				// The face updates as things change, before saving.
