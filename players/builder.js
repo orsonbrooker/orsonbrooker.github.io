@@ -1090,8 +1090,11 @@ function setupTeams() {
 const SIDES = ["", "-fr", "-r", "-br", "-b", "-bl", "-l", "-fl"];
 // Turned by hand (the arrows, or a swipe on the preview): that side's dribble and shot, over and over.
 function showSteps(frames, facing = null, meta = null) {
-  const steps = facing === null ? [["idle", 3, 2]] : [];
-  for (const side of facing === null ? sidesOf(frames) : [facing]) {
+  // (first seen from the front left, where the sheet has that side: the tour starts there; else standing, from the front)
+  const all = sidesOf(frames), from = all.indexOf("-fl");
+  const tour = from < 0 ? all : [...all.slice(from), ...all.slice(0, from)];
+  const steps = facing === null && from < 0 ? [["idle", 3, 2]] : [];
+  for (const side of facing === null ? tour : [facing]) {
     if (!frames[`release${side}`] && facing === null) continue;
     steps.push(
       [`dribble${side}`, 14, 2],

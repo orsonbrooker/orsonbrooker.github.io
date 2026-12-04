@@ -703,7 +703,13 @@ function showScoreCard(row, rank, range, mode, bodyFor) {
   dialog.querySelector(".lb-top h3").textContent = `Top 10 ${scoresWord(mode)}`;
   const body = dialog.querySelector(".lb-body");
   bodyFor(row)
-    .then((canvas) => body.append(canvas))
+    .then((canvas) => {
+      // a small sheet (a kid baked from 3D is under 90 px tall) fills the box, each of its pixels a whole number of the screen's
+      const room = body.clientHeight - 16, dpr = window.devicePixelRatio || 1;
+      const k = Math.floor(Math.min(room / canvas.height, (body.clientWidth - 16) / canvas.width) * dpr);
+      if (k >= 1 && room > 0) canvas.style.height = `${(k * canvas.height) / dpr}px`;
+      body.append(canvas);
+    })
     .catch(() => {});
 
   const stats = dialog.querySelector(".lb-stats");

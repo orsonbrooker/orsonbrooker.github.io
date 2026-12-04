@@ -346,8 +346,11 @@ function plainBall(d) {
 /** One frame of a body (`rect`: [x, y, w, h] in its sheet) in a player's colours, as a picture that stands on its
  * own: with a plain ball in his hands where his sheet leaves the ball out. */
 export function standing(loadedBase, colours, rect) {
-  const art = recolor(loadedBase, colours, rect);
-  const held = loadedBase.meta.balls?.[`${rect[0]},${rect[1]}`];
+  return withBall(loadedBase.meta, recolor(loadedBase, colours, rect), rect);
+}
+/** A frame's picture with the ball it holds drawn in (a kid baked from 3D's sheet has no ball: the game draws its own). */
+export function withBall(meta, art, rect) {
+  const held = meta.balls?.[`${rect[0]},${rect[1]}`];
   if (!held) return art;
   const [cx, cy, r] = held;
   const c = document.createElement("canvas");

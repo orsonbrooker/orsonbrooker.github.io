@@ -17,7 +17,7 @@ import { ANIM_FPS, JUMP_APEX, JUMP_FRAME_TIME, player } from "../play/state.js";
 import { paletteSwapSliced, regionFaceLayersSteps } from "../players/pixelkit.js";
 import { kitOf, loadBuilt, loadTwin, partsOf, twinPrints } from "../players/built.js";
 import { breather, runSliced } from "../players/slices.js";
-import { BAKED_LIST, DEFAULT_TEAM, gameScale, loadBase, loadBases, loadStill, myPlayers, pickSize, pixelsSliced, recolor, recolorSliced, sized, standing, stillOf, thumbnail, useBakedKid } from "../players/recolor.js";
+import { BAKED_LIST, DEFAULT_TEAM, gameScale, loadBase, loadBases, loadStill, myPlayers, pickSize, pixelsSliced, recolor, recolorSliced, sized, standing, stillOf, thumbnail, useBakedKid, withBall } from "../players/recolor.js";
 
 // Spiky is the kid baked from 3D once his flag is on (shared/flags.js).
 if (flagOn("baked")) useBakedKid();
@@ -376,7 +376,9 @@ export function boardFace(row, img) {
   if (row.base) setFace(img, { thumb: img.src, base: row.base, colours: row.colours ?? {} });
 }
 
-// The whole player standing, for the card a leaderboard row opens.
+// The whole player standing, for the card a leaderboard row opens: turned to the front left where their sheet
+// has it (a kid baked from 3D's `card` frames, as on Choose your player), else facing the front.
+const shown = (meta) => (meta.frames.card ?? meta.frames.idle)[0];
 export async function boardBody(row) {
   const c = characters.list.find((p) => p.id === row.player);
   // An approved player in this device's team: shown in the kit they were sent in (boardLook), drawn like a
@@ -386,7 +388,7 @@ export async function boardBody(row) {
     // only the one frame, recoloured (thumbnail-sized work, not the whole sheet)
     const base = (await loadBases()).find((b) => b.id === row.base);
     const loaded = await loadBase(base, "/", pickSize(base, gameScale(stageWidth())));
-    return standing(loaded, sent ?? row.colours ?? {}, loaded.meta.frames.idle[0].slice(0, 4));
+    return standing(loaded, sent ?? row.colours ?? {}, shown(loaded.meta).slice(0, 4));
   }
   const entry = c ?? characters.list[0];
   const size = sizeFor(entry);
@@ -394,10 +396,10 @@ export async function boardBody(row) {
   const { meta, img } = await (entry.id === "orson" && entry.colours && !entry.tryingColours
     ? loadCharacter("orson", size, boardLook(entry), keyOf("orson-plain", size))
     : loadCharacter(entry.id, size));
-  const [x, y, w, h] = meta.frames.idle[0];
+  const [x, y, w, h] = shown(meta);
   const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
   canvas.getContext("2d").drawImage(img, x, y, w, h, 0, 0, w, h);
-  return canvas;
+  return withBall(meta, canvas, [x, y, w, h]);
 }
 
 // ---------- Frames ----------
