@@ -246,14 +246,14 @@ function renderPicker() {
       card.append(button, remove);
       // and a way to change them in the builder (a page of the website, not in the iOS app)
       if (!IN_APP) {
-        const edit = Object.assign(document.createElement("a"), { className: "edit", href: `/players/?edit=${encodeURIComponent(c.id)}`, innerHTML: icon("edit") });
+        const edit = Object.assign(document.createElement("a"), { className: "edit", href: `/games/shootaround/players/?edit=${encodeURIComponent(c.id)}`, innerHTML: icon("edit") });
         edit.setAttribute("aria-label", `Change ${c.name}`);
         card.append(edit);
       }
       return card;
     }),
     // The builder is a page of the website, not in the iOS app (which is just the game).
-    ...(IN_APP ? [] : [Object.assign(document.createElement("a"), { href: "/players/", className: "card make-player", innerHTML: `${icon("plus")}<span>Make your player</span>` })]),
+    ...(IN_APP ? [] : [Object.assign(document.createElement("a"), { href: "/games/shootaround/players/", className: "card make-player", innerHTML: `${icon("plus")}<span>Make your player</span>` })]),
   );
   if (team) showTeam();
 }

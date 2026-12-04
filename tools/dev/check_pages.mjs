@@ -5,7 +5,7 @@
 // `node tools/dev/verify.mjs pages` does this at phone, iPad and desktop sizes, with screenshots.
 import { describe, launchChrome, openTab, wait } from "./cdp.mjs";
 
-export const PAGES = ["/", "/games/shootaround/", "/players/", "/ideas/", "/lab/", "/404.html"];
+export const PAGES = ["/", "/games/shootaround/", "/games/shootaround/players/", "/ideas/", "/lab/", "/404.html"];
 
 /** The problems worth reporting on a page: a 404 for the 404 page itself is expected. */
 export const pageProblems = (tab) => tab.problems.filter((p) => !(p.kind === "404" && p.url?.endsWith("/404.html")));

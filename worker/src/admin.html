@@ -626,7 +626,7 @@
 			function renderPlayers() {
 				const box = document.getElementById("players");
 				box.replaceChildren();
-				if (!data.players.length) return box.append(el("div", { className: "empty", innerHTML: "No players yet.<br>They're made at /players/" }));
+				if (!data.players.length) return box.append(el("div", { className: "empty", innerHTML: "No players yet.<br>They're made at /games/shootaround/players/" }));
 				const by = (status) => data.players.filter((p) => p.status === status).sort((a, b) => a.name.localeCompare(b.name));
 				const sections = [
 					["new", "Requests waiting", true],
@@ -1047,7 +1047,7 @@
 			const MODE_ORDER = ["timed", "survival", "around", "threes", "horse"];
 			const MODE_NAMES = { timed: "Time attack", survival: "Sudden death", around: "Around the World", threes: "3-point contest", horse: "HORSE" };
 			const SERIES = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181"]; // fixed order, checked for colour blindness on the panel
-			const PAGE_NAMES = { "/": "Home", "/games/shootaround/": "Game", "/players/": "Player builder", "/ideas/": "Ideas board" };
+			const PAGE_NAMES = { "/": "Home", "/games/shootaround/": "Game", "/games/shootaround/players/": "Player builder", "/players/": "Player builder (old address)", "/ideas/": "Ideas board" };
 			const total = (a) => a.reduce((x, y) => x + y, 0);
 			const pct = (n, d) => (d ? `${Math.round((100 * n) / d)}%` : "-");
 			const shortDay = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" });

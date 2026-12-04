@@ -28,7 +28,7 @@ judgement calls the reviewer applies.
 - **Site:** plain JavaScript modules (no framework), built with Vite. On every push to `main`, GitHub
   Actions (`.github/workflows/pages.yml`) runs `npm run build` and publishes `dist/` to GitHub Pages at
   orsonbrooker.com, behind Cloudflare. Pages: `/` (`index.html`, `home/`), `/games/shootaround/` (uses
-  `<base href="/">`, so the game's code and assets live at the repo root), `/players/` (builder), `/ideas/`,
+  `<base href="/">`, so the game's code and assets live at the repo root), `/games/shootaround/players/` (builder), `/ideas/`,
   `404.html`, `/lab/` (hidden effects test page).
 - **Build:** `vite.config.js` bundles each page's scripts and stylesheets into `dist/build/` with hashed
   names (so new code always reaches visitors), and copies files the code fetches by URL (`assets/`,

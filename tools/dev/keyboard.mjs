@@ -482,7 +482,7 @@ export async function checkTouch(tab, base, record, out) {
   } else record("touch: choose a game", false, "a tap on the game didn't open Choose a game");
 
   // the site's pages
-  for (const [name, path, steps] of [["home", "/", []], ["ideas", "/ideas/", []], ["404", "/404.html", []], ["builder", "/players/", ["#tab-body", "#tab-team", "#tab-gear", "#tab-character"]]]) {
+  for (const [name, path, steps] of [["home", "/", []], ["ideas", "/ideas/", []], ["404", "/404.html", []], ["builder", "/games/shootaround/players/", ["#tab-body", "#tab-team", "#tab-gear", "#tab-character"]]]) {
     await tab.goto(base + path, 3000);
     await tap(tab, "main");
     for (const step of steps) await tap(tab, step);

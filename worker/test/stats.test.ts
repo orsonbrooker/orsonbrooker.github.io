@@ -91,7 +91,7 @@ test("stats count games, saves and features from what's saved, and page views on
 		assert.equal(await copyPageViews(env), 0); // no token: nothing asked
 		assert.equal(asked, null);
 		assert.equal(await copyPageViews(withToken), 2);
-		assert.deepEqual(asked!.variables.paths, ["/", "/games/shootaround/", "/players/", "/ideas/"]);
+		assert.deepEqual(asked!.variables.paths, ["/", "/games/shootaround/", "/games/shootaround/players/", "/players/", "/ideas/"]);
 		assert.equal(await copyPageViews(withToken), 2); // again: replaced, not added
 		assert.equal((db.prepare("SELECT SUM(views) AS n FROM page_views").get() as { n: number }).n, 65);
 		assert.equal(asked!.variables.from, today); // carries on from the last day copied

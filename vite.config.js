@@ -13,7 +13,8 @@ const ROOT = import.meta.dirname;
 const PAGES = {
   home: "index.html",
   shootaround: "games/shootaround/index.html",
-  players: "players/index.html",
+  players: "games/shootaround/players/index.html",
+  playersOld: "players/index.html", // the builder's old address: sends them on
   ideas: "ideas/index.html",
   lab: "lab/index.html",
   notFound: "404.html",

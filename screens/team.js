@@ -36,7 +36,7 @@ export const needsTeam = (player, gameMode) =>
 /** The builder, on this own player's Team tab; saving there comes back to Choose a game. */
 export function editTeam(player) {
   if (IN_APP) return; // no builder in the app (and so no players of its own)
-  location.assign(`/players/?edit=${encodeURIComponent(player.id)}&tab=team&back=modes`);
+  location.assign(`/games/shootaround/players/?edit=${encodeURIComponent(player.id)}&tab=team&back=modes`);
 }
 
 /**
@@ -278,7 +278,7 @@ export function chooseTeam(note = "") {
       ...(note ? [el("p", { className: "confirm-detail team-gone", textContent: note })] : []),
       el("p", { className: "team-why", textContent: "Your games count for your team on Top teams." }),
       el("div", { className: "team-choices" }, ...joined.map((t) => row(t, true)), ...TEAMS.map((t) => row(t, false))),
-      ...(IN_APP ? [] : [el("a", { className: "team-make", href: "/players/", textContent: "Make a team, or join a friend's with a code, in Make your player." })]),
+      ...(IN_APP ? [] : [el("a", { className: "team-make", href: "/games/shootaround/players/", textContent: "Make a team, or join a friend's with a code, in Make your player." })]),
     );
     // a team has to be chosen the first time (Escape does nothing); changing it can be left
     if (!myTeam()) dialog.dataset.keysRequired = "";

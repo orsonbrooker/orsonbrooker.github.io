@@ -14,7 +14,7 @@
 const VERSION = "__VERSION__";
 const BUILT_AT = +"__BUILT_AT__";
 const BUILD = new Set(JSON.parse('__BUILD__')); // every /build/ file of this deploy
-const PAGES = ["/", "/games/shootaround/", "/players/", "/ideas/", "/404.html"];
+const PAGES = ["/", "/games/shootaround/", "/games/shootaround/players/", "/ideas/", "/404.html"];
 
 const CODE = "code"; // /build/*
 const STAMPED = "stamped"; // ?v= or hash-named files

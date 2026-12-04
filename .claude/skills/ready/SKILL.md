@@ -45,7 +45,7 @@ a branch that only passed some of the steps.
 
 - `npm run verify -- serve`. It builds, starts the phone server on a free port and prints the localhost,
   Wi-Fi and Tailscale links. Leave it running. Give links to the pages this branch changed (for example
-  `/games/shootaround/`, `/players/?base=buns`), not just the home page.
+  `/games/shootaround/`, `/games/shootaround/players/?base=buns`), not just the home page.
 - Before verify exists: `npm run build`, pick a free port (`lsof -i :5174`, then 5176, 5177...), run
   `/usr/bin/python3 tools/dev/lan_server.py <port> dist` in the background, and build the links from
   `ipconfig getifaddr en0` and, if Tailscale is up, `tailscale ip -4`. The game's `/api` calls need the

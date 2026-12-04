@@ -2,7 +2,7 @@
 // the leaderboard, and which frame of the chosen player's sheet to draw right now.
 //
 // assets/characters/index.json lists the hand-made players (tools/build_character.py). Players
-// made with the builder (/players/) come from the API once approved, drawn from a base body in
+// made with the builder (/games/shootaround/players/) come from the API once approved, drawn from a base body in
 // their chosen colours.
 
 import { myTeamKit } from "../players/community.js";

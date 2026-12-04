@@ -17,7 +17,7 @@ players/builder.js	yes.innerHTML = `${icon("coins")}Buy for ${style.price}`;
 players/builder.js	make.innerHTML = `${icon("plus")}Make a team`;
 screens/base.js	muteBtn.innerHTML = icon(sound.muted ? "mute" : "sound");
 screens/base.js	menuSound.querySelector("[data-icon]").innerHTML = icon(sound.muted ? "mute" : "sound");
-screens/menus.js	...(IN_APP ? [] : [Object.assign(document.createElement("a"), { href: "/players/", className: "card make-player", innerHTML: `${icon("plus")}<span>Make your player</span>` })]),
+screens/menus.js	...(IN_APP ? [] : [Object.assign(document.createElement("a"), { href: "/games/shootaround/players/", className: "card make-player", innerHTML: `${icon("plus")}<span>Make your player</span>` })]),
 ui/confirm.js	dialog.innerHTML = `
 ui/form.js	message.innerHTML = error && text ? icon("close") : "";
 ui/icons.js	for (const el of root.querySelectorAll("[data-icon]")) el.innerHTML = icon(el.dataset.icon);

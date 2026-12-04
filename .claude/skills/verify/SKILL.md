@@ -58,7 +58,7 @@ Local URLs below are on whatever `verify` (or `serve`) prints. In `?debug` the g
   `game.zoneCenter()` when the green moves). Pause button or Escape pauses. Game over has Play again,
   Replay (best shot in slow motion), Change game, Change player. `HELPERS` in `tools/dev/play.mjs` does
   all of this. Courts: `await game.setCourt("gym-windy")`; repeatable games: `game.setSeed(n)`.
-- **Player builder** `/players/`: tabs Character (`#tab-character`: colour chips, swatches, the wall of
+- **Player builder** `/games/shootaround/players/`: tabs Character (`#tab-character`: colour chips, swatches, the wall of
   `.character-card` bodies), Team, Gear; on a phone
   the preview canvas (`#preview`) is covered on the Character tab, so open Team to see it. Done (`#done-open`) asks for a
   nickname and a robot check (Turnstile), which needs the local Worker. `?debug&gear=cap` tries gear (test mode only; on Spiky).

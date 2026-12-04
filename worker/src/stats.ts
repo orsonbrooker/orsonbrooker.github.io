@@ -16,7 +16,7 @@ const DAYS = 30; // the window for the charts and adoption
 const KEEP_MS = 5 * 60 * 1000; // how long an answer is reused (per Worker)
 
 /** The pages whose views are copied from Cloudflare. */
-export const PAGES = ["/", "/games/shootaround/", "/players/", "/ideas/"];
+export const PAGES = ["/", "/games/shootaround/", "/games/shootaround/players/", "/players/", "/ideas/"];
 
 const sinceDay = (days: number) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
 

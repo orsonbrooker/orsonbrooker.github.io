@@ -11,7 +11,7 @@ flowchart LR
   subgraph Browser["Player's browser"]
     Home["/ home"]
     Game["/games/shootaround/<br/>game.js + modules"]
-    Builder["/players/ builder"]
+    Builder["/games/shootaround/players/ builder"]
     Ideas["/ideas/ board"]
     LS[("localStorage<br/>bests, own players,<br/>daily challenge, device id")]
   end
@@ -268,7 +268,7 @@ Terms used across the code:
   the player's number) and *Gear* (shoe colour, and what a kid baked from 3D can wear; the shop's ball styles are in the code but
   hidden, since no builder body holds a ball of its own to try one on). *Done* opens a sheet with
   the nickname and "Play now" (nothing is sent, so no robot check); under it, "Send to Orson" opens the step that sends them to Orson, and only then loads Turnstile. The cards load every body in the background. Own players have an edit pencil in the game's picker:
-  `/players/?edit=<id>` loads them (body, colours, team and kit, number, size) and saving keeps their id, even
+  `/games/shootaround/players/?edit=<id>` loads them (body, colours, team and kit, number, size) and saving keeps their id, even
   under a new name; one already sent (`sent` in the save) is told that sending again sends the new look. A send carries the own
   player's id and the device id (as `local_key`, a keyed hash), so sending the same player again replaces its
   request while it still waits (all checks first, then the swap in one batch); once approved, the new look waits
@@ -427,7 +427,7 @@ Terms used across the code:
   (where every player started) counts as not picked (`teamPicked` in `players/recolor.js`): the builder opens
   it with no team, and the game asks before its next scored game ("Pick Dude's team", `askPlayerTeam`).
   Choose a game's Team button, and that question, open the builder on that player's Team tab
-  (`/players/?edit=<id>&tab=team&back=modes`); saving goes back to Choose a game (`#modes`). A player whose
+  (`/games/shootaround/players/?edit=<id>&tab=team&back=modes`); saving goes back to Choose a game (`#modes`). A player whose
   community team is gone or left is left with no team, to pick again. Until then their games count for no
   team. The iOS app has no builder: its players from saved progress aren't asked and their Team button only shows.
 - **Top teams:** per mode, this week and all time (`GET /api/teams`, edge-cached and cleared with the mode's

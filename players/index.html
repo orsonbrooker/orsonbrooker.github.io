@@ -1,153 +1,16 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#5f5d77" />
-    <title>Make your player | Orson Brooker</title>
-    <meta name="description" content="Make your own basketball player for Orson’s Shootaround game." />
-    <link rel="canonical" href="https://orsonbrooker.com/players/" />
-
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Orson Brooker" />
-    <meta property="og:url" content="https://orsonbrooker.com/players/" />
-    <meta property="og:title" content="Orson Brooker | Make your player" />
-    <meta property="og:description" content="Make your own player for Orson’s basketball game." />
-    <meta property="og:image" content="https://orsonbrooker.com/assets/share/players.jpg" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Six pixel-art basketball players in different colours" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://orsonbrooker.com/assets/share/players.jpg" />
-
-    <link rel="icon" href="/favicon.ico?v=2" sizes="48x48" />
-    <link rel="icon" href="/icons/favicon-32.png?v=2" type="image/png" sizes="32x32" />
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=2" />
-    <link rel="manifest" href="/site.webmanifest" />
-
-    <link rel="stylesheet" href="../styles.css" />
-    <link rel="stylesheet" href="../feedback/widget.css" />
-    <link rel="stylesheet" href="../players/builder.css" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Make your player</title>
+    <!-- The builder lives with the game now. This is its old address: it sends them on, keeping the rest of the link (a player to edit). -->
+    <link rel="canonical" href="https://orsonbrooker.com/games/shootaround/players/" />
+    <meta name="robots" content="noindex" />
+    <script type="module" src="../players/moved.js"></script>
+    <noscript><meta http-equiv="refresh" content="0; url=/games/shootaround/players/" /></noscript>
   </head>
-  <body class="builder-page">
-    <nav class="site-nav" data-site-nav></nav>
-    <header class="builder-top" data-keys="grid">
-      <a class="back-link" data-back-link href="/games/shootaround/"></a>
-      <h1>Make your player</h1>
-      <button type="button" class="fb-button fb-primary builder-done" id="done-open"><span data-icon="check"></span>Done</button>
-    </header>
-
-    <main class="builder" id="builder" data-tab="character">
-      <div class="builder-stage" data-keys="grid">
-        <canvas id="preview" width="400" height="512" aria-label="Your player"></canvas>
-        <button type="button" class="turn-button left" id="turn-left" aria-label="Turn them left" hidden><span data-icon="back"></span></button>
-        <button type="button" class="turn-button right" id="turn-right" aria-label="Turn them right" hidden><span data-icon="next"></span></button>
-        <p class="builder-name"><span id="preview-name"></span></p>
-      </div>
-
-      <nav class="builder-tabs" role="tablist" aria-label="Make your player" data-keys="row">
-        <button type="button" role="tab" id="tab-character" aria-controls="pane-character" data-tab="character"><span data-icon="player"></span>Character</button>
-        <button type="button" role="tab" id="tab-team" aria-controls="pane-team" data-tab="team"><span data-icon="jersey"></span>Team</button>
-        <button type="button" role="tab" id="tab-gear" aria-controls="pane-gear" data-tab="gear"><span data-icon="shoe"></span>Gear</button>
-      </nav>
-
-      <div class="builder-panel" id="panel" data-keys="grid">
-        <section id="pane-character" role="tabpanel" aria-labelledby="tab-character" data-pane="character">
-          <div class="look">
-            <p class="pane-title">Your colours</p>
-            <div class="part-chips" role="radiogroup" aria-label="Colour to change" id="look-parts"></div>
-            <div class="swatch-row" id="look-swatches"></div>
-          </div>
-          <p class="pane-title">Pick your character</p>
-          <div class="character-wall" id="bases"></div>
-        </section>
-
-        <section id="pane-team" role="tabpanel" aria-labelledby="tab-team" data-pane="team" hidden>
-          <div class="team-now">
-            <div class="team-now-name"><span class="mini-label">Playing for</span><b id="team-now"></b><span id="team-now-badge"></span></div>
-          </div>
-          <div class="kit-row">
-            <div class="kit-picker" role="radiogroup" aria-label="Kit" id="kit-picker"></div>
-            <label class="number-field"><span class="mini-label">Number</span><input id="number" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" placeholder="0-99" /></label>
-          </div>
-          <div id="team-list"></div>
-          <div id="team-editor" hidden>
-            <label class="field"><span class="mini-label">Team name</span><input id="team-name" type="text" maxlength="10" autocomplete="off" /></label>
-            <div class="kit-colours" id="kit-colours"></div>
-            <div class="team-extra" id="team-extra"></div>
-            <div class="editor-actions">
-              <button type="button" class="fb-button" id="team-delete">Delete</button>
-              <button type="button" class="fb-button fb-primary" id="team-done"><span data-icon="check"></span>Done</button>
-            </div>
-          </div>
-          <div class="fb-check" id="team-check" hidden></div>
-          <p class="fb-message" id="team-message" role="status"></p>
-          <p class="fb-hint">Every team has a home kit and an away kit.</p>
-        </section>
-
-        <section id="pane-gear" role="tabpanel" aria-labelledby="tab-gear" data-pane="gear" hidden>
-          <div id="gear-main">
-            <div id="wear" hidden>
-              <div class="gear-head">
-                <p class="pane-title">What you wear</p>
-                <span class="coins" id="wear-coins"></span>
-              </div>
-              <div class="slot-chips" id="wear-slots" role="tablist" aria-label="Where it goes"></div>
-              <div class="ball-grid" id="wear-items"></div>
-            </div>
-            <div id="shoe-colours">
-              <p class="pane-title">Shoes</p>
-              <div class="swatch-row" data-part="shoes"></div>
-            </div>
-            <div id="ball-pick" hidden>
-              <div class="gear-head">
-                <p class="pane-title">Ball</p>
-                <span class="coins" id="coins"></span>
-              </div>
-              <div class="ball-grid" id="balls"></div>
-            </div>
-            <p class="fb-message" id="gear-message" role="status"></p>
-          </div>
-          <div class="buy-panel" id="ball-buy" hidden>
-            <canvas id="buy-art" width="96" height="96"></canvas>
-            <h2 id="buy-name"></h2>
-            <p class="buy-price" id="buy-price"></p>
-            <p class="fb-hint" id="buy-say"></p>
-            <div class="editor-actions">
-              <button type="button" class="fb-button" id="buy-cancel">Cancel</button>
-              <button type="button" class="fb-button fb-primary" id="buy-yes"></button>
-            </div>
-          </div>
-        </section>
-      </div>
-    </main>
-
-    <!-- Done: a real dialog, so the browser takes focus in (to the nickname), keeps it there, closes it on
-         Escape and gives focus back to Done (ui/keys.js). -->
-    <dialog class="builder-done-sheet" id="done-sheet" aria-labelledby="done-title" data-keys="grid">
-    <form id="form">
-      <div class="done-head">
-        <h2 id="done-title">Ready to play?</h2>
-        <button type="button" class="icon-close" id="done-close" aria-label="Keep making"><span data-icon="close"></span></button>
-      </div>
-      <label class="field"><span class="mini-label">Nickname</span><input id="name" type="text" maxlength="12" autocomplete="off" required placeholder="Up to 12 letters" autofocus /></label>
-      <p class="fb-hint">Just a nickname, please. No real names or schools.</p>
-      <button type="button" class="fb-button fb-primary" id="play"><span data-icon="play"></span>Play now</button>
-      <p class="fb-hint">Saved on this device, so only you can see them.</p>
-      <p class="fb-message" id="message" role="status"></p>
-      <!-- Sending is a step of its own, only for a kid who wants it: the robot check loads only then. -->
-      <button type="button" class="done-more" id="send-open" aria-expanded="false" aria-controls="send-step">Send to Orson</button>
-      <div class="send-step" id="send-step" hidden>
-        <p class="fb-hint">Send them to Orson. He checks every player, then they're in the game for everyone.</p>
-        <p class="fb-hint" id="sent-note" hidden>You sent them to Orson before. Sending them again sends this new look for Orson to check.</p>
-        <div class="fb-check" id="check"></div>
-        <button type="submit" class="fb-button" id="send">Send</button>
-      </div>
-    </form>
-    </dialog>
-
-    <script type="module" src="../players/builder.js"></script>
-    <script type="module" src="../ui/nav.js"></script>
-    <script type="module" src="../offline.js"></script>
+  <body>
+    <a href="/games/shootaround/players/">Make your player</a>
   </body>
 </html>

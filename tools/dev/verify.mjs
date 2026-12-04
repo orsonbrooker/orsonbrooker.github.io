@@ -387,7 +387,7 @@ async function perf() {
     const b = await openTab(chrome.port);
     await b.send("Page.addScriptToEvaluateOnNewDocument", { source: FRAME_TIMER });
     await b.viewport(vp.width, vp.height, vp);
-    await b.goto(`${srv.base}/players/?flags=baked,gear`, 4000);
+    await b.goto(`${srv.base}/games/shootaround/players/?flags=baked,gear`, 4000);
     await b.run(`document.querySelector('.character-card[aria-label="Spiky"]')?.click(); return 1;`);
     await wait(8000);
     await b.throttle(4);
@@ -412,7 +412,7 @@ async function perf() {
     await k.send("Page.bringToFront");
     await k.send("Page.addScriptToEvaluateOnNewDocument", { source: LONG_TASKS });
     await k.viewport(vp.width, vp.height, vp);
-    await k.goto(`${srv.base}/players/?flags=baked,gear`, 9000);
+    await k.goto(`${srv.base}/games/shootaround/players/?flags=baked,gear`, 9000);
     await k.throttle(4);
     const timed = async (step, mark, ms = 9000) => {
       const t0 = await k.run(`window.__long.length = 0; performance.clearMarks(${JSON.stringify(mark)}); ${step} return performance.now();`);
@@ -569,7 +569,7 @@ async function serve() {
     `this Mac:  ${links[0]}`, lan ? `same Wi-Fi: http://${lan}:${port}${game}` : "no Wi-Fi address (en0)",
     tail ? `Tailscale: http://${tail}:${port}${game}` : "Tailscale isn't installed or isn't up",
     listening(8787) ? "the local Worker is up on 8787, so scores and players work" : "the local Worker isn't running on 8787: the game works, but scores and players won't send",
-    "The builder is at /players/ and the ideas board at /ideas/ on the same address.",
+    "The builder is at /games/shootaround/players/ and the ideas board at /ideas/ on the same address.",
   ].join("\n"));
   for (const l of links) console.log(l);
   return { port, pid: proc.pid, links };
@@ -601,15 +601,15 @@ const KEY_SCREENS = {
   home: { path: "/" },
   lost: { path: "/404.html" },
   ideas: { path: "/ideas/" },
-  "builder-character": { path: "/players/" },
-  "builder-team": { path: "/players/", steps: [click("#tab-team")] },
-  "builder-team-editor": { path: "/players/", steps: [click("#tab-team"), click(".make-team")] },
-  "builder-gear": { path: "/players/", steps: [click("#tab-gear")] },
+  "builder-character": { path: "/games/shootaround/players/" },
+  "builder-team": { path: "/games/shootaround/players/", steps: [click("#tab-team")] },
+  "builder-team-editor": { path: "/games/shootaround/players/", steps: [click("#tab-team"), click(".make-team")] },
+  "builder-gear": { path: "/games/shootaround/players/", steps: [click("#tab-gear")] },
   // with gear out (its flag): the kids baked from 3D wear it, and it's sold here and in the game's shop
-  "builder-gear-on": { path: "/players/?flags=baked,gear", steps: [click("#tab-gear"), SETTLE] },
+  "builder-gear-on": { path: "/games/shootaround/players/?flags=baked,gear", steps: [click("#tab-gear"), SETTLE] },
   "shop-gear": { path: "/games/shootaround/?flags=baked,gear", steps: [click("#shop-button"), SETTLE] },
   // Done, with a team picked so it opens its sheet
-  "builder-done": { path: "/players/", steps: [click("#tab-team"), click(".team-pick"), click("#tab-character")] },
+  "builder-done": { path: "/games/shootaround/players/", steps: [click("#tab-team"), click(".team-pick"), click("#tab-character")] },
   "choose-player": { path: "/games/shootaround/", keys: [" ", "Enter"] },
   "horse-turn": {
     path: "/games/shootaround/",

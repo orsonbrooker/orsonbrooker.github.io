@@ -46,7 +46,7 @@ const files = changes.map((c) => c.path).concat(changes.filter((c) => c.from).ma
 const touched = (re) => files.filter((f) => re.test(f));
 
 // ---- Pages: follow each page's <script>/<link> and their imports at <head>.
-const PAGES = { "/": "index.html", "/games/shootaround/": "games/shootaround/index.html", "/players/": "players/index.html",
+const PAGES = { "/": "index.html", "/games/shootaround/": "games/shootaround/index.html", "/games/shootaround/players/": "games/shootaround/players/index.html",
   "/ideas/": "ideas/index.html", "/lab/": "lab/index.html", "404": "404.html" };
 const resolveFrom = (dir, ref) => posix.normalize(ref.startsWith("/") ? ref.slice(1) : posix.join(dir, ref));
 const reach = (htmlPath) => {
@@ -75,7 +75,7 @@ for (const [page, html] of Object.entries(PAGES)) {
 // Files fetched by URL, not imported.
 const byUrl = (page, re) => { const hit = touched(re); if (hit.length) pages[page] = [...new Set([...(pages[page] ?? []), ...hit])]; };
 byUrl("/games/shootaround/", /^(assets\/(characters|voice|sfx|courts?|balls?)\/|assets\/[^/]+\.(png|webp|json)$|games\/shootaround\/)/);
-byUrl("/players/", /^assets\/characters\//);
+byUrl("/games/shootaround/players/", /^assets\/characters\//);
 byUrl("/admin", /^(worker\/src\/admin\.(html|ts)|players\/(recolor|shades)\.js|assets\/characters\/)/);
 
 // ---- Modes: a mode's own file, or everything when the shared rules or the round change.

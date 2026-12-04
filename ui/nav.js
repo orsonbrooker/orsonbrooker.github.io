@@ -13,7 +13,7 @@ import "./keys.js"; // the arrow keys and focus, the same on every page
 
 const LINKS = [
   { href: "/games/shootaround/", label: "Play", icon: "play" },
-  { href: "/players/", label: "Players", icon: "players" },
+  { href: "/games/shootaround/players/", label: "Players", icon: "players" },
   { href: "/ideas/", label: "Ideas", icon: "ideas" },
 ];
 
