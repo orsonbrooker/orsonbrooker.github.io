@@ -381,6 +381,20 @@ class Kid:
                 (a, ya, _o, _t), (b, _yb, _o2, _t2) = sorted(eyes, key=lambda e: e[0][0])
                 for px in range(a[-1] + 2, b[0] - 1):
                     rim(px, ya - 1)  # the bridge
+        # Face paint, drawn: two stripes on each cheek under the eye, the lower one a pixel further out, in the
+        # item's own material so the game tints them (the team's colour).
+        paint_of = {**(self.meta.get("stamps") or {}), **(self.stamps or {})}.get("paint")
+        if paint_of and not frames_of:
+            g = ids[paint_of]
+            ink = self.ramps[g](3.0)
+            for xs, ey, out, to in eyes:
+                for row, shift in ((3, 0), (5, out)):
+                    for px in xs:
+                        px, py = px + shift, ey + row
+                        if 0 <= py < H and 0 <= px < W and mat[py, px] == ids["skin"] and part[py, px] == 2 and not line[py, px]:
+                            rgba[py, px] = (*ink, 255)
+                            region[py, px] = self.mats[g][1]
+                            owner[py, px] = g
 
 
 def tidy(mat):
@@ -563,9 +577,9 @@ def gear_layer(kid, worn, placed, out, item, cid):
     print(f"gear {item}: {len(frames)} frames, layer {wide} x {y + rowh}, {stray} changed pixels below his head")
 
 
-TWO_COLOURS = {"beanie", "socks", "hightops", "sleeve", "goggles"}
+TWO_COLOURS = {"beanie", "socks", "hightops", "sleeve", "goggles", "flames", "hoodie"}
 HELD_BALL = 16  # the ball in his hands, in art pixels across: PIXEL_BALL in play/scene.js, the size the game draws it for a pixel sheet
-STAMPED = {"glasses"}  # gear drawn by stamp_face rather than baked on him: its layer needs no bake of its own
+STAMPED = {"glasses", "paint"}  # gear drawn by stamp_face rather than baked on him: its layer needs no bake of its own
 FACE_SIDE = 42  # his picture for pickers, in art pixels: his head (hair to chin) fills about 0.63 of it, as a drawn body's does
 
 
@@ -576,7 +590,7 @@ def pack(src, out, cid="baked", *gear):
     os.makedirs(out, exist_ok=True)
     kid = Kid(src)
     # (an item that's drawn on his face, not modelled, comes from his own frames with it stamped on: STAMPED)
-    worn = {i: Kid(d, stamps={i: "gear1"} if i in STAMPED else None) for i, d in (g.split("=") for g in gear) if i not in (kid.meta.get("stamps") or {})}
+    worn = {i: Kid(d, stamps={i: "gear1"} if i in STAMPED else None) for i, d in (g.split("=") for g in gear) if not (i in STAMPED and kid.meta.get("stamps"))}  # (a kid who always wears glasses has nothing else drawn on his face)
     placed = {}
     fx, fy = kid.meta["foot"]
     frames, cells, faces, x, y, rowh, wide = {}, [], {}, 0, 0, 0, 0

@@ -29,8 +29,11 @@ export const ballStyle = (id) => BALL_STYLES.find((s) => s.id === id) ?? null;
 /** @type {Record<string, number>} */
 export const GEAR_PRICES = {
   wrist: 60,
+  paint: 70,
   headband: 80,
   socks: 80,
+  stripes: 90,
+  bolt: 100,
   glasses: 100,
   cap: 120,
   backcap: 120,
@@ -38,6 +41,8 @@ export const GEAR_PRICES = {
   sleeve: 120,
   goggles: 150,
   shades: 200,
+  hoodie: 220,
+  flames: 250,
   hightops: 250,
 };
 

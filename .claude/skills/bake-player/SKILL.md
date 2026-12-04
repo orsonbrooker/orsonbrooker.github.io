@@ -188,6 +188,10 @@ Each kid is one file of plain numbers, `tools/art3d/kids/<id>.py`; `bake_kid.py`
 (`bake.sh all` and `gear` take the character id; for `head` and `capcheck` put `KID=<id>` in front). Copy
 `kids/baked.py`, change its numbers, give the kid his own work dir, and leave the script alone:
 
+- **Long wavy hair** (`kids/baked-headband.py`, `_waves`): strands hung round the head, each a run of short tubes
+  that swings one way then the other on its way down, a beat off its neighbour, ending at different heights.
+  Nearly all one tone with a strand of shade every third: straight tubes in alternating tones read as blocks,
+  and a tall dome of bumps over the band read as a mushroom.
 - **Colours:** `COLOURS` (skin, the four hair tones, jersey, team, shorts, shoes, eyes), sampled from the reference.
 - **Size and build:** `SIZE`, `TORSO` (the loft rows), `NECKLINE`, `LIMBS` (radii).
 - **Head:** `SKULL`, `FACE_ROWS`, `EAR`, `NOSE`, `FACE`, `FEATURES` and the round they lie on.
@@ -235,14 +239,29 @@ that changes), hands and shoes, the gear, the ball, and how a face is drawn (`st
 - **Plain glasses are drawn, not modelled** (`STAMPED` in `bake_toon.py`): big rims a pixel wide (a pixel clear of
   the eye above and toward his nose, two below and on the outer side), a bridge and an arm back to the ear
   on every side of his head that shows. `pack` makes their gear layer from the kid's own frames.
+  **Face paint** is drawn the same way: two stripes on each cheek under the eye, the lower a pixel further
+  out, only on the skin of his face. A kid who always wears glasses gets no other drawn item.
+- **Jersey prints (stripes, bolt) are a thin shell just over his jersey** (`over_torso` in `bake_kid.py`), cut
+  much finer than his body and kept only where the print is, so his body is the same mesh with or without
+  it. **His number has his chest and back** (the game prints it only on jersey pixels, so a print there
+  would cut it): the stripes run down each side of the number, front and back (`stripes_at`), and the bolt
+  is on each side of him under his arm (`BOLT`, in degrees round his body and height), which shows when he
+  dribbles or shoots and hardly at all standing with his arms down.
+- **The hoodie** is a shell over his torso from neck to just past his waistband, a hood behind his neck (its
+  own part, `hood`, so it gets an outline against his back) and sleeves a little fatter than his arms, with
+  the hem and cuffs in the second colour. It covers his number. **Flame shoes** are the whole shoe with
+  flames of the second colour painted from the toe back (`flame`), on a finer shoe so the tongues have
+  clean edges.
 - **A body that gear now covers** (Glasses, Cap) is `"retired": true` in `baked.json`: off the builder's wall,
   still drawn for a player who has it.
-- **Something a body always wears** (Headband's band, Glasses' glasses, Cap's backwards cap) is `WEARS` in
+- **Something a body always wears** (Glasses' glasses, Cap's backwards cap) is `WEARS` in
   the kid's file: `{item: (material, material)}`, the same models as gear but in the body's own colours, so
-  it's part of his sheet. Leave that body out of `ready` for gear in the same place (no hat on Cap).
+  it's part of his sheet. Leave that body out of `ready` for gear in the same place (no hat on Cap). The body
+  drawn as Headband isn't one of these any more: baked he's Wavy, a boy with long hair, and a headband is gear
+  he can put on (Luke, 4 Dec 2026). His body id is still `headband`.
 - **Gear** is modelled once in `bake_kid.py` and fits every kid: on the head (`cap`, `backcap`, `beanie`,
   `headband`, `glasses`/`shades`/`goggles`, built round his head and hair) or part of his skin's mesh so it
-  bends with him (`wrist`, `sleeve`, `socks`, `hightops`). `wear=<item>` on the bake's command line puts one
+  bends with him (`wrist`, `sleeve`, `socks`, `hightops`, `flames`, `stripes`, `bolt`, `hoodie`). `wear=<item>` on the bake's command line puts one
   on. An item in `TWO_COLOURS` (`bake_toon.py`) takes the player's second colour on its `gear2` parts;
   otherwise `gear2` is a darker shade of the first.
 - **A move drawn finer:** `finer(move, 2)` in `MOVES` bakes two frames for each of the move's own, and the
@@ -273,8 +292,7 @@ and their gear, three at a time.
 - With the `baked` flag on, Orson is drawn as him (`loadRoster()` in `play/players.js`); off, Orson is as he was
   and `assets/characters/baked.json` isn't read. His picker face is `face` in
   `sprites.json` (`FACE_SIDE` in `bake_toon.py`): his head fills about as much of it as a drawn body's.
-- Gear not modelled yet: flame shoes, face paint, the jersey prints (stripes, bolt) and the hoodie. A player's
-  gear is kept on their device only: the server doesn't store it, so approved players show without it.
+- A player's gear is kept on their device only: the server doesn't store it, so approved players show without it.
 - Twist bones are in the skeleton and nothing drives them, on purpose: his limbs are round and one colour, so a
   turn along their length changes no pixel. Drive them when something patterned goes on a limb.
 - Hair lag: his hair is on its own `hair` bone and can follow his head like a weight on a soft spring

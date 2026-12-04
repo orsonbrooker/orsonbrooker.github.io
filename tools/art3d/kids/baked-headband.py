@@ -1,45 +1,63 @@
-"""Headband, baked: the shared body and face (kids/baked.py) with his own hair, long and wavy to his shoulders,
-and the sweatband he always wears.
+"""Wavy (the body players have as `headband`), baked: the shared body and face (kids/baked.py) with his own hair, long and
+wavy to his shoulders. He was first drawn in a sweatband; that's gear now, which he can put on like anyone.
 """
+import math
 import os
 import runpy
 
 globals().update({k: v for k, v in runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "baked.py")).items() if k.isupper()})
 
-COLOURS = {**COLOURS, "skin": "#cd8d70", "hair": "#7d524b", "hairdark": "#4e332e", "hairlight": "#96625a", "hairshade": "#66433d"}  # noqa: F821
+COLOURS = {**COLOURS, "skin": "#cd8d70", "hair": "#7a5040", "hairdark": "#4f3030", "hairlight": "#99694b", "hairshade": "#623c34"}  # noqa: F821
 
 # His own build and face: broad shoulders over a narrow waist; flat brows and a small mouth.
 TORSO, LIMBS = BUILD(TORSO, LIMBS, shoulders=1.08, waist=0.94, arms=1.08, legs=1.05)  # noqa: F821
 LOOK = dict(brow="flat", mouth="small", ears="covered")
 
-WEARS = {"headband": ("sock", "sock")}  # part of him: white, as he was first drawn
-BAND = (73.4, 76.2, 1.0)  # (narrow and low on his forehead, pressed into his hair, which stands out above and below it)
-
-# His hair: a big wavy top parted in the middle, standing out over the band, and long loose waves down the back
-# and sides to his shoulders, wider than his head.
+# His hair: brown, parted in the middle and smooth over the top (not a tall dome),
+# then long loose waves down the back and sides to his shoulders, wider than his head. (sampled from his drawing)
 HAIR = dict(
     middle=(0, 1.2, 73.0),
-    half=(10.6, 12.8, 11.6),
+    half=(10.8, 12.9, 10.9),
     half_under_cap=(9.9, 12.2, 12.2),
-    crown=(0, 0.3, 0.95),
-    swirl=0.3,
-    clumps=12,
-    halo=(0.3, 1.2),
+    crown=(0, 0.2, 0.97),
+    swirl=0.25,
+    clumps=9,
+    row=0.1,
+    halo=(0.35, 1.15),
     part=0,
     line=dict(base=64.5, forehead=10.5, ears=7.5, nape=4.0),
     lag=1,
 )
-_tones = ("hair", "hairshade", "hair", "hairlight", "hair", "hairshade", "hair")
-HAIR["pieces"] = (
-    # the top, standing out over the band (a hat presses it flat)
-    BUMPS((0, 1.2, 74.0), (11.6, 13.2, 12.6), [(0.0, 1, 4.6, 0.72), (0.5, 6, 4.6, 0.8), (0.86, 9, 4.3, 0.9)], tones=("hair", "hairlight", "hair", "hairshade"), flat=True, hat=False)  # noqa: F821
-    # down the back in waves: out, in a little, and out again at the ends
-    + [dict(tube=((x, 12.4 - abs(x) * 0.42, 70.5), (x * 1.22, 14.2 - abs(x) * 0.5, 63.5), 3.6, 4.0), tone=_tones[i], flat=True) for i, x in enumerate((-10.4, -7.2, -3.6, 0, 3.6, 7.2, 10.4))]
-    + [dict(tube=((x * 1.22, 14.2 - abs(x) * 0.5, 63.5), (x * 1.3, 13.6 - abs(x) * 0.5, 56.0 + abs(x) * 0.25), 4.0, 2.4), tone=_tones[(i + 1) % 7], flat=True) for i, x in enumerate((-10.4, -7.2, -3.6, 0, 3.6, 7.2, 10.4))]
-    # down each side over his ears, standing out from his cheeks
-    + [dict(tube=((s * 10.4, 5.0, 71.0), (s * 13.4, 6.4, 63.5), 3.2, 3.8), tone="hair", flat=True) for s in (-1, 1)]
-    + [dict(tube=((s * 13.4, 6.4, 63.5), (s * 13.8, 7.0, 56.8), 3.8, 2.3), tone="hairshade", flat=True) for s in (-1, 1)]
-    + [dict(tube=((s * 10.2, 0.6, 71.5), (s * 12.2, 1.6, 62.5), 2.6, 2.4), tone="hairlight", flat=True) for s in (-1, 1)]
-    # and a lock in front of each ear
-    + [dict(tube=((s * 9.6, -4.4, 72.5), (s * 10.6, -3.6, 64.5), 2.0, 1.3), tone="hair", flat=True) for s in (-1, 1)]
+
+
+def _waves():
+    """The long hair as strands hung round his head from in front of one ear, round the back, to the other: each
+    a run of short tubes that swings out, in and out again on its way down (every strand a beat off its
+    neighbour, so the outline is waves and not a curtain), fattest half-way and flicking out at its ends, which
+    stop at different heights. One tone for nearly all of it, as he's drawn: a strand in shade here and there,
+    the light is on his crown."""
+    out = []
+    n = 13
+    for k in range(n):
+        a = math.radians(-14 + 208 * k / (n - 1))  # round his head: 0 his left side, 90 the back, 180 his right
+        side = abs(math.cos(a))  # 1 at his sides, 0 at the back
+        long = 55.6 + 3.0 * ((k * 5) % 3) / 2 + 1.0 * side  # where this strand ends
+        zs = [71.5, 67.6, 63.8, 60.0, long]
+        at = []
+        for j, z in enumerate(zs):
+            swing = (1.0 if (j + k) % 2 else -1.0) * (0.0 if j == 0 else 1.6)  # round his head, one way then the other
+            far = (1.0, 1.07, 1.11, 1.13, 1.22)[j] + (0.04 if (j + k) % 2 else -0.02)  # and out from it
+            ang = a + swing / 13.0
+            at.append((round(10.3 * far * math.cos(ang), 2), round(1.6 + 11.6 * far * math.sin(ang) - 0.6 * side, 2), z))
+        radii = (2.7, 3.1, 3.0, 2.6, 1.7)
+        tone = "hairshade" if k % 3 == 1 else "hair"
+        for j in range(4):
+            out.append(dict(tube=(at[j], at[j + 1], radii[j], radii[j + 1]), tone=tone, flat=True))
+    return out
+
+
+HAIR["pieces"] = tuple(
+    _waves()
+    # a lock in front of each ear
+    + [dict(tube=((s * 9.7, -4.2, 72.0), (s * 10.9, -3.4, 64.8), 2.0, 1.2), tone="hair", flat=True) for s in (-1, 1)]
 )
