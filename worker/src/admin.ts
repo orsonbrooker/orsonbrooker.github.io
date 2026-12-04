@@ -10,7 +10,7 @@ import { forget } from "./cache.ts";
 import { adminFlags, setFlag } from "./flags.ts";
 import { HttpError } from "./http.ts";
 import { MAX_CREDIT, MAX_TEXT, STATUSES, mergeCredit, recount } from "./ideas.ts";
-import { gearOf, MAX_PLAYER_NAME, MAX_TEAM_NAME, parsePronoun, parseShorts, PLAYER_PARTS } from "./players.ts";
+import { gearOf, parseGear, MAX_PLAYER_NAME, MAX_TEAM_NAME, parsePronoun, parseShorts, PLAYER_PARTS } from "./players.ts";
 import { stats } from "./stats.ts";
 import { adminTeams, editTeam } from "./teams.ts";
 import { blockReportedName, clearReports, ODD_UNCHECKED, REPORTED, renameScores } from "./scores.ts";
@@ -244,14 +244,19 @@ async function editPlayer(env: Env, id: number, body: Record<string, unknown>): 
 	if (teamName !== null && !/^[A-Z0-9 ]+$/.test(teamName)) throw new HttpError(400, "Team names use letters and numbers.");
 	// "he", "she", or anything else (like "") for not set.
 	const setPronoun = body.pronoun !== undefined;
+	// What they wear ({ slot: item }, tidied; {} or null takes it all off). Luke's choice, so it isn't checked
+	// against what the kid bought, and it can be set while gear is switched off (it's drawn once it's on).
+	const setGear = body.gear !== undefined;
+	const gear = parseGear(body.gear);
 	const result = await env.DB.prepare(
 		`UPDATE players SET name = ?, status = COALESCE(?, status), base = COALESCE(?, base),
 		   skin = COALESCE(?, skin), hair = COALESCE(?, hair), jersey = COALESCE(?, jersey), team = COALESCE(?, team), shoes = COALESCE(?, shoes),
 		   shorts = CASE WHEN ? THEN ? ELSE shorts END,
 		   number = CASE WHEN ? THEN ? ELSE number END, team_name = COALESCE(?, team_name),
-		   pronoun = CASE WHEN ? THEN ? ELSE pronoun END, updated_at = datetime('now') WHERE id = ?`,
+		   pronoun = CASE WHEN ? THEN ? ELSE pronoun END,
+		   gear = CASE WHEN ? THEN ? ELSE gear END, updated_at = datetime('now') WHERE id = ?`,
 	)
-		.bind(name, status, base, ...colours, sent ? 1 : 0, sent ? parseShorts(sent.shorts) : null, setNumber ? 1 : 0, number, teamName, setPronoun ? 1 : 0, parsePronoun(body.pronoun), id)
+		.bind(name, status, base, ...colours, sent ? 1 : 0, sent ? parseShorts(sent.shorts) : null, setNumber ? 1 : 0, number, teamName, setPronoun ? 1 : 0, parsePronoun(body.pronoun), setGear ? 1 : 0, gear ? JSON.stringify(gear) : null, id)
 		.run();
 	if (!result.meta.changes) throw new HttpError(404, "No such player.");
 	return json({ ok: true }, 200, 0);

@@ -8,6 +8,7 @@
 // recoloured.
 
 import GEAR from "../content/gear.json";
+import { GEAR_CAME_WITH as CAME_WITH } from "../shared/shop.js";
 
 export { GEAR };
 // drawn bottom first: a hoodie under wristbands, a hat over goggles' strap
@@ -124,7 +125,7 @@ export const readyGear = (kid, gear) =>
 
 // The Headband body was drawn wearing its band; now he's Wavy and the band is gear. A player made on that
 // body before gear came out (nothing saved for what they wear) keeps the band, and it's theirs without buying.
-const CAME_WITH = { headband: { head: "headband" } };
+// (GEAR_CAME_WITH in shared/shop.js, which the Worker reads too)
 /** What a saved player wears: their gear, or (none saved) what their body used to be drawn with. */
 export const cameWith = (kid, gear) => gear ?? CAME_WITH[kid];
 

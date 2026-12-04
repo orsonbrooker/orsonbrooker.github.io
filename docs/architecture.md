@@ -808,8 +808,11 @@ flowchart LR
   A player sent in takes their gear with them (`gear` on the server's `players`, JSON `{ slot: item }`; the Worker
   refuses any while the `gear` flag is off): the admin draws them wearing it, and once approved everyone who picks
   them sees it (`GET /api/players`). The Worker tidies it like a save (`parseGear` in `worker/src/players.ts`: known
-  slots, items with a price, each once) but doesn't check the sender bought it: a send doesn't carry their saved
-  progress, it only changes a look, and Luke sees it before approving.
+  slots, items with a price, each once) and keeps only what's theirs (`theirGear`): items bought with the coins of
+  the device's key, which the builder sends along (`ownedGear` in `worker/src/progress.ts`), or what the body came
+  with (`GEAR_CAME_WITH` in `shared/shop.js`). Anything else is left off and the player still goes in. In the
+  admin, a player's editor has a choice per slot to change or take off what they wear (not checked against what
+  the kid bought: it's Luke's choice).
 - **Moves:** idle, turn, dribble, run, gather, jump, release, recover, start, in 8 directions. The game uses
   the extra moves when a sheet has them (`canJog()`, `hasMove()` in `play/players.js`). The jump, release,
   landing (recover) and pick-up (start) are drawn at two frames for each of the game's (`steps` in

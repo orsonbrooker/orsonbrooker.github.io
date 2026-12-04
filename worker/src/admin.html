@@ -149,6 +149,9 @@
 			.player .editor { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 			.player .editor .wide { grid-column: 1 / -1; }
 			.player .editor .colours { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+			/* (gear: six slots, three to a row so an item's name fits) */
+			.player .editor .wear { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+			.player .editor .wear select { width: 100%; }
 			.player a { color: #fff; font-size: 12px; }
 
 			/* Scores: one line each, with the shot by shot behind "Details". */
@@ -763,9 +766,25 @@
 					{},
 					...[["new", "Waiting"], ["approved", "In the game"], ["hidden", "Hidden"]].map(([v, t]) => el("option", { value: v, textContent: t, selected: v === p.status })),
 				);
+				// What they wear: a choice per slot (players/gear.js), filled in once the site's list is here. Until
+				// then (or if the site can't be reached) nothing about their gear is sent, so it stays as it is.
+				const wear = el("div", { className: "wear" });
+				let slots = null; // [[slot, select], ...]
+				const gearNow = () => (slots ? Object.fromEntries(slots.map(([slot, pick]) => [slot, pick.value]).filter(([, id]) => id)) : undefined);
 				// The face updates as things change, before saving.
-				const current = () => ({ ...p, base: base.value, ...Object.fromEntries(PARTS.map((part) => [part, colours[part].value])), number: number.value, team_name: team.value.toUpperCase() });
+				const current = () => ({ ...p, base: base.value, ...Object.fromEntries(PARTS.map((part) => [part, colours[part].value])), number: number.value, team_name: team.value.toUpperCase(), gear: gearNow() ?? p.gear });
 				for (const input of [base, ...Object.values(colours), number, team]) input.addEventListener("input", () => paintPlayer(face, current()));
+				gearCode()
+					.then(({ GEAR, SLOTS }) => {
+						slots = SLOTS.map(([slot, label]) => {
+							const items = Object.entries(GEAR).filter(([, info]) => info.slot === slot);
+							const pick = el("select", {}, el("option", { value: "", textContent: "None" }), ...items.map(([id, info]) => el("option", { value: id, textContent: info.name, selected: p.gear?.[slot] === id })));
+							pick.addEventListener("input", () => paintPlayer(face, current()));
+							wear.append(field(label, pick));
+							return [slot, pick];
+						});
+					})
+					.catch(() => {});
 				const look = () => {
 					const c = current();
 					const q = new URLSearchParams({ base: c.base, name: name.value });
@@ -784,6 +803,7 @@
 					el("div", { className: "colours" }, ...PARTS.map((part) => field(part, colours[part]))),
 					field("Number", number),
 					field("Team name", team),
+					wear,
 					field("He or she", pronoun),
 					field("Where", status),
 					el(
@@ -803,6 +823,7 @@
 										number: number.value.trim(),
 										teamName: team.value,
 										pronoun: pronoun.value,
+										gear: gearNow(),
 									}),
 								"Saved",
 							),

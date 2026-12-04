@@ -62,6 +62,14 @@ async function findProgress(env: Env, key: unknown): Promise<Progress | null> {
 		.first<Progress>();
 }
 
+/** The gear a device's key has bought: nothing for no key, or one the server doesn't know. */
+export async function ownedGear(env: Env, key: unknown): Promise<Set<string>> {
+	const p = await findProgress(env, key);
+	if (!p) return new Set();
+	const items = await env.DB.prepare("SELECT item FROM progress_items WHERE progress_id = ?").bind(p.id).all<{ item: string }>();
+	return new Set(items.results.map((r) => r.item).filter((id) => Object.hasOwn(GEAR_PRICES, id)));
+}
+
 async function mustFind(env: Env, key: unknown): Promise<Progress> {
 	const found = await findProgress(env, key);
 	if (!found) throw new HttpError(404, "We couldn't find your coins on this device.");

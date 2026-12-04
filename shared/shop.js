@@ -46,5 +46,10 @@ export const GEAR_PRICES = {
   hightops: 250,
 };
 
+// The Headband body was drawn wearing its band; now he's Wavy and the band is gear. A player on that body
+// keeps the band without buying it ({ body: { slot: item } }; players/gear.js, and the Worker when one's sent in).
+/** @type {Record<string, Record<string, string>>} */
+export const GEAR_CAME_WITH = { headband: { head: "headband" } };
+
 /** @param {unknown} id @returns {{ id: string, price: number } | null} */
 export const gearItem = (id) => (typeof id === "string" && Object.hasOwn(GEAR_PRICES, id) ? { id, price: GEAR_PRICES[id] } : null);
