@@ -1,9 +1,11 @@
 // Draws the court each frame (the player, the balls, the hoop, the timing bar, calls and effects) and
 // keeps the score shown under the court and on the wall scoreboard up to date.
 
+import { loadImage } from "../engine/download.js";
 import { createLedBoard } from "../engine/ledboard.js";
 import { createPixelScoreboard } from "../engine/pixelboard.js";
-import { boxKey, boxShowing, drawBox, drawStreet, hasPanels, keepOpen, onBox, openBox, opening, showShut, waiting } from "../play/fold.js";
+import { dressCourt } from "../play/christmas.js";
+import { boxKey, boxShowing, dressBox, drawBox, drawStreet, hasPanels, keepOpen, onBox, openBox, opening, showShut, waiting } from "../play/fold.js";
 import { BALL_R, COURT_PX, EV, HOOP_FRONT_AT, PX_PER_M, RIM, RIM_R, ROOM_U, ROOM_V, court, project } from "../engine/court.js";
 import { BALL_PX, ROLL_HEADINGS, ballFrame, drawBadge, drawBanner, drawConfetti, drawCourtLines, drawHintBubble, drawPopups, drawShadow, rollFrame } from "../engine/draw.js";
 import { currentFrame, frameCount, liftNow, recheckSheet, sheet } from "../play/players.js";
@@ -195,9 +197,9 @@ function renderStreet() {
 // Lays a control on the box: `el` turned to lie on its surface at `at` (court pixels), its left to right along
 // `along` and its top to bottom along `down`, `size` CSS pixels square, kept on the screen.
 // Christmas (the `christmas` flag): decorations over the court's picture and snow on the street, both under this
-// canvas (play/christmas.js). Only loaded while the flag is on.
+// canvas (play/christmas.js). Nothing of it runs, and none of its pictures load, unless the flag is on.
 let dressed = null;
-if (flagOn("christmas") && courtImg) import("../play/christmas.js").then((m) => (dressed = m.dressCourt(courtImg, streetCanvas, canvas))).catch(() => {});
+if (flagOn("christmas") && courtImg) dressed = dressCourt({ courtImg, streetCanvas, canvas, court: () => court, courtPx: COURT_PX, boxShowing, dressBox, loadImage });
 
 function layOn(el, w, size, down, keepOn = true) {
   const rect = canvas.getBoundingClientRect();

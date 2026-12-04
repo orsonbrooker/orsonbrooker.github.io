@@ -1,22 +1,29 @@
-// Christmas on the court (the `christmas` feature flag; loaded by play/scene.js only while it's on): the court's
+// Christmas on the court (the `christmas` feature flag; play/scene.js only calls this while it's on): the court's
 // decorations, one picture over its art and under the game's canvas (content/courts.js `christmas`, drawn by
-// tools/pixelart/christmas_gym.py), lights on the outside of its shut box (`christmasBox`, laid on by
-// play/fold.js), and snow on the street behind it (effects/snow.js). Both sit under the
-// players and the ball, so neither can hide a shot. Switch the flag off and none of this loads.
+// tools/pixelart/christmas_gym.py), lights on the outside of its shut box (laid on by
+// play/fold.js), and snow on the street behind it (effects/snow.js). All of it sits under the players and the
+// ball, so none of it can hide a shot. Switch the flag off and none of this runs.
+//
+// It imports nothing of the game's own: play/scene.js hands it what it needs, so the game's and the builder's
+// bundles stay as they were.
 
-import { COURT_PX, court } from "../engine/court.js";
 import { startSnow } from "../effects/snow.js";
-import { loadImage } from "../engine/download.js";
-import { boxShowing, dressBox } from "../play/fold.js";
 
 const ART_PX = 5; // court pixels to an art pixel
 
 /**
- * @param {HTMLImageElement} courtImg the court's picture @param {HTMLCanvasElement} streetCanvas the street's canvas
- * @param {HTMLCanvasElement} canvas the game's
+ * @param {object} game
+ * @param {HTMLImageElement} game.courtImg the court's picture
+ * @param {HTMLCanvasElement} game.streetCanvas the street's canvas
+ * @param {HTMLCanvasElement} game.canvas the game's
+ * @param {() => any} game.court the court being played (content/courts.js)
+ * @param {number} game.courtPx its art's size
+ * @param {() => boolean} game.boxShowing whether its box (and so the street) shows
+ * @param {(parts: object | null) => void} game.dressBox lays pictures on the box's outside walls
+ * @param {(src: string) => Promise<HTMLImageElement>} game.loadImage
  * @returns {() => void} call each frame: shows the decorations of the court being played (none if it has none)
  */
-export function dressCourt(courtImg, streetCanvas, canvas) {
+export function dressCourt({ courtImg, streetCanvas, canvas, court, courtPx, boxShowing, dressBox, loadImage }) {
   const over = Object.assign(document.createElement("img"), { className: "court", alt: "" });
   over.hidden = true;
   courtImg.after(over);
@@ -26,13 +33,13 @@ export function dressCourt(courtImg, streetCanvas, canvas) {
   startSnow(snow, () => {
     if (!boxShowing()) return null; // no street to snow on
     const rect = canvas.getBoundingClientRect();
-    return { left: rect.left, top: rect.top, cell: (rect.width / COURT_PX) * ART_PX };
+    return { left: rect.left, top: rect.top, cell: (rect.width / courtPx) * ART_PX };
   });
   // lights along the top of the shut gym's outside walls (the title and the menus)
-  const walls = court.christmasBox;
-  if (walls) Promise.all([loadImage(walls.outLeft), loadImage(walls.outRight)]).then(([outLeft, outRight]) => dressBox({ outLeft, outRight })).catch(() => {});
+  const base = court().christmas;
+  if (base) Promise.all([loadImage(`${base}-out-left.webp`), loadImage(`${base}-out-right.webp`)]).then(([outLeft, outRight]) => dressBox({ outLeft, outRight })).catch(() => {});
   return () => {
-    const src = court.christmas ?? "";
+    const src = court().christmas ? `${court().christmas}.webp` : "";
     if (over.getAttribute("src") !== src && src) over.src = src;
     over.hidden = !src;
   };

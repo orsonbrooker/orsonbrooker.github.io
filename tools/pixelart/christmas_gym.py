@@ -8,13 +8,13 @@ from Blender: these are small flat things on the walls, and the court's bake isn
   uv run --with pillow python3 tools/pixelart/christmas_gym.py
 
 writes art/iso/gym-christmas/overlay.png (480 x 480, the art) and preview.png (on the court), and
-assets/courts/gym/christmas.webp (2400 x 2400, what the game shows; content/courts.js `christmas`).
+assets/courts/gym/christmas.webp (2400 x 2400, what the game shows; content/courts.js `christmas` is these pictures' names).
 Score it: tools/pixelart/iso_eval.py art/iso/gym-christmas/overlay.png --kind prop.
 
 What's in it: coloured lights along the top of the hoop wall, a garland with bows under the side wall's truss, a
 wreath on the hoop wall, tinsel round the backboard's arms, and a tree with two presents against the hoop wall,
 outside the court lines. And lights along the top of the shut gym's two outside walls (the title and menus):
-assets/courts/gym/panels/christmas-out-left.webp and -right.webp, the size of the walls' own pictures
+assets/courts/gym/christmas-out-left.webp and -right.webp, the size of the walls' own pictures
 (play/fold.js lays them on the walls).
 """
 import math
@@ -305,7 +305,7 @@ def outside(name):
             n += 1
             ip[x, y + 1] = ip[x + 1, y + 1] = ip[x, y + 2] = rgb(light)
             ip[x + 1, y + 2] = rgb(dark)
-    img.resize((w * SCALE, h * SCALE), Image.NEAREST).save(os.path.join(REPO, f"assets/courts/gym/panels/christmas-out-{name}.webp"), lossless=True)
+    img.resize((w * SCALE, h * SCALE), Image.NEAREST).save(os.path.join(REPO, f"assets/courts/gym/christmas-out-{name}.webp"), lossless=True)
     both = wall.copy()
     both.alpha_composite(img)
     return both

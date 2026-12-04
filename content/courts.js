@@ -26,10 +26,11 @@
 //   contest            (optional) the 3-point contest's look on this court: its court image (the racks' shadows in
 //                      the floor, no racks) and each rack in RACK_LAYOUT order, where its picture's top left goes
 //                      and its picture with 0, 1, ... 5 balls left (modes/threes.js draws them)
-//   christmas          (optional) its Christmas decorations: one picture the size of the court art, laid over it under
-//                      the players and the ball while the `christmas` flag is on (play/christmas.js; drawn by
-//                      tools/pixelart/christmas_gym.py), and `christmasBox`: lights for its shut box's two outside
-//                      walls, each the size of that wall's own picture (play/fold.js dressBox)
+//   christmas          (optional) its Christmas decorations, shown while the `christmas` flag is on (play/christmas.js;
+//                      drawn by tools/pixelart/christmas_gym.py): the start of three pictures' names. `.webp` is the
+//                      size of the court art and laid over it, under the players and the ball; `-out-left.webp` and
+//                      `-out-right.webp` are lights for its shut box's two outside walls, each the size of that
+//                      wall's own picture (play/fold.js dressBox)
 //   scoreboard         (pixel-art courts) the wall scoreboard the game lights: where its prop stands on the hoop wall
 //                      (foot: u and height, metres) and its face (art/iso/props/scoreboard/prop.json), drawn by
 //                      engine/pixelboard.js.
@@ -89,8 +90,7 @@ const GYM = {
     racks: GYM_ART.racks.map((r) => ({ at: r.at, images: ballsLeft(r.way) })),
   },
   scoreboard: GYM_ART.scoreboard,
-  christmas: "assets/courts/gym/christmas.webp",
-  christmasBox: { outLeft: "assets/courts/gym/panels/christmas-out-left.webp", outRight: "assets/courts/gym/panels/christmas-out-right.webp" },
+  christmas: "assets/courts/gym/christmas",
   // LED screens (engine/ledboard.js): the announcer's calls along the top of the hoop wall, and "Tap to play"
   // flashing on the shut box's front left wall, under the billboard
   led: { plane: "hoop", u: [7.9, 0.35], z: [5.0, 6.15], out: 0.122 },

@@ -558,14 +558,15 @@ The flags now:
   on patches the bake wrote (`faces`).
 - `christmas` (Christmas on the game as it is; switched off again after Christmas). Three things, and nothing that
   scores:
-  - **Decorations:** a court's `christmas` picture (`content/courts.js`; the gym's is
-    `assets/courts/gym/christmas.webp`, drawn in art pixels by `tools/pixelart/christmas_gym.py`: lights, a
+  - **Decorations:** a court's `christmas` pictures (`content/courts.js`; the gym's are
+    `assets/courts/gym/christmas.webp` and two strips of lights for the shut box's outside walls, drawn in art pixels by `tools/pixelart/christmas_gym.py`: lights, a
     garland, a wreath, tinsel, a tree) is an `<img>` over the court art and under the game's canvas
     (`play/christmas.js`), so players, balls, the rim and the timing bar are always drawn over it.
   - **Snow** (`effects/snow.js`): its own small canvas, one pixel for each art pixel of the screen, behind the
     court picture, so it only shows on the street outside the walls. A few dozen flakes moved 15 times a second;
-    drawn once and left still with reduced motion. `play/scene.js` loads `play/christmas.js` (and with it the
-    snow) only while the flag is on, so nobody else downloads or runs any of it.
+    drawn once and left still with reduced motion. `play/scene.js` only calls `dressCourt()` in
+    `play/christmas.js` while the flag is on: off, none of it runs and none of its pictures are fetched (its code,
+    about 1 KB, is in the game's bundle).
   - **Limited-edition things** (`LIMITED` in `shared/shop.js`: the Snowball and Candy cane balls and the Santa
     hat, each with its flag and a last day): `onSale()` is true only with the flag on and the last day not over
     everywhere. The shop and the builder show a limited thing while it's on sale (marked "Limited") or once it's

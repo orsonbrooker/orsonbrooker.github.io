@@ -59,12 +59,9 @@ export const GEAR_CAME_WITH = { headband: { head: "headband" } };
 // they have one, up to their last day (`until`, a date; it runs until that day has ended everywhere). Bought
 // once, they're kept for good: owning, using and wearing one never checks this. The shop hides what isn't on
 // sale and isn't theirs, and the Worker refuses to sell it (worker/src/progress.ts).
+const CHRISTMAS = { flag: "christmas", until: "2026-12-31" };
 /** @type {Record<string, { flag: string, until?: string }>} */
-export const LIMITED = {
-  snowball: { flag: "christmas", until: "2026-12-31" },
-  candycane: { flag: "christmas", until: "2026-12-31" },
-  santa: { flag: "christmas", until: "2026-12-31" },
-};
+export const LIMITED = { snowball: CHRISTMAS, candycane: CHRISTMAS, santa: CHRISTMAS };
 
 /** @param {unknown} id */
 export const isLimited = (id) => typeof id === "string" && Object.hasOwn(LIMITED, id);
