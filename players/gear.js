@@ -196,6 +196,8 @@ const luma = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
 // An item's two colours from the player's: { 1: { rgb, ref }, 2: ... }. A second colour that wouldn't show
 // against the first takes the item's contrast colour instead.
 function tintsOf(layer, colours) {
+  // (an item with colours of its own, `fixed`: a Santa hat is red and white on everyone)
+  if (layer.info.fixed) return Object.fromEntries(layer.info.fixed.map((c, i) => [i + 1, { rgb: hex(c), ref: layer.meta.refs[`gear${i + 1}`] ?? 150 }]));
   const [a, b] = layer.info.colours.map((name) => (colours[name] ? hex(colours[name]) : null));
   const t = {};
   // (on a face, a pale colour is lost against skin: glasses in a white or grey kit get dark rims)

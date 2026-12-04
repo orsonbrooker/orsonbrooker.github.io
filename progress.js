@@ -17,7 +17,8 @@ import { gonePlayers, myPlayers, setGonePlayers, setMyPlayers } from "./players/
 import { keepMyTeamSaved, myTeamSaved } from "./players/community.js";
 import { MODES } from "./shared/rules.js";
 import { mergeSaves, sameSave, tidySave } from "./shared/save.js";
-import { BALL_STYLES, DEFAULT_BALL, ballStyle } from "./shared/shop.js";
+import { flagOn } from "./flags.js";
+import { BALL_STYLES, DEFAULT_BALL, ballStyle, isLimited, onSale } from "./shared/shop.js";
 
 const KEY = "orson-progress-key";
 const KNOWN = "orson-progress";
@@ -34,6 +35,10 @@ export const hasProgress = () => !!load(KEY, null);
 export const progressKey = () => load(KEY, null);
 export const ballLook = () => (ballStyle(progress.ball) ?? BALL_STYLES[0]).look;
 export const owns = (id) => id === DEFAULT_BALL || progress.items.includes(id);
+/** Whether the shop shows something: it's theirs, or it's on sale (a limited-edition thing only while its flag is on). */
+export const inShop = (id) => owns(id) || onSale(id, flagOn);
+/** Whether to mark it "Limited": a limited-edition thing they could still buy. */
+export const limitedNow = (id) => isLimited(id) && !owns(id);
 
 // ---------- The rest of the save ----------
 

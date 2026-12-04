@@ -17,6 +17,11 @@ export const FLAGS = Object.freeze([
     name: "Baked kids",
     hides: "The kids baked from our own 3D model (tools/art3d/), in pixel art: Orson, and every body in the builder, who can then wear gear. Off, everyone keeps their drawn art.",
   },
+  {
+    key: "christmas",
+    name: "Christmas",
+    hides: "Christmas on the gym (lights, a wreath, tinsel, a tree, snow outside) and the limited-edition things in the shop (the Snowball and Candy cane balls, the Santa hat). Switch it off after Christmas: what kids bought stays theirs.",
+  },
   { key: "freeplay", name: "Free play", hides: "Free play (move around and shoot from anywhere): its card on Choose a game.", modes: ["free"] },
 ]);
 

@@ -5,7 +5,7 @@ import { BALL_FRAMES, BALL_PX, makeBallFrames } from "../engine/draw.js";
 import { flagOn } from "../flags.js";
 import { GEAR, itemArt, loadGear, madeFor } from "../players/gear.js";
 import { loadBase, loadBases, recolor } from "../players/recolor.js";
-import { buyBall, buyGear, hasProgress, joinWithCode, onProgress, owns, pairCode, progress, refreshProgress, useBall } from "../progress.js";
+import { buyBall, buyGear, hasProgress, inShop, joinWithCode, limitedNow, onProgress, owns, pairCode, progress, refreshProgress, useBall } from "../progress.js";
 import { $, backToGame, openScreen, screens, showScreen, stage } from "../screens/base.js";
 import { BALL_STYLES, GEAR_PRICES } from "../shared/shop.js";
 import { confirmDialog } from "../ui/confirm.js";
@@ -28,6 +28,8 @@ const frames = new Map();
 const framesFor = (style) => frames.get(style.id) ?? frames.set(style.id, makeBallFrames(style.look)).get(style.id);
 
 const coinText = (n) => `${n} ${n === 1 ? "coin" : "coins"}`;
+// A limited-edition thing's label (shared/shop.js LIMITED), until it's theirs.
+const limitedTag = (id) => (limitedNow(id) ? [Object.assign(document.createElement("span"), { className: "limited-tag", textContent: "Limited" })] : []);
 
 function render() {
   // Before their first coins there's nothing to bring, so no code to show (they can still type one in).
@@ -38,7 +40,7 @@ function render() {
   $("shop-coins").append(String(progress.coins));
   $("shop-coins").setAttribute("aria-label", coinText(progress.coins));
   list.replaceChildren(
-    ...BALL_STYLES.map((style) => {
+    ...BALL_STYLES.filter((style) => inShop(style.id)).map((style) => {
       const card = document.createElement("button");
       card.type = "button";
       card.className = "ball-card";
@@ -58,7 +60,7 @@ function render() {
         tag.classList.add("price");
         if (style.price > progress.coins) card.classList.add("locked");
       }
-      card.append(canvas, name, tag);
+      card.append(...limitedTag(style.id), canvas, name, tag);
       card.addEventListener("click", () => pick(style));
       return card;
     }),
@@ -76,7 +78,7 @@ function gearCards() {
     const entry = (await loadBases()).find((b) => b.baked && !b.retired);
     if (!entry) return [];
     const [base, made] = await Promise.all([loadBase(entry), madeFor(entry.id)]);
-    const ids = Object.keys(GEAR_PRICES).filter((id) => made[GEAR[id]?.slot]?.includes(id));
+    const ids = Object.keys(GEAR_PRICES).filter((id) => made[GEAR[id]?.slot]?.includes(id) && inShop(id));
     const layers = await Promise.all(ids.map((id) => loadGear(entry.id, [id]).then((l) => l[0])));
     const colours = base.colours ?? {};
     return layers.filter(Boolean).map((layer) => ({ id: layer.id, art: itemArt(layer, colours, 96, (rect) => recolor(base, colours, rect), base.meta) }));
@@ -106,7 +108,7 @@ async function renderGear() {
         tag.classList.add("price");
         if (GEAR_PRICES[id] > progress.coins) card.classList.add("locked");
       }
-      card.append(canvas, name, tag);
+      card.append(...limitedTag(id), canvas, name, tag);
       card.addEventListener("click", () => pickGear(id));
       return card;
     }),

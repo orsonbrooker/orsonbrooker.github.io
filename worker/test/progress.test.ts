@@ -9,7 +9,8 @@ import { hash } from "../src/util.ts";
 import type { Env } from "../src/util.ts";
 import { readFileSync } from "node:fs";
 import { forgetFlags } from "../src/flags.ts";
-import { GEAR_PRICES, ballStyle } from "../../shared/shop.js";
+import { GEAR_PRICES, LIMITED, ballStyle, gearItem, onSale } from "../../shared/shop.js";
+import { FLAG_KEYS } from "../../shared/flags.js";
 import { fakeEnv } from "./fake-d1.ts";
 
 type Out = Record<string, unknown> & { key?: string; coins: number; earned: number; ball: string; items: string[]; got?: number; code?: string };
@@ -116,6 +117,46 @@ test("buying gear: only with its flag on, and the ball in their hands stays", as
 	await refused(call(buy, env, { key, item: "cap" }), 400, "already got");
 	await refused(call(buy, env, { key, item: "cape" }), 400, "not in the shop"); // not gear we make
 	forgetFlags();
+});
+
+test("a limited-edition ball: only sold with its flag on, and kept after it goes off", async () => {
+	const { env, db } = fakeEnv();
+	const { key } = await call(claimGame, env, await game(env));
+	setCoins(db, 1000);
+	const flag = (on: number) => {
+		db.prepare("INSERT INTO flags (key, enabled) VALUES ('christmas', ?1) ON CONFLICT(key) DO UPDATE SET enabled = ?1").run(on);
+		forgetFlags();
+	};
+	flag(0);
+	await refused(call(buy, env, { key, item: "snowball" }), 400, "isn't in the shop right now");
+	assert.equal((await call(getProgress, env, { key })).coins, 1000); // nothing spent
+	flag(1);
+	if (!onSale("snowball", () => true)) return flag(0); // (its last day is over: nothing more to check)
+	const out = await call(buy, env, { key, item: "snowball" });
+	assert.equal(out.coins, 1000 - ballStyle("snowball")!.price);
+	assert.equal(out.ball, "snowball");
+	flag(0);
+	// still theirs, still usable, and not sold again
+	const after = await call(getProgress, env, { key });
+	assert.ok(after.items.includes("snowball"));
+	await call(useBall, env, { key, ball: "classic" });
+	assert.equal((await call(useBall, env, { key, ball: "snowball" })).ball, "snowball");
+	await refused(call(buy, env, { key, item: "candycane" }), 400, "isn't in the shop right now");
+});
+
+test("limited-edition things: a flag we have, something we sell, and a last day that ends", () => {
+	for (const [id, { flag, until }] of Object.entries(LIMITED)) {
+		assert.ok(FLAG_KEYS.includes(flag), `${id}: no flag called ${flag}`);
+		assert.ok(ballStyle(id) || gearItem(id), `${id} isn't a ball or gear`);
+		assert.equal(onSale(id, () => false), false);
+		if (!until) continue;
+		const day = Date.parse(`${until}T00:00:00Z`);
+		assert.ok(Number.isFinite(day), `${id}: ${until} isn't a date`);
+		assert.equal(onSale(id, () => true, day), true); // on its last day
+		assert.equal(onSale(id, () => true, day + 23 * 3600_000), true);
+		assert.equal(onSale(id, () => true, day + 37 * 3600_000), false); // over everywhere
+	}
+	assert.equal(onSale("lava", () => false), true); // not limited: always
 });
 
 test("every piece of gear that's ready for a kid has a price", () => {

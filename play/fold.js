@@ -60,6 +60,14 @@ const EDGE_LINE = "#1e0418";
 const CEILING = "#403751";
 const LINE = 5; // one art pixel, in court pixels
 
+// Pictures laid over the box's outside walls ({ outLeft, outRight }: images the size of those walls' own): Christmas
+// lights (play/christmas.js). None unless something sets them.
+let dress = null;
+/** Lays pictures over the shut box's outside walls (or takes them off: null). */
+export function dressBox(parts) {
+  dress = parts;
+}
+
 let set = null; // the court's box, once loaded: { src, box, images: Map(src -> img), wallHeight, thick }
 let loading = null;
 // `start`: when it began opening (Infinity: shut, waiting for START; -Infinity: open). `onOpen`: called as it opens
@@ -246,8 +254,17 @@ function drawWall(ctx, side, deg) {
   face(ctx, [wallPoint(side, len, 0, 0, deg), wallPoint(side, len, T, 0, deg), wallPoint(side, len, T, H, deg), wallPoint(side, len, 0, H, deg)], shade(end));
   const b = set.box;
   const key = side === "left" ? "Left" : "Right";
-  if (deg < WALL_FLIP) drawPart(ctx, b[`out${key}`], outsideTransform(side, deg));
-  else {
+  if (deg < WALL_FLIP) {
+    drawPart(ctx, b[`out${key}`], outsideTransform(side, deg));
+    const over = dress?.[`out${key}`];
+    if (over) {
+      ctx.save();
+      ctx.transform(...outsideTransform(side, deg));
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(over, ...b[`out${key}`].at);
+      ctx.restore();
+    }
+  } else {
     // the left wall runs on past the room to cover the corner, beyond its inside picture: brick there too
     if (side === "left") {
       const pts = [wallPoint(side, ROOM_V - 0.05, 0, 0, deg), wallPoint(side, len, 0, 0, deg), wallPoint(side, len, 0, H, deg), wallPoint(side, ROOM_V - 0.05, 0, H, deg)];
@@ -358,7 +375,7 @@ export function drawBox(ctx) {
 /** A key that changes whenever the box looks different (so its canvas is only redrawn then). */
 export const boxKey = () => {
   const { roof, wall } = now();
-  return `${set?.src}|${box.start === -Infinity ? "open" : `${roof.toFixed(2)}|${wall.toFixed(2)}`}`;
+  return `${set?.src}|${dress ? "dressed" : ""}|${box.start === -Infinity ? "open" : `${roof.toFixed(2)}|${wall.toFixed(2)}`}`;
 };
 
 /**
