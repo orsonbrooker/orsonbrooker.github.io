@@ -122,6 +122,12 @@ function bestPiece(layer, meta) {
 export const readyGear = (kid, gear) =>
   Object.fromEntries(Object.entries(gear ?? {}).filter(([, id]) => GEAR[id]?.ready?.includes(kid)));
 
+// The Headband body was drawn wearing its band; now he's Wavy and the band is gear. A player made on that
+// body before gear came out (nothing saved for what they wear) keeps the band, and it's theirs without buying.
+const CAME_WITH = { headband: { head: "headband" } };
+/** What a saved player wears: their gear, or (none saved) what their body used to be drawn with. */
+export const cameWith = (kid, gear) => gear ?? CAME_WITH[kid];
+
 /** { slot: id } from a test link's "beanie,stripes". */
 export function gearParam(text) {
   const out = {};

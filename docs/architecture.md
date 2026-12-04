@@ -801,7 +801,7 @@ flowchart LR
   `?debug&gear=cap` tries one (only in test mode: anywhere else a link would be gear for free). Fourteen items are modelled, each once for every kid: cap, backwards cap, beanie, headband,
   sunglasses, goggles, wristbands, an arm sleeve, long socks, high-tops, flame shoes, a hoodie and two jersey
   prints (stripes beside his number, a lightning bolt on each side of him: his number keeps his chest and back,
-  since it prints only on jersey pixels; the hoodie covers it). Glasses and face paint are drawn on his face. Gear is bought with coins
+  since it prints only on jersey pixels; the hoodie covers it). Glasses and face paint are drawn on his face. A kid's own player made on the Headband body before gear (nothing saved for what they wear) keeps the band and owns it on that player (`cameWith` in `players/gear.js`); a sent-in player wears only what's stored with them. Gear is bought with coins
   like a ball style (`GEAR_PRICES` in `shared/shop.js`; the Worker's `/api/progress/buy` checks the price and
   the `gear` flag): tapping an item they don't have tries it on, with Buy or Cancel. The game's shop (`screens/shop.js`) sells the same gear under its balls while the `gear` and `baked` flags are on, shown on one of the builder's kids; it's put on in the builder. Bought once, it's theirs
   for every player they make, and only bought gear is saved with a player (on their device and in their save).

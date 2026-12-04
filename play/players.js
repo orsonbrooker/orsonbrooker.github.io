@@ -290,7 +290,7 @@ async function loadBuiltPlayers() {
         thumb: "/" + base.thumb,
         colours: { skin: p.skin, hair: p.hair, jersey: p.jersey, team: p.team, shorts: p.shorts ?? undefined, shoes: p.shoes, number: p.number ?? "", teamName: p.team_name ?? DEFAULT_TEAM },
         build: p.build,
-        gear: p.gear ?? undefined, // what they wear (a kid baked from 3D, with the gear flag on: players/built.js)
+        gear: p.gear ?? {}, // (nothing saved is nothing worn: only a kid's own old player keeps what its body came with) what they wear (a kid baked from 3D, with the gear flag on: players/built.js)
       });
     }
   } catch {

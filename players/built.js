@@ -8,7 +8,7 @@ import { flagOn } from "../flags.js";
 import { regionFeet } from "../engine/draw.js";
 import { Progress, loadImage } from "../engine/download.js";
 import { isKept, keepPlayer, keptPlayer } from "../play/kept.js";
-import { gearParam, gearStamps, loadGear, patchGearSteps, readyGear } from "./gear.js";
+import { cameWith, gearParam, gearStamps, loadGear, patchGearSteps, readyGear } from "./gear.js";
 import { paletteSwapSliced, regionFaceLayersSteps } from "./pixelkit.js";
 import { DEFAULT_TEAM, gameScale, loadBase, loadBases, pickSize, recolorSliced, sized } from "./recolor.js";
 import { runSliced } from "./slices.js";
@@ -64,7 +64,7 @@ function* feetFromSteps(regions, frames) {
 function gearOf(base, entry) {
   const q = new URLSearchParams(location.search);
   const test = q.has("debug") && q.get("gear");
-  return test ? gearParam(test) : flagOn("gear") ? readyGear(base.id, entry.gear) : {};
+  return test ? gearParam(test) : flagOn("gear") ? readyGear(base.id, cameWith(base.id, entry.gear)) : {};
 }
 
 // The name it's kept under: the sheets of the size used, the size, the colours, and the version

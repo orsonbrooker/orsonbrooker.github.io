@@ -21,7 +21,7 @@ import { BALL_STYLES, DEFAULT_BALL, ballStyle, gearItem } from "../shared/shop.j
 import { regionFaceLayersSteps } from "../players/pixelkit.js";
 import { kitOf, prepareBuilt } from "../players/built.js";
 import { Stale, runSliced } from "../players/slices.js";
-import { GEAR, SLOTS, gearParam, itemArt, loadGear, madeFor, patchGearSteps, readyGear } from "../players/gear.js";
+import { GEAR, SLOTS, cameWith, gearParam, itemArt, loadGear, madeFor, patchGearSteps, readyGear } from "../players/gear.js";
 import { NORMAL } from "../shared/rules.js";
 import { cardAnim, DEFAULT_TEAM, loadBase, loadBases, loadStill, myPlayers, PALETTES, PARTS, pickSize, recolor, recolorSliced, saveMyPlayer, teamPicked, useBakedKid } from "../players/recolor.js";
 import { KIT_PARTS, kitColours, myTeams, newTeam, saveMyTeams, TEAMS } from "../players/teams.js";
@@ -73,7 +73,7 @@ if (ownPlayer) {
   if (c.number !== undefined && c.number !== "") params.set("number", String(c.number));
   params.set("teamName", c.teamName ?? DEFAULT_TEAM);
   params.set("name", ownPlayer.name);
-  if (ownPlayer.gear) params.set("gear", Object.values(readyGear(ownPlayer.base, ownPlayer.gear)).join(","));
+  if (cameWith(ownPlayer.base, ownPlayer.gear)) params.set("gear", Object.values(readyGear(ownPlayer.base, cameWith(ownPlayer.base, ownPlayer.gear))).join(","));
 }
 let bases = [];
 let current; // the loaded base
@@ -94,6 +94,9 @@ const ball = (held) => ballFrame(ballSet(), held ? (held[1] / held[2]) * 0.6 : 0
 const colours = {}; // skin, hair, jersey, shorts, team (the trim), shoes, number, teamName
 // { slot: item }: what their own player wears (set above from their save), or a ?debug&gear= test link's
 const gear = gearParam(params.get("gear"));
+// (and what their player's body came with, before gear, is theirs on that player: cameWith)
+const came = ownPlayer && !ownPlayer.gear ? Object.values(cameWith(ownPlayer.base) ?? {}) : [];
+const has = (id) => owns(id) || came.includes(id);
 let worn = []; // the gear's layers for the current body
 let patched = null; // a baked kid's sheet with that gear on, before colours: { base, worn, key, body }
 let printed = null; // a baked kid's number and name prints, and what they were made for: { dressed, key, prints }
@@ -443,7 +446,7 @@ async function paintWear() {
     none,
     ...layers.filter(Boolean).flatMap((layer) => {
       // its price until it's theirs (shared/shop.js); bought once, it's for every player they make
-      const mine = owns(layer.id), price = gearItem(layer.id)?.price;
+      const mine = has(layer.id), price = gearItem(layer.id)?.price;
       if (!mine && !price) return []; // (not for sale yet)
       const tag = el("span", { className: mine ? "ball-price owned" : "ball-price" });
       if (mine) tag.innerHTML = icon("check");
@@ -494,7 +497,7 @@ async function tryGear(slot, layer) {
 }
 
 // What they wear that's theirs (what's saved with a player): something only tried on isn't.
-const ownGear = () => Object.fromEntries(Object.entries(gear).filter(([, id]) => owns(id)));
+const ownGear = () => Object.fromEntries(Object.entries(gear).filter(([, id]) => has(id)));
 
 function paintCoins(box) {
   box.innerHTML = icon("coins");
@@ -1477,7 +1480,7 @@ const look = () => ({
   base: current.id,
   colours: { ...colours, teamName: colours.teamName ?? DEFAULT_TEAM },
   teamPicked: true, // the kid chose it (needTeam makes sure); the game won't ask
-  gear: current.baked && flagOn("gear") && Object.keys(ownGear()).length ? ownGear() : undefined, // (only gear they've bought)
+  gear: current.baked && flagOn("gear") ? ownGear() : undefined, // (only gear they've bought; saved even when it's nothing, so an old player's band stays off once they take it off)
 });
 
 // Before the body has loaded there's nothing to save yet (a fast tap on a slow connection).
