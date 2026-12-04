@@ -44,7 +44,7 @@ const listed = async (env: Env) => ((await (await listPlayers(env)).json()) as {
 test("gear is tidied: known slots, items for sale, each item once", () => {
 	assert.deepEqual(parseGear({ head: "cap", legs: "socks" }), { head: "cap", legs: "socks" });
 	// an unknown slot, an item with no price, things that aren't ids
-	assert.deepEqual(parseGear({ head: "cap", hat: "beanie", jersey: "hoodie", face: "<b>", arms: 3, legs: null }), { head: "cap" });
+	assert.deepEqual(parseGear({ head: "cap", hat: "beanie", jersey: "cape", face: "<b>", arms: 3, legs: null }), { head: "cap" });
 	// the same item twice: once
 	assert.deepEqual(parseGear({ head: "cap", face: "cap" }), { head: "cap" });
 	for (const v of [undefined, null, "cap", ["cap"], 7, {}, { head: "crown" }, { __proto__: "cap" }, { head: "constructor" }]) assert.equal(parseGear(v), null, JSON.stringify(v));
@@ -75,7 +75,7 @@ test("a player sent wearing gear: refused while gear is off, stored tidy once it
 	assert.deepEqual(stored(db), [null, null, null]);
 
 	gearOn(db);
-	await send(env, { gear: { head: "cap", legs: "socks", hat: "beanie", jersey: "hoodie" } });
+	await send(env, { gear: { head: "cap", legs: "socks", hat: "beanie", jersey: "cape" } });
 	assert.deepEqual(stored(db).at(-1), JSON.stringify({ head: "cap", legs: "socks" }));
 	// nothing left after tidying: sent in wearing nothing
 	await send(env, { gear: { head: "crown" } });

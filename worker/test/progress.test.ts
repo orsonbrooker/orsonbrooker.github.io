@@ -114,7 +114,7 @@ test("buying gear: only with its flag on, and the ball in their hands stays", as
 	assert.equal(out.ball, "classic");
 	assert.deepEqual(out.items, ["classic", "cap"]);
 	await refused(call(buy, env, { key, item: "cap" }), 400, "already got");
-	await refused(call(buy, env, { key, item: "hoodie" }), 400, "not in the shop"); // no art, no price
+	await refused(call(buy, env, { key, item: "cape" }), 400, "not in the shop"); // not gear we make
 	forgetFlags();
 });
 
