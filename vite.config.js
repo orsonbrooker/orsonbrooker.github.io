@@ -30,7 +30,9 @@ const STATIC = [
   // The admin page (served by the Worker) imports players/recolor.js to draw players exactly as the game
   // does, so it and every module it imports are copied as plain files (moduleFiles below); the site's
   // pages use their own bundled copy.
+  // (and players/gear.js, to draw them in their gear: its JSON import is written into the copy, below)
   ...moduleFiles("players/recolor.js"),
+  ...moduleFiles("players/gear.js"),
   "robots.txt",
   "sitemap.xml",
   "CNAME",
@@ -44,6 +46,7 @@ function moduleFiles(entry) {
   const visit = (path) => {
     if (found.has(path)) return;
     found.add(path);
+    if (path.endsWith(".json")) return; // (data a module imports: copied, and written into the module's copy)
     const code = readFileSync(resolve(ROOT, path), "utf8");
     for (const [, from, bare] of code.matchAll(/^\s*(?:import|export)\b[^"'`]*?\bfrom\s*["'](\.{1,2}\/[^"']+)["']|^\s*import\s*["'](\.{1,2}\/[^"']+)["']/gm)) {
       visit(relative(ROOT, resolve(ROOT, dirname(path), from ?? bare)));
@@ -151,6 +154,12 @@ function copyStatic() {
         const from = resolve(ROOT, path);
         if (!existsSync(from)) this.error(`missing static file: ${path}`);
         cpSync(from, resolve(outDir, path), { recursive: true });
+        // A plain file can't import JSON the way the bundler does, so the copy holds the data itself.
+        if (path.endsWith(".js")) {
+          const code = readFileSync(from, "utf8");
+          const plain = code.replace(/^import (\w+) from "(\.{1,2}\/[^"]+\.json)";$/gm, (_, name, file) => `const ${name} = ${readFileSync(resolve(dirname(from), file), "utf8").trim()};`);
+          if (plain !== code) writeFileSync(resolve(outDir, path), plain);
+        }
       }
     },
   };

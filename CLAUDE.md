@@ -124,7 +124,8 @@ python3 tools/dev/copy_live_db.py                     # optional: real ideas, pl
 
 - **Worker:** `cd worker && npx vite --port 8787 --strictPort` (`cf dev` can't take a port). It must run from `worker/`: `npx vite` at the repo root is the site's build, and answers every URL with a page. Add `--host`
   to reach it from a phone. It listens on IPv6 (`localhost`, not `127.0.0.1`). `/admin` needs no sign-in
-  locally, and only opens on this Mac (not from the phone or the network with `--host`).
+  locally, and only opens on this Mac (not from the phone or the network with `--host`). It draws players with
+  the site on port 5173; if another session holds that port, `/admin?site=<your site's port>`.
 - **Site:** `npm run dev -- --port 5173 --strictPort` (Vite's dev server, from the repo root) while working,
   then before going live `npm run build` and serve what will be deployed:
   `python3 -m http.server 5175 --bind 127.0.0.1 --directory dist`. The game uses the local Worker when on

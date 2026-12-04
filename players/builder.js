@@ -1568,6 +1568,7 @@ form.addEventListener("submit", async (e) => {
         colours,
         number: numberInput.value,
         teamName: colours.teamName ?? DEFAULT_TEAM,
+        gear: look().gear, // (what they wear goes with them: only gear they've bought, and only while gear is out)
         localId: same?.id,
         device,
         turnstileToken: token,
