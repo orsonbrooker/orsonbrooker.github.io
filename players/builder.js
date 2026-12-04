@@ -57,7 +57,9 @@ const play = $("play");
 const previewName = $("preview-name");
 
 const params = new URLSearchParams(location.search);
-const gearTest = params.has("gear"); // a ?gear= test link: every item made, ready or not
+// A ?debug&gear= test link: every item made, ready or not. Outside test mode a link can't put gear on.
+if (!params.has("debug")) params.delete("gear");
+const gearTest = params.has("gear");
 // ?edit=<id>: change a player made on this device (from the game's player picker). Their look is
 // read in as if it were a link's, and saving keeps their id, so their scores stay theirs.
 const ownPlayer = myPlayers().find((p) => p.id === params.get("edit")) ?? null;
@@ -90,7 +92,8 @@ const ballSet = () => {
 };
 const ball = (held) => ballFrame(ballSet(), held ? (held[1] / held[2]) * 0.6 : 0);
 const colours = {}; // skin, hair, jersey, shorts, team (the trim), shoes, number, teamName
-const gear = gearParam(params.get("gear")); // { slot: item } (a test link, until the builder can pick gear)
+// { slot: item }: what their own player wears (set above from their save), or a ?debug&gear= test link's
+const gear = gearParam(params.get("gear"));
 let worn = []; // the gear's layers for the current body
 let patched = null; // a baked kid's sheet with that gear on, before colours: { base, worn, key, body }
 let printed = null; // a baked kid's number and name prints, and what they were made for: { dressed, key, prints }
@@ -395,7 +398,7 @@ async function chooseBase(base) {
   if (ticket !== choosing) return; // they chose another one while this was loading
   current = next;
   showTurning();
-  $("ball-pick").hidden = true; // (a body's ball is part of its art: none holds one of its own to try on)
+  $("ball-pick").hidden = !current.baked; // (a kid baked from 3D holds the game's ball, so theirs can be tried on; a drawn body's ball is part of its art)
   cancelBall();
   worn = current.baked ? await loadGear(base.id, gear, "/", current.size).catch(() => []) : [];
   repaint();

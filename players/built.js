@@ -59,10 +59,11 @@ function* feetFromSteps(regions, frames) {
   return feet;
 }
 
-// Their gear: saved with them (?gear=cap tries some on), only items ready
-// for this kid, and only with the gear flag on.
+// Their gear: saved with them, only items ready for this kid, and only with the gear flag on. In test mode
+// (?debug, where scores can't be sent) ?gear=cap tries some on; anywhere else it would be gear for free.
 function gearOf(base, entry) {
-  const test = new URLSearchParams(location.search).get("gear");
+  const q = new URLSearchParams(location.search);
+  const test = q.has("debug") && q.get("gear");
   return test ? gearParam(test) : flagOn("gear") ? readyGear(base.id, entry.gear) : {};
 }
 

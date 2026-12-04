@@ -191,7 +191,9 @@ const luma = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
 function tintsOf(layer, colours) {
   const [a, b] = layer.info.colours.map((name) => (colours[name] ? hex(colours[name]) : null));
   const t = {};
-  if (a) t[1] = { rgb: a, ref: layer.meta.refs.gear1 ?? 150 };
+  // (on a face, a pale colour is lost against skin: glasses in a white or grey kit get dark rims)
+  const pale = a && !b && layer.info.slot === "face" && luma(a) > 140;
+  if (a) t[1] = { rgb: pale ? [43, 43, 47] : a, ref: layer.meta.refs.gear1 ?? 150 };
   if (b) {
     const close = a && Math.abs(luma(a) - luma(b)) < 60 && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 140;
     const swap = layer.info.contrast ? hex(layer.info.contrast) : luma(a) > 128 ? [43, 43, 47] : [242, 242, 239];

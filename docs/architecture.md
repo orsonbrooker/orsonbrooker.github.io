@@ -795,7 +795,7 @@ flowchart LR
   item and only what changes is kept (the item's pixels, the body pixels it hides, and bits of him that look
   different under it). `patchGearSteps` in `players/gear.js` puts worn items into his sheet and region map
   before he's recoloured. Picked in the builder's Gear tab (only items `ready` for that kid; the `gear` flag);
-  `?gear=cap` tries one. Ten items are modelled, each once for every kid: cap, backwards cap, beanie, headband,
+  `?debug&gear=cap` tries one (only in test mode: anywhere else a link would be gear for free). Ten items are modelled, each once for every kid: cap, backwards cap, beanie, headband,
   sunglasses, goggles, wristbands, an arm sleeve, long socks, high-tops. Gear is bought with coins
   like a ball style (`GEAR_PRICES` in `shared/shop.js`; the Worker's `/api/progress/buy` checks the price and
   the `gear` flag): tapping an item they don't have tries it on, with Buy or Cancel. The game's shop (`screens/shop.js`) sells the same gear under its balls while the `gear` and `baked` flags are on, shown on one of the builder's kids; it's put on in the builder. Bought once, it's theirs
