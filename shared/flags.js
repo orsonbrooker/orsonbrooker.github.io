@@ -13,11 +13,6 @@ export const FLAGS = Object.freeze([
   { key: "threepoint", name: "3-point contest", hides: "The 3-point contest: its card on Choose a game, its leaderboard tab and help.", modes: ["threes"] },
   { key: "gear", name: "Gear", hides: "Gear for kids baked from 3D (caps, a beanie, a headband, sunglasses, goggles, wristbands, a sleeve, long socks, high-tops) in the builder's Gear tab, and on them in the game. Needs the baked kids on too." },
   {
-    key: "orsonvideo",
-    name: "Orson's new art",
-    hides: "Orson drawn from his videos: turning to face the hoop from every side, jogging between shots, picking the dribble back up. Off, he plays with his current art and appears at each new spot as he does today.",
-  },
-  {
     key: "baked",
     name: "Baked kids",
     hides: "The kids baked from our own 3D model (tools/art3d/), in pixel art: Orson, and every body in the builder, who can then wear gear. Off, everyone keeps their drawn art.",
