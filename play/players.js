@@ -15,7 +15,7 @@ import { Progress, loadImage } from "../engine/download.js";
 import { load, save } from "../engine/storage.js";
 import { ANIM_FPS, JUMP_APEX, JUMP_FRAME_TIME, player } from "../play/state.js";
 import { paletteSwapSliced, regionFaceLayersSteps } from "../players/pixelkit.js";
-import { kitOf, loadBuilt, loadTwin, partsOf, twinPrints } from "../players/built.js";
+import { kitOf, loadBuilt, loadDressed, loadTwin, partsOf, twinPrints, wearsGear } from "../players/built.js";
 import { breather, runSliced } from "../players/slices.js";
 import { BAKED_LIST, DEFAULT_TEAM, gameScale, loadBase, loadBases, loadStill, myPlayers, pickSize, pixelsSliced, recolor, recolorSliced, sized, standing, stillOf, thumbnail, useBakedKid, withBall } from "../players/recolor.js";
 
@@ -311,7 +311,7 @@ const facing = new Map(); // the same keys: the face being drawn
 // (a builder player by body and colours; Orson by the colours he wears (dressInTeam), cut from his sheet like
 // theirs, since his own picture, `thumb`, has his team name on it; with ?jersey= and the like, his picture)
 const dressed = (c) => c.id === "orson" && !c.tryingColours;
-const faceKey = (c) => (c.base ? c.base + JSON.stringify(unprinted(c.colours)) : dressed(c) ? `${c.id}@${c.atlas}` + JSON.stringify(unprinted(c.colours)) : null);
+const faceKey = (c) => (c.base ? c.base + JSON.stringify([unprinted(c.colours), c.gear]) : dressed(c) ? `${c.id}@${c.atlas}` + JSON.stringify(unprinted(c.colours)) : null);
 
 /** A player's face (a data URL, or their own picture), drawn once. */
 export function faceUrl(c) {
@@ -351,7 +351,8 @@ async function stillFor(c) {
   if (c.base) {
     const base = (await loadBases()).find((b) => b.id === c.base);
     const size = pickSize(base, gameScale(stageWidth()));
-    return base.card ? loadBase(base, "/", size) : loadStill(base, "/", size);
+    // (a kid baked from 3D in what they wear: a headband shows on a face)
+    return wearsGear(base, c) ? loadDressed(base, c, size) : base.card ? loadBase(base, "/", size) : loadStill(base, "/", size);
   }
   // Orson: his sheet's frame and colour map, the way his sheet is recoloured for a team (withKit)
   const { meta: metaUrl, atlas } = sized(c, sizeFor(c));
@@ -373,7 +374,7 @@ export function boardFace(row, img) {
   if (c) return setFace(img, boardLook(c));
   img.src = characters.list[0].thumb;
   // Players made on someone's device: their own colours, or the body's own if none were sent.
-  if (row.base) setFace(img, { thumb: img.src, base: row.base, colours: row.colours ?? {} });
+  if (row.base) setFace(img, { thumb: img.src, base: row.base, colours: row.colours ?? {}, gear: {} });
 }
 
 // The whole player standing, for the card a leaderboard row opens: turned to the front left where their sheet
@@ -387,8 +388,10 @@ export async function boardBody(row) {
   if ((!c || sent) && row.base) {
     // only the one frame, recoloured (thumbnail-sized work, not the whole sheet)
     const base = (await loadBases()).find((b) => b.id === row.base);
-    const loaded = await loadBase(base, "/", pickSize(base, gameScale(stageWidth())));
-    return standing(loaded, sent ?? row.colours ?? {}, shown(loaded.meta).slice(0, 4));
+    // (a player this device knows wears their gear; a row's own colours come with none)
+    const colours = sent ?? row.colours ?? {};
+    const loaded = await loadDressed(base, { colours, gear: sent ? c.gear : {} }, pickSize(base, gameScale(stageWidth())));
+    return standing(loaded, colours, shown(loaded.meta).slice(0, 4));
   }
   const entry = c ?? characters.list[0];
   const size = sizeFor(entry);

@@ -104,6 +104,26 @@ async function build(base, entry, gear, size, progress) {
   return { meta: { ...loaded.meta, feet: await runSliced(feetFromSteps(dressed.regionsData, loaded.meta.frames)) }, img };
 }
 
+const wearing = new Map(); // body, size, gear and colours -> the body loaded with that gear on
+/**
+ * A body as loaded (players/recolor.js loadBase) wearing what `entry` wears, for a face or a leaderboard
+ * card, which recolour one frame of it: a kid baked from 3D with gear on; any other, the body as it is.
+ */
+export const wearsGear = (base, entry) => !!base.baked && Object.keys(gearOf(base, entry)).length > 0;
+export async function loadDressed(base, entry, size) {
+  const loaded = await loadBase(base, "/", size);
+  if (!wearsGear(base, entry)) return loaded;
+  const gear = gearOf(base, entry);
+  const all = { ...base.colours, ...entry.colours };
+  const key = JSON.stringify([base.id, loaded.size, gear, partsOf(all)]);
+  if (!wearing.has(key)) {
+    const p = loadGear(base.id, gear, "/", loaded.size).then((worn) => runSliced(patchGearSteps(loaded, worn, all)));
+    p.catch(() => wearing.delete(key));
+    wearing.set(key, p);
+  }
+  return wearing.get(key).catch(() => loaded);
+}
+
 // The court's width on this screen, as the game page lays it out (styles.css, .game-page --court): the
 // size of sheet the game will want, worked out on another page.
 function courtWidth() {
