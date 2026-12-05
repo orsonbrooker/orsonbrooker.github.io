@@ -11,7 +11,7 @@ import { save } from "../engine/storage.js";
 import { startToken } from "../leaderboard.js";
 import { canJog, faceHoop, faceToward, frameCount, hasMove, jumpLift, loopFps, named, releaseOffset, sheet, shoePoints } from "../play/players.js";
 import { BUZZER_CELEBRATION, addPopup, announce, fireLevel, newStats, nextBallKind, pixelFx, recordMiss, timingWindow, zoneCenter } from "../play/react.js";
-import { recordMade, recordShot, updateReplay } from "../play/replay.js";
+import { ballTrail, recordMade, recordShot, updateReplay } from "../play/replay.js";
 import { setShootLabel } from "../play/controls.js";
 import { updateHud } from "../play/scene.js";
 import { ANIM_FPS, JOG_MAX_TIME, JOG_SPEED, JUMP_FRAME_TIME, LAUNCH_ANGLE, canShoot, hints, mode, player, random, resetRandom, setAnim, setPhase, state, steering } from "../play/state.js";
@@ -166,11 +166,8 @@ function launchBall(at, timing, shot, keepMove = false) {
     prevZ: z,
   };
   state.balls.push(ball);
-  if (ball.fire) {
-    sound.fireWhoosh();
-    const p = project(u, v, z);
-    ball.trail = pixelFx.fireTrail(p.x, p.y, ball.fire.fx);
-  }
+  if (ball.fire) sound.fireWhoosh();
+  ball.trail = ballTrail(ball, project(u, v, z));
   if (state.phase === "playing") {
     ball.log = [Math.round(mode().gameSeconds() * 100) / 100, ball.three ? 1 : 0, 0, Math.round(timing * 1000) / 1000, ball.kind];
     state.shotLog.push(ball.log);
@@ -676,14 +673,15 @@ function update(dt) {
     if (state.banner.age > state.banner.duration) state.banner = null;
   }
 
-  // Flame trail (and crackle) behind balls shot while on fire: a pixel comet pointed along the ball's flight.
+  // What streams off a ball (play/replay.js ballTrail): flame (and crackle) behind one shot while on fire, a pixel
+  // comet pointed along its flight; snow off a snowball.
   for (const b of state.balls) {
     if (!b.trail) continue;
     if (b.age > 2.5) {
       b.trail.stop();
       continue;
     }
-    if (b.age < 1.5 && Math.random() < dt * 30) sound.crackle();
+    if (b.fire && b.age < 1.5 && Math.random() < dt * 30) sound.crackle();
     const p = project(b.u, b.v, b.z);
     b.trail.move(p.x, p.y);
   }

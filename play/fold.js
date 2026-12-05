@@ -60,12 +60,13 @@ const EDGE_LINE = "#1e0418";
 const CEILING = "#403751";
 const LINE = 5; // one art pixel, in court pixels
 
-// Pictures laid over the box's outside walls ({ outLeft, outRight }: images the size of those walls' own): Christmas
-// lights (play/christmas.js). None unless something sets them.
+// Pictures laid over the box's outside walls: and roof: a list of sets ({ outLeft, outRight, lid }: images the size of those
+// panels' own) shown in turn, so lights twinkle (only the first with reduced motion). Christmas (play/christmas.js).
 let dress = null;
-/** Lays pictures over the shut box's outside walls (or takes them off: null). */
-export function dressBox(parts) {
-  dress = parts;
+const worn = () => (CALM.matches ? 0 : Math.floor(performance.now() / 700) % dress.length);
+/** Lays pictures over the shut box's outside walls and roof (or takes them off: null). */
+export function dressBox(sets) {
+  dress = sets;
 }
 
 let set = null; // the court's box, once loaded: { src, box, images: Map(src -> img), wallHeight, thick }
@@ -215,8 +216,7 @@ function outsideTransform(side, deg) {
 
 // ---------- drawing ----------
 
-function drawPart(ctx, part, m, clip) {
-  const img = set.images.get(part.image);
+function drawPart(ctx, part, m, clip, img = set.images.get(part.image)) {
   if (!img) return;
   ctx.save();
   if (m) ctx.transform(...m);
@@ -256,14 +256,7 @@ function drawWall(ctx, side, deg) {
   const key = side === "left" ? "Left" : "Right";
   if (deg < WALL_FLIP) {
     drawPart(ctx, b[`out${key}`], outsideTransform(side, deg));
-    const over = dress?.[`out${key}`];
-    if (over) {
-      ctx.save();
-      ctx.transform(...outsideTransform(side, deg));
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(over, ...b[`out${key}`].at);
-      ctx.restore();
-    }
+    if (dress) drawPart(ctx, b[`out${key}`], outsideTransform(side, deg), null, dress[worn()][`out${key}`]);
   } else {
     // the left wall runs on past the room to cover the corner, beyond its inside picture: brick there too
     if (side === "left") {
@@ -329,11 +322,13 @@ function drawRoofHalf(ctx, half, deg) {
   }
   if (seen(dir([0, 0, 1]))) {
     const splitX = project(0, 0).x;
-    drawPart(ctx, set.box.lid, roofTransform(half, deg), (g) => {
+    const cut = (g) => {
       g.beginPath();
       g.rect(hoop ? -1e4 : splitX, -1e4, 1e4 + (hoop ? splitX : 0), 2e4);
       g.clip();
-    });
+    };
+    drawPart(ctx, set.box.lid, roofTransform(half, deg), cut);
+    if (dress) drawPart(ctx, set.box.lid, roofTransform(half, deg), cut, dress[worn()].lid);
   } else face(ctx, bottom, CEILING); // its underside: the gym's ceiling
   ctx.restore();
 }
@@ -375,7 +370,7 @@ export function drawBox(ctx) {
 /** A key that changes whenever the box looks different (so its canvas is only redrawn then). */
 export const boxKey = () => {
   const { roof, wall } = now();
-  return `${set?.src}|${dress ? "dressed" : ""}|${box.start === -Infinity ? "open" : `${roof.toFixed(2)}|${wall.toFixed(2)}`}`;
+  return `${set?.src}|${dress && worn()}|${box.start === -Infinity ? "open" : `${roof.toFixed(2)}|${wall.toFixed(2)}`}`;
 };
 
 /**

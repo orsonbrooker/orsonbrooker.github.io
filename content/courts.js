@@ -27,10 +27,10 @@
 //                      the floor, no racks) and each rack in RACK_LAYOUT order, where its picture's top left goes
 //                      and its picture with 0, 1, ... 5 balls left (modes/threes.js draws them)
 //   christmas          (optional) its Christmas decorations, shown while the `christmas` flag is on (play/christmas.js;
-//                      drawn by tools/pixelart/christmas_gym.py): the start of three pictures' names. `.webp` is the
-//                      size of the court art and laid over it, under the players and the ball; `-out-left.webp` and
-//                      `-out-right.webp` are lights for its shut box's two outside walls, each the size of that
-//                      wall's own picture (play/fold.js dressBox)
+//                      drawn by tools/pixelart/christmas_gym.py): the start of its pictures' names. `.webp` is the
+//                      size of the court art and laid over it, under the players and the ball; `-out-left`, `-out-right`
+//                      and `-out-roof` (`.webp`, and a `-2.webp` of each, swapped so lights twinkle) are for its shut box's
+//                      outside walls and roof, each the size of that panel's own picture (play/fold.js dressBox)
 //   scoreboard         (pixel-art courts) the wall scoreboard the game lights: where its prop stands on the hoop wall
 //                      (foot: u and height, metres) and its face (art/iso/props/scoreboard/prop.json), drawn by
 //                      engine/pixelboard.js.

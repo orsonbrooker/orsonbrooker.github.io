@@ -5,6 +5,7 @@ import { createFrame, clearFrame, createFx } from "./vendor/pixelfx/src/core/ind
 import * as fireworkBurst from "./vendor/pixelfx/src/fx/explosions/firework-burst.js";
 import * as collectBurst from "./vendor/pixelfx/src/fx/pickups/collect-burst.js";
 import * as ballFire from "./effects/ball-fire.js";
+import * as ballSnow from "./effects/ball-snow.js";
 import * as shoeFire from "./effects/shoe-fire.js";
 import * as hitSpark from "./vendor/pixelfx/src/fx/impacts/hit-spark.js";
 
@@ -116,6 +117,10 @@ export function createFxLayer() {
     // Flame streaming behind a ball along the path it took. Returns a handle: move(x, y) each frame, stop() to end.
     fireTrail(x, y, { palette = "fire", radius = 5 } = {}) {
       return add(ballFire, x, y, { palette: PALETTES[palette], radius }, { under: true });
+    },
+    // Snow coming off a snowball as it flies. The same handle as fireTrail.
+    snowTrail(x, y, { radius = 5 } = {}) {
+      return add(ballSnow, x, y, { radius }, { under: true });
     },
     // Flames on a player's shoes. feet: two [x, y] points (court pixels) at the bottom of each shoe.
     // Returns a handle: moveFeet(feet) every frame, stop() to end.

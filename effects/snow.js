@@ -3,13 +3,13 @@
 // with sharp edges and put behind the court, so snow only ever shows outside the walls and never over the floor,
 // a ball, the rim or the timing bar. It isn't one of fx.js's effects: those are drawn inside the court's square.
 //
-// Cheap on purpose: a few dozen one-pixel flakes moved about 15 times a second. With reduced motion the flakes
+// Cheap on purpose: a couple of hundred small flakes at most moved about 15 times a second. With reduced motion the flakes
 // are drawn once and stay still.
 
 const CALM = matchMedia("(prefers-reduced-motion: reduce)");
 const STEP = 1 / 15; // seconds between moves
-const PER = 1 / 420; // flakes for each snow pixel of screen
-const MOST = 140;
+const PER = 1 / 260; // flakes for each snow pixel of screen
+const MOST = 220;
 const COLOURS = ["#f9f5f0", "#f9f5f0", "#cfe8f5", "#afd1e0"]; // the court's whites and pale blues (docs/art/isometric.md)
 
 /**

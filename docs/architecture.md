@@ -556,17 +556,25 @@ The flags now:
   (`useBakedKid()`: an entry in the bodies list with `as: "<body>"` takes that body's place). Off, all are
   as drawn, and Orson is his art from video (`?old` plays his earlier art, `assets/sprites.webp`). A kid's gear goes on before his colours (`patchGearSteps` in `players/gear.js`), and his number prints
   on patches the bake wrote (`faces`).
-- `christmas` (Christmas on the game as it is; switched off again after Christmas). Three things, and nothing that
+- `christmas` (Christmas on the game as it is; switched off again after Christmas). Four things, and nothing that
   scores:
   - **Decorations:** a court's `christmas` pictures (`content/courts.js`; the gym's are
-    `assets/courts/gym/christmas.webp` and two strips of lights for the shut box's outside walls, drawn in art pixels by `tools/pixelart/christmas_gym.py`: lights, a
+    `assets/courts/gym/christmas.webp`, drawn in art pixels by `tools/pixelart/christmas_gym.py`: lights, a
     garland, a wreath, tinsel, a tree) is an `<img>` over the court art and under the game's canvas
-    (`play/christmas.js`), so players, balls, the rim and the timing bar are always drawn over it.
+    (`play/christmas.js`), so players, balls, the rim and the timing bar are always drawn over it. The shut box
+    (the title and menus) wears `christmas-out-left`, `-right` and `-roof` (snow along the walls' tops, lights, a
+    wreath on each wall; drifts, a snowman and lights on the roof), laid on by `dressBox()` in `play/fold.js`. Each
+    has a `-2` with the other bulbs lit, and the two sets swap every 0.7 s so the lights twinkle (not with
+    reduced motion).
   - **Snow** (`effects/snow.js`): its own small canvas, one pixel for each art pixel of the screen, behind the
-    court picture, so it only shows on the street outside the walls. A few dozen flakes moved 15 times a second;
+    court picture, so it only shows on the street outside the walls. At most 220 flakes moved 15 times a second;
     drawn once and left still with reduced motion. `play/scene.js` only calls `dressCourt()` in
     `play/christmas.js` while the flag is on: off, none of it runs and none of its pictures are fetched (its code,
     about 1 KB, is in the game's bundle).
+  - **Snow off the Snowball** (`effects/ball-snow.js`, one of `fx.js`'s effects): while their ball is the Snowball,
+    a plain ball in flight sheds flakes along its path and a puff when it hits something (`ballTrail()` in
+    `play/replay.js`, used by the round and the replay; fire takes its place while they're on fire; none with
+    reduced motion). It needs no flag: the ball is theirs for good.
   - **Limited-edition things** (`LIMITED` in `shared/shop.js`: the Snowball and Candy cane balls and the Santa
     hat, each with its flag and a last day): `onSale()` is true only with the flag on and the last day not over
     everywhere. The shop and the builder show a limited thing while it's on sale (marked "Limited") or once it's

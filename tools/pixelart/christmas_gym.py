@@ -13,8 +13,8 @@ Score it: tools/pixelart/iso_eval.py art/iso/gym-christmas/overlay.png --kind pr
 
 What's in it: coloured lights along the top of the hoop wall, a garland with bows under the side wall's truss, a
 wreath on the hoop wall, tinsel round the backboard's arms, and a tree with two presents against the hoop wall,
-outside the court lines. And lights along the top of the shut gym's two outside walls (the title and menus):
-assets/courts/gym/christmas-out-left.webp and -right.webp, the size of the walls' own pictures
+outside the court lines. And what the shut gym's two outside walls wear (the title and menus: snow on top, twinkling lights, a wreath) and its roof (snow, a snowman, lights along the front):
+assets/courts/gym/christmas-out-left.webp, -right.webp and -roof.webp (and a `-2` of each), the size of those panels' own pictures
 (play/fold.js lays them on the walls).
 """
 import math
@@ -281,31 +281,156 @@ wreath()
 tree()
 
 
+# where each outside wall's wreath hangs (art pixels in the wall's picture) and how its picture leans (down a pixel
+# for every two across: +, or up: -)
+WREATHS = {"left": (115, 204, 0.5), "right": (116, 196, -0.5)}  # (left: on its door)
+
+
 def outside(name):
-    """Lights along the top edge of an outside wall's picture: a wire a few pixels under the edge, a bulb every 6."""
+    """What an outside wall wears, as two pictures the game swaps so the lights twinkle (the second is `-2`): snow
+    lying along its top edge, lights on a wire under that (every other bulb lit in each picture), and a wreath."""
     wall = Image.open(os.path.join(REPO, f"assets/courts/gym/panels/out-{name}.webp")).convert("RGBA")
     w, h = wall.width // SCALE, wall.height // SCALE
     wall = wall.resize((w, h), Image.NEAREST)
     wp = wall.load()
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    ip = img.load()
-    bulbs = [RED, GOLD, GREEN, BLUE]
-    n = 0
-    for x in range(3, w - 3):
-        top = next((y for y in range(h) if wp[x, y][3] > 127), None)
-        if top is None:
-            continue
-        sag = round(1.5 * (1 - abs(((x % 30) / 15) - 1)))  # a shallow swag every 30 pixels
-        y = top + 9 + sag
-        ip[x, y] = rgb(WIRE)
-        if x % 6 == 3 and x + 1 < w:
-            dark, light = bulbs[n % 4][-2:]
-            n += 1
-            ip[x, y + 1] = ip[x + 1, y + 1] = ip[x, y + 2] = rgb(light)
-            ip[x + 1, y + 2] = rgb(dark)
-    img.resize((w * SCALE, h * SCALE), Image.NEAREST).save(os.path.join(REPO, f"assets/courts/gym/christmas-out-{name}.webp"), lossless=True)
-    both = wall.copy()
-    both.alpha_composite(img)
+    both = None
+    for frame in (0, 1):
+        img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        ip = img.load()
+        bulbs = [RED, GOLD, GREEN, BLUE]
+        n = 0
+        for x in range(w):
+            top = next((y for y in range(h) if wp[x, y][3] > 127), None)
+            if top is None:
+                continue
+            # snow lying on the top edge: two pixels, a third where it has slumped, a shaded one under the thick bits
+            deep = 3 if (x * 7 + 3) % 11 < 4 else 2
+            for y in range(top, min(h, top + deep)):
+                if wp[x, y][3] > 127:
+                    ip[x, y] = rgb(WHITE[1])
+            if deep == 3 and top + 3 < h and wp[x, top + 3][3] > 127:
+                ip[x, top + 3] = rgb(BLUE[1])
+            if not 3 <= x < w - 3:
+                continue
+            sag = round(1.5 * (1 - abs(((x % 30) / 15) - 1)))  # a shallow swag every 30 pixels
+            y = top + 10 + sag
+            ip[x, y] = rgb(WIRE)
+            if x % 6 == 3 and x + 1 < w:
+                dark, light = bulbs[n % 4][-2:]
+                lit = n % 2 == frame
+                n += 1
+                if lit:
+                    ip[x, y + 1] = rgb(WHITE[1])
+                    ip[x + 1, y + 1] = ip[x, y + 2] = ip[x + 1, y + 2] = rgb(light)
+                else:
+                    ip[x, y + 1] = ip[x + 1, y + 1] = ip[x, y + 2] = ip[x + 1, y + 2] = rgb(dark)
+        # the wreath: a ring in the wall's own plane (24 pixels a metre along it, 29.4 up), a red bow under it
+        cx, cy, lean = WREATHS[name]
+        ring = {}
+        for a in range(-9, 10):
+            for b in range(-11, 12):
+                d = math.hypot(a / 7.0, b / 8.6)
+                if 0.42 <= d <= 1.0:
+                    ring[(cx + a, cy + b + round(lean * a))] = GREEN[2] if (b < -2 and d > 0.6) else GREEN[1]
+        for (x, y) in list(ring):
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                q = (x + dx, y + dy)
+                if q not in ring and 0 <= q[0] < w and 0 <= q[1] < h:
+                    ip[q] = rgb(LINE)
+        for (x, y), colour in ring.items():
+            if 0 <= x < w and 0 <= y < h:
+                ip[x, y] = rgb(colour)
+        for k, (a, b) in enumerate(((-5, -4), (5, -3), (-6, 3), (6, 4), (0, -7))):  # baubles, in pairs
+            x, y = cx + a, cy + b + round(lean * a)
+            ip[x, y] = rgb(GOLD[1])
+            ip[x + 1, y] = rgb(GOLD[0])
+        for a, b, colour in ((-2, 7, RED[1]), (-1, 7, RED[2]), (0, 7, RED[1]), (1, 7, RED[2]), (2, 7, RED[1]), (-2, 8, RED[2]), (2, 8, RED[2]), (-1, 9, RED[1]), (1, 9, RED[1]), (-1, 10, RED[0]), (1, 10, RED[0])):
+            ip[cx + a, cy + b + round(lean * a)] = rgb(colour)
+        tail = "" if frame == 0 else "-2"
+        img.resize((w * SCALE, h * SCALE), Image.NEAREST).save(os.path.join(REPO, f"assets/courts/gym/christmas-out-{name}{tail}.webp"), lossless=True)
+        if both is None:
+            both = wall.copy()
+            both.alpha_composite(img)
+    return both
+
+
+ROOF = {"#877e8f", "#5f5d77"}  # the roof's own surface (only it is snowed on, never its sign or its things)
+DRIFTS = [(60, 128, 26), (118, 168, 30), (182, 206, 22), (250, 214, 30), (318, 176, 34), (392, 142, 30), (430, 110, 20), (300, 96, 24), (236, 60, 26), (150, 120, 18), (344, 60, 18)]
+SNOWMAN = (228, 196)  # where he stands (his foot), near the front corner, clear of the sign and the start button
+
+
+def roof():
+    """What the shut gym's roof wears, as two pictures like the walls': drifts of snow, a snowman, and lights along
+    the two front edges of its parapet (every other bulb lit in each picture)."""
+    lid = Image.open(os.path.join(REPO, "assets/courts/gym/panels/lid.webp")).convert("RGBA")
+    w, h = lid.width // SCALE, lid.height // SCALE
+    lid = lid.resize((w, h), Image.NEAREST)
+    lp = lid.load()
+    both = None
+    for frame in (0, 1):
+        img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        ip = img.load()
+        # drifts: flat patches lying on the roof (twice as wide as deep), ragged at the edge, shaded along the front
+        for cx, cy, rx in DRIFTS:
+            for x in range(cx - rx, cx + rx + 1):
+                for y in range(cy - rx // 2 - 1, cy + rx // 2 + 2):
+                    if not (0 <= x < w and 0 <= y < h) or hexof(lp[x, y]) not in ROOF or lp[x, y][3] < 128:
+                        continue
+                    d = math.hypot((x - cx) / rx, (y - cy) / (rx / 2))
+                    ragged = 0.08 * math.sin(x * 0.35 + cy) + 0.06 * math.sin(y * 0.6 + cx)
+                    if d < 0.86 + ragged:
+                        ip[x, y] = rgb(WHITE[1])
+                    elif d < 1.0 + ragged and y > cy:
+                        ip[x, y] = rgb(BLUE[1])
+        # the snowman: three balls, coal eyes, a carrot, a red scarf
+        fx, fy = SNOWMAN
+        body = {}
+        for cy, r in ((fy - 8, 9), (fy - 21, 7), (fy - 32, 5)):
+            for x in range(fx - 11, fx + 12):
+                for y in range(fy - 40, fy + 3):
+                    if math.hypot(x - fx, y - cy) <= r:
+                        body[(x, y)] = BLUE[1] if (x - fx) > r * 0.45 or (y - cy) > r * 0.7 else WHITE[1]
+        for (x, y) in list(body):
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                if (x + dx, y + dy) not in body:
+                    ip[x + dx, y + dy] = rgb(LINE)
+        for q, colour in body.items():
+            ip[q] = rgb(colour)
+        for x in range(fx - 6, fx + 7):  # scarf, its end hanging
+            ip[x, fy - 27] = rgb(RED[2])
+            ip[x, fy - 26] = rgb(RED[1])
+        for y in range(fy - 25, fy - 20):
+            ip[fx + 4, y] = rgb(RED[2])
+            ip[fx + 5, y] = rgb(RED[1])
+        for x in (fx - 3, fx + 1):  # eyes
+            ip[x, fy - 34] = ip[x + 1, fy - 34] = ip[x, fy - 33] = ip[x + 1, fy - 33] = rgb(LINE)
+        for x, y in ((fx - 1, fy - 31), (fx - 2, fy - 31), (fx - 3, fy - 30), (fx - 4, fy - 30), (fx - 1, fy - 30)):  # carrot
+            ip[x, y] = rgb("#dd9257")
+        for y in (fy - 20, fy - 15, fy - 9):  # buttons
+            ip[fx - 1, y] = ip[fx, y] = ip[fx - 1, y + 1] = ip[fx, y + 1] = rgb(LINE)
+        # lights along the parapet's two front edges, on its top
+        bulbs = [RED, GOLD, GREEN, BLUE]
+        n = 0
+        for x in range(8, w - 8):
+            y = (124 + (x - 4) * 0.5 if x <= w // 2 else 124 + (w - 4 - x) * 0.5) - 4
+            y = int(round(y))
+            if lp[x, y][3] < 128:
+                continue
+            ip[x, y] = rgb(WIRE)
+            if x % 7 == 3:
+                dark, light = bulbs[n % 4][-2:]
+                lit = n % 2 == frame
+                n += 1
+                if lit:
+                    ip[x, y - 2] = rgb(WHITE[1])
+                    ip[x + 1, y - 2] = ip[x, y - 1] = ip[x + 1, y - 1] = rgb(light)
+                else:
+                    ip[x, y - 2] = ip[x + 1, y - 2] = ip[x, y - 1] = ip[x + 1, y - 1] = rgb(dark)
+        tail = "" if frame == 0 else "-2"
+        img.resize((w * SCALE, h * SCALE), Image.NEAREST).save(os.path.join(REPO, f"assets/courts/gym/christmas-out-roof{tail}.webp"), lossless=True)
+        if both is None:
+            both = lid.copy()
+            both.alpha_composite(img)
     return both
 
 
@@ -317,6 +442,7 @@ preview.alpha_composite(art)
 bg = Image.new("RGBA", preview.size, (40, 40, 60, 255))
 bg.alpha_composite(preview)
 bg.resize((SIZE * 3, SIZE * 3), Image.NEAREST).save(os.path.join(out, "preview.png"))
+roof().resize((480 * 2, 248 * 2), Image.NEAREST).save(os.path.join(out, "preview-out-roof.png"))
 for name in ("left", "right"):
     outside(name).resize((237 * 2, 309 * 2), Image.NEAREST).save(os.path.join(out, f"preview-out-{name}.png"))
 art.resize((SIZE * SCALE, SIZE * SCALE), Image.NEAREST).save(os.path.join(REPO, "assets/courts/gym/christmas.webp"), lossless=True)
