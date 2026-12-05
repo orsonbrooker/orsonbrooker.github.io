@@ -88,6 +88,9 @@ function gaussian() {
   return (random("aim") + random("aim") + random("aim") - 1.5) / 1.5;
 }
 
+const CLOSE_START = 1.4; // metres from the hoop: the nearest a free-play shot's ball starts
+const CLOSE_DROP = 1.2; // the least slope (rise over run) a free-play shot from below the rim drops in at: about 50 degrees
+
 // `timing` is 0 for a perfect release, negative for early and positive for late. Only while playing
 // (canShoot): once time's up, a jump that's still going just ends, with no ball, so every shot that can
 // score is in the shot log.
@@ -115,7 +118,9 @@ export function shoot(timing) {
   // Shooting nearly straight up or down the screen, the hands' sideways place says next to nothing
   // about how far in front of him they are: then take a forearm's length.
   const reach = Math.abs(screenPerM) < 40 ? 0.3 : offX / screenPerM;
-  const ahead = Math.max(0, Math.min(1, dist - 0.6, reach));
+  // Free play goes right up to the hoop, where a ball starting that near the rim clips it on the way over:
+  // there it starts no nearer than CLOSE_START.
+  const ahead = Math.max(0, Math.min(1, dist - (mode().freeMove ? CLOSE_START : 0.6), reach));
   const u = player.u + du * ahead;
   const v = player.v + dv * ahead;
   let z = (project(u, v).y - (ground.y + offY)) / PX_PER_M;
@@ -131,6 +136,9 @@ export function shoot(timing) {
   const d = Math.hypot(RIM.u - u, RIM.v - v) + 0.05;
   const dz = RIM.z - z;
   angle = Math.max(angle, Math.atan(dz / d + 0.3));
+  // Free play, close in and from below the rim: at the usual angle the ball would come in too flat to fit
+  // (a perfect shot hit the front of the rim), so he lofts it to drop in at CLOSE_DROP or steeper.
+  if (mode().freeMove && dz > 0) angle = Math.max(angle, Math.atan((2 * dz) / d + CLOSE_DROP));
   const cos = Math.cos(angle);
   const ideal = Math.sqrt((GRAVITY * d * d) / (2 * cos * cos * (d * Math.tan(angle) - dz)));
 
