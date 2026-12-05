@@ -539,10 +539,12 @@ the ones switched on or off, and which idea each delivers. A flag with no row is
   10 minutes (a Worker request on the free tier; the answer comes from the edge cache, not D1), and a flag
   switched on reaches a device on its next page after that. Switching one in admin clears that browser's
   copy, so Luke sees it at once. `flagOn(key)` says whether to show it; `released(key)` whether
-  it's really out (so what it sends will count). For testing, `?flags=threepoint,freeplay` (or `?flags=all`, or
-  `?flags=none`) shows exactly those for the rest of the browser tab (kept in sessionStorage, as the
-  game's links drop the query; `?flags=server` ends it), whatever the server has on, and `?debug` turns on all of them unless it has a `?flags=` of its own
-  (`?debug&flags=none` is test mode with everything off); the server still refuses what they'd send.
+  it's really out (so what it sends will count). For testing, a `?flags=` list changes only the flags it names
+  (`applyFlagList` in `shared/flags.js`): `?flags=christmas` adds one to what the server has on, `?flags=-freeplay`
+  takes one off, `?flags=all` is every flag and `?flags=none` none (`?flags=none,gear` is gear alone). It lasts for
+  the rest of the browser tab (kept in sessionStorage, as the game's links drop the query; `?flags=server` ends
+  it). `?debug` turns on all of them, and a list with it changes that (`?debug&flags=none` is test mode with
+  everything off); the server still refuses what they'd send.
 - **Server:** the Worker refuses a score, a preview or coins for a mode whose flag is off
   (`requireModeOut`), a builder player with a hidden body (`requireBodyOut`), and a player with a size (no
   body changes size). It reads the table at most every 10 s per isolate.

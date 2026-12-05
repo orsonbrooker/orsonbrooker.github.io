@@ -34,12 +34,15 @@ export const flagForMode = (mode) => FLAGS.find((f) => f.modes?.includes(mode))?
 export const flagForBody = (base) => FLAGS.find((f) => f.bodies?.includes(base))?.key;
 
 /**
- * Which flags `?flags=` turns on: a comma list of keys, or "all". Unknown keys are left out.
+ * The flags a `?flags=` list leaves on. It changes only what it names: a key is switched on and `-key` off, over
+ * what's on without it (`on`). `all` starts from every flag instead and `none` from nothing, so `none,gear` is
+ * gear alone. Unknown keys are left out.
  * @param {string | null} param
+ * @param {(key: string) => boolean} on
  * @returns {string[]}
  */
-export function parseFlagList(param) {
-  if (!param) return [];
-  const asked = param.split(",").map((s) => s.trim().toLowerCase());
-  return asked.includes("all") ? [...FLAG_KEYS] : FLAG_KEYS.filter((k) => asked.includes(k));
+export function applyFlagList(param, on) {
+  const asked = (param ?? "").split(",").map((s) => s.trim().toLowerCase());
+  const has = (/** @type {string} */ word) => asked.includes(word);
+  return FLAG_KEYS.filter((k) => !has(`-${k}`) && (has(k) || has("all") || (!has("none") && on(k))));
 }

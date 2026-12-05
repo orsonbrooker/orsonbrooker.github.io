@@ -3,7 +3,7 @@
 // Run: npm --prefix worker test
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { FLAGS, FLAG_KEYS, flagForBody, flagForMode, parseFlagList } from "../../shared/flags.js";
+import { FLAGS, FLAG_KEYS, flagForBody, flagForMode, applyFlagList } from "../../shared/flags.js";
 import { cacheKey } from "../src/cache.ts";
 import { adminFlags, forgetFlags, readFlags, requireBodyOut, requireModeOut, setFlag } from "../src/flags.ts";
 import { HttpError } from "../src/http.ts";
@@ -50,11 +50,20 @@ test("the flag list: unique keys, each with a name and what it hides", () => {
 	assert.equal(flagForBody("spiky"), undefined);
 });
 
-test("?flags= turns on known flags, or all of them", () => {
-	assert.deepEqual(parseFlagList(null), []);
-	assert.deepEqual(parseFlagList("threepoint,nope"), ["threepoint"]);
-	assert.deepEqual(parseFlagList(" ThreePoint , freeplay"), ["threepoint", "freeplay"].filter((k) => FLAG_KEYS.includes(k)));
-	assert.deepEqual(parseFlagList("all"), FLAG_KEYS);
+test("a ?flags= list changes only the flags it names", () => {
+	const live = (key: string) => key === "gear" || key === "baked";
+	const off = () => false;
+	assert.deepEqual(applyFlagList(null, live), ["gear", "baked"]);
+	assert.deepEqual(applyFlagList("", live), ["gear", "baked"]);
+	// a key is added to what's on, and -key taken off; unknown keys are left out
+	assert.deepEqual(applyFlagList("christmas,nope", live), ["gear", "baked", "christmas"]);
+	assert.deepEqual(applyFlagList(" ThreePoint , -Gear", live), ["threepoint", "baked"]);
+	assert.deepEqual(applyFlagList("-gear,-baked", live), []);
+	// all and none start from every flag and from nothing
+	assert.deepEqual(applyFlagList("all", off), FLAG_KEYS);
+	assert.deepEqual(applyFlagList("all,-freeplay", off), FLAG_KEYS.filter((k) => k !== "freeplay"));
+	assert.deepEqual(applyFlagList("none", live), []);
+	assert.deepEqual(applyFlagList("none,christmas", live), ["christmas"]);
 });
 
 test("every flag starts off", async () => {
