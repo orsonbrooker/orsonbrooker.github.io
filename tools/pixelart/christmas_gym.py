@@ -263,7 +263,6 @@ def tree(u=7.75, v=0.42):  # (not right in the corner: a phone held upright zoom
     for x, y in star:
         body.add((x, y))
         put(x, y, GOLD[1] if x <= fx else GOLD[0])
-    # presents in front of it
     # presents beside it, against the wall (nothing past the blue band round the court)
     body |= box(u + 0.78, v + 0.02, 0.2, 0.3, (BLUE[1], BLUE[0], "#3b3876"), GOLD[1])
     body |= box(u - 0.7, v + 0.0, 0.17, 0.22, (GOLD[1], RED[2], RED[1]), GOLD[1])
@@ -280,7 +279,6 @@ garland()
 tinsel()
 wreath()
 tree()
-
 
 
 def outside(name):

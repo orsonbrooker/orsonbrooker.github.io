@@ -38,9 +38,13 @@ export function dressCourt({ courtImg, streetCanvas, canvas, court, courtPx, box
   // lights along the top of the shut gym's outside walls (the title and the menus)
   const base = court().christmas;
   if (base) Promise.all([loadImage(`${base}-out-left.webp`), loadImage(`${base}-out-right.webp`)]).then(([outLeft, outRight]) => dressBox({ outLeft, outRight })).catch(() => {});
+  // (called every frame: the picture's name is only worked out when the court changes)
+  let shown = null;
   return () => {
-    const src = court().christmas ? `${court().christmas}.webp` : "";
-    if (over.getAttribute("src") !== src && src) over.src = src;
-    over.hidden = !src;
+    const now = court().christmas ?? "";
+    if (now === shown) return;
+    shown = now;
+    if (now) over.src = `${now}.webp`;
+    over.hidden = !now;
   };
 }

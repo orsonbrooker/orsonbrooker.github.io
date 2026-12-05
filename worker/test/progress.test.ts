@@ -119,7 +119,9 @@ test("buying gear: only with its flag on, and the ball in their hands stays", as
 	forgetFlags();
 });
 
-test("a limited-edition ball: only sold with its flag on, and kept after it goes off", async () => {
+test("a limited-edition ball: only sold with its flag on and up to its last day, and kept after it goes off", async (t) => {
+	// (the clock set inside its sale, so this checks the same thing after Christmas too)
+	t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-10T00:00:00Z") });
 	const { env, db } = fakeEnv();
 	const { key } = await call(claimGame, env, await game(env));
 	setCoins(db, 1000);
@@ -131,7 +133,6 @@ test("a limited-edition ball: only sold with its flag on, and kept after it goes
 	await refused(call(buy, env, { key, item: "snowball" }), 400, "isn't in the shop right now");
 	assert.equal((await call(getProgress, env, { key })).coins, 1000); // nothing spent
 	flag(1);
-	if (!onSale("snowball", () => true)) return flag(0); // (its last day is over: nothing more to check)
 	const out = await call(buy, env, { key, item: "snowball" });
 	assert.equal(out.coins, 1000 - ballStyle("snowball")!.price);
 	assert.equal(out.ball, "snowball");
@@ -142,6 +143,13 @@ test("a limited-edition ball: only sold with its flag on, and kept after it goes
 	await call(useBall, env, { key, ball: "classic" });
 	assert.equal((await call(useBall, env, { key, ball: "snowball" })).ball, "snowball");
 	await refused(call(buy, env, { key, item: "candycane" }), 400, "isn't in the shop right now");
+	// and with the flag left on past its last day (31 Dec, over everywhere by noon on 1 Jan, UTC): not sold either
+	flag(1);
+	t.mock.timers.setTime(Date.parse("2027-01-01T13:00:00Z"));
+	forgetFlags();
+	await refused(call(buy, env, { key, item: "candycane" }), 400, "isn't in the shop right now");
+	assert.ok((await call(getProgress, env, { key })).items.includes("snowball"));
+	flag(0);
 });
 
 test("limited-edition things: a flag we have, something we sell, and a last day that ends", () => {

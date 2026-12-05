@@ -194,13 +194,13 @@ function renderStreet() {
   if (!drawStreet(streetCtx)) streetDrawn = null; // not loaded yet: tried again next frame
 }
 
-// Lays a control on the box: `el` turned to lie on its surface at `at` (court pixels), its left to right along
-// `along` and its top to bottom along `down`, `size` CSS pixels square, kept on the screen.
 // Christmas (the `christmas` flag): decorations over the court's picture and snow on the street, both under this
 // canvas (play/christmas.js). Nothing of it runs, and none of its pictures load, unless the flag is on.
 let dressed = null;
 if (flagOn("christmas") && courtImg) dressed = dressCourt({ courtImg, streetCanvas, canvas, court: () => court, courtPx: COURT_PX, boxShowing, dressBox, loadImage });
 
+// Lays a control on the box: `el` turned to lie on its surface at `at` (court pixels), its left to right along
+// `along` and its top to bottom along `down`, `size` CSS pixels square, kept on the screen.
 function layOn(el, w, size, down, keepOn = true) {
   const rect = canvas.getBoundingClientRect();
   const s = rect.width / COURT_PX;

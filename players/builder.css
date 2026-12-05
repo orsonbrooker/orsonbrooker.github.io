@@ -1034,17 +1034,6 @@
   color: #8fe0a3;
 }
 
-/* A limited-edition thing in the shop (shared/shop.js LIMITED) */
-.limited-tag {
-  padding: 2px 4px;
-  border-radius: 3px;
-  background: #c8322f;
-  color: #fff;
-  font-family: var(--pixel);
-  font-size: 6px;
-  text-transform: uppercase;
-}
-
 .ball-price .icon {
   width: 14px;
   height: 14px;
