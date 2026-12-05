@@ -448,7 +448,7 @@ export function canJog() {
 
 // The name of a move as drawn for the way he's facing, or the nearest way it's drawn (one step
 // round, then two...), or plain.
-function named(anim) {
+export function named(anim) {
   const f = sheet.sprites.frames;
   const at = DIRS.indexOf(player.dir);
   if (at < 0) return f[`${anim}-bl`] ? `${anim}-bl` : anim;
@@ -492,7 +492,7 @@ export function currentFrame() {
   const frames = sheet.sprites.frames[named(player.anim)];
   let i;
   if (player.anim === "jump") i = Math.floor((player.t / JUMP_FRAME_TIME) * stepOf("jump"));
-  else if (player.anim === "idle" || player.anim === "dribble" || player.anim === "run") i = Math.floor(player.t * loopFps(player.anim)) % frames.length;
+  else if (player.anim === "idle" || player.anim === "dribble" || player.anim === "run" || player.anim === "hang") i = Math.floor(player.t * loopFps(player.anim)) % frames.length;
   else i = Math.floor(player.t * ANIM_FPS[player.anim] * stepOf(player.anim));
   return frames[Math.min(i, frames.length - 1)];
 }

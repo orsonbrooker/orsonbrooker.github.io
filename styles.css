@@ -361,6 +361,11 @@ header p {
   pointer-events: none;
 }
 
+/* (while pressing it would be a dunk: play/round.js) */
+.touch-shoot.dunk span {
+  color: #ffe066;
+}
+
 .touch-shoot.down canvas:not(.arcade-art) {
   transform: scale(0.9);
   filter: brightness(0.85);

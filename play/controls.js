@@ -1,7 +1,8 @@
 // Free play on a touch screen: a joystick in the bottom-left corner to move the player and a round
 // shoot button in the bottom-right that works like holding and letting go of Space. They're drawn
 // as chunky pixel circles, shown only on touch screens while free play is on (styles.css), and keep
-// their touches to themselves so they don't also press the game's tap-anywhere button.
+// their touches to themselves so they don't also press the game's tap-anywhere button. While they show,
+// a tap anywhere else does nothing (game.js): a thumb sliding off the joystick mustn't shoot.
 
 import { steer } from "../play/state.js";
 
@@ -62,6 +63,22 @@ const ball = () =>
     return x + y > 7 ? "#b5501d" : "#de6d2b";
   });
 
+// What the shoot button says: DUNK while pressing it would be a dunk (play/round.js), else SHOOT.
+let shootButton = null;
+export function setShootLabel(dunk) {
+  if (!shootButton) return;
+  shootButton.querySelector("span").textContent = dunk ? "DUNK" : "SHOOT";
+  shootButton.setAttribute("aria-label", dunk ? "Dunk: hold to hang on the rim" : "Shoot: hold to jump, let go to shoot");
+  shootButton.classList.toggle("dunk", dunk);
+}
+
+// Lets go of the joystick and the shoot button (the pause menu opening, leaving free play).
+let dropAll = () => {};
+export const dropControls = () => dropAll();
+
+// Whether the joystick and shoot button are on screen now (a touch screen, playing free play).
+export const controlsShown = () => !!shootButton && shootButton.getClientRects().length > 0;
+
 // Builds the controls into `stage`. press() and release() are the game's button (game.js);
 // setInput("touch") marks how they're playing.
 export function setUpTouchControls({ stage, press, release, setInput }) {
@@ -81,11 +98,25 @@ export function setUpTouchControls({ stage, press, release, setInput }) {
   const label = Object.assign(document.createElement("span"), { textContent: "SHOOT" });
   shoot.append(ball(), label);
   stage.append(stick, shoot);
+  shootButton = shoot;
 
   // Each control follows one finger, from pressing it to letting go, and keeps that touch from the
   // game area underneath (engine/input.js would take it as a press of the button).
+  // A phone doesn't always tell the control its finger has gone (a second finger landing elsewhere, a swipe up
+  // from the bottom edge, the control hidden by the pause menu), which left the joystick stuck pushing one way.
+  // So the end of a touch is also listened for on the whole window, both as a pointer and as a touch, and
+  // hiding the page or the controls lets go too.
+  const drops = [];
   function hold(el, { down, move = () => {}, up }) {
     let finger = null;
+    let touch = null; // the same finger's id as a touch event
+    const drop = () => {
+      if (finger === null) return;
+      finger = null;
+      touch = null;
+      up();
+    };
+    drops.push(drop);
     el.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
       e.preventDefault();
@@ -103,17 +134,30 @@ export function setUpTouchControls({ stage, press, release, setInput }) {
       if (e.pointerId === finger) move(e);
     });
     const end = (e) => {
-      if (e.pointerId !== finger) return;
-      finger = null;
-      up();
+      if (e.pointerId === finger) drop();
     };
-    el.addEventListener("pointerup", end);
-    el.addEventListener("pointercancel", end);
     el.addEventListener("lostpointercapture", end);
+    window.addEventListener("pointerup", end, true);
+    window.addEventListener("pointercancel", end, true);
     // No long-press menus, text selection or scrolling while a thumb holds it.
-    el.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+    el.addEventListener(
+      "touchstart",
+      (e) => {
+        e.preventDefault();
+        if (touch === null) touch = e.changedTouches[0].identifier;
+      },
+      { passive: false },
+    );
+    const touchEnd = (e) => {
+      if (touch !== null && ![...e.touches].some((t) => t.identifier === touch)) drop();
+    };
+    window.addEventListener("touchend", touchEnd, true);
+    window.addEventListener("touchcancel", touchEnd, true);
     el.addEventListener("contextmenu", (e) => e.preventDefault());
   }
+  dropAll = () => drops.forEach((drop) => drop());
+  window.addEventListener("blur", dropControls);
+  document.addEventListener("visibilitychange", dropControls);
 
   // The joystick: the further from its centre, the faster he goes, up to full jog speed.
   // It can be turned to lie on a wall (Free play on a court with folding walls, play/scene.js placeControls): the
@@ -161,6 +205,7 @@ export function setUpTouchControls({ stage, press, release, setInput }) {
 
   // Leaving free play lets go of both.
   return function reset() {
+    dropAll();
     letGo();
     shoot.classList.remove("down");
   };

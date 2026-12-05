@@ -13,6 +13,8 @@
 #                                                                  over his sheet (assets/characters/gear/<item>/<id>.*)
 #   sh tools/art3d/bake.sh bake <work-dir> <character id> [items]  Blender's part of `all` and `gear` only (several kids can bake
 #                                                                  at once); then `pack <work-dir> <character id>`, one kid at a time
+#   sh tools/art3d/bake.sh move <work-dir> <character id> <moves>  a new or changed move (dunk,hang,land) added to a kid already baked: only
+#                                                                  those moves, on him and in every item baked on him, then packed
 #   sh tools/art3d/bake.sh look <work-dir> [item]                  him standing, whole, from 8 sides (3 s): <work-dir>/look.png
 # `all` and `gear` bake the kid whose file is named after the character id (default baked); for `head` and `capcheck`
 # name him with KID=<id> in front. The character must already have an entry in assets/characters/baked.json (id, name, pronoun, as); `all` fills in its
@@ -46,6 +48,22 @@ elif [ "$what" = bake ]; then
     rm -rf "$W/moves${item:+-$item}"
     blender "$W/moves${item:+-$item}" moves 1 ${item:+wear=$item}
   done
+elif [ "$what" = move ]; then
+  # A new or changed move, added to a kid whose work dir still has the rest: bakes only those moves, on him and
+  # in every item already baked on him, then packs him. (Seconds an item, not the minutes a whole bake takes.
+  # Changing a move the game already has this way is fine too: its frames are baked over.)
+  id=${3:-baked}; KID=${KID:-$id}; only=$4
+  [ -n "$only" ] || { echo "usage: sh tools/art3d/bake.sh move <work-dir> <character id> <move,move>"; exit 1; }
+  for d in "$W/moves" "$W"/moves-*; do
+    [ -f "$d/frames-moves.json" ] || continue
+    item=${d##*/moves}; item=${item#-}
+    blender "$d" moves 1 "only=$only" ${item:+wear=$item}
+  done
+  [ -n "$NO_PACK" ] && exit 0
+  worn=
+  for d in "$W"/moves-*; do [ -f "$d/frames-moves.json" ] && worn="$worn ${d##*/moves-}=$d"; done
+  worn="$worn glasses=$W/moves paint=$W/moves"  # (drawn on, not baked: from his own frames)
+  toon pack "$W/moves" "$R/assets/characters/$id" "$id" $worn
 elif [ "$what" = pack ]; then
   # After `bake`: check sheets, GIFs, his sheet and a gear layer for every item baked on him. (One kid at a
   # time: it writes the shared lists in assets/characters.)

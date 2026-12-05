@@ -15,7 +15,7 @@ import { listenForInput } from "./engine/input.js";
 import { startLoop } from "./engine/loop.js";
 import { load } from "./engine/storage.js";
 import { SUDDEN_DEATH } from "./modes/index.js";
-import { setUpTouchControls } from "./play/controls.js";
+import { controlsShown, setUpTouchControls } from "./play/controls.js";
 import { COURTS, court, useCourt } from "./play/court.js";
 import { openBox, waiting } from "./play/fold.js";
 import { characters, dressInTeam, faceHoop, loadImage, loadingProgress, loadRoster, playerFiles, reloadMyPlayers, sheet } from "./play/players.js";
@@ -67,12 +67,12 @@ function press() {
     setAnim("turn");
     sound.squeak();
   } else if (player.anim === "start" || player.anim === "dribble" || player.anim === "run") {
+    // Free play, close to the hoop (or running at it): a dunk instead of a shot.
+    if (canDunk()) return startDunk();
     // Free play: if he's on the move, he stops where he is and squares up to the hoop to shoot.
     player.steered = false;
     faceHoop();
     setAnim("gather");
-    // Free play, close to the hoop: a dunk instead of a shot.
-    if (canDunk()) startDunk();
   }
 }
 
@@ -158,6 +158,8 @@ listenForInput({
   setInput: (how) => {
     state.input = how;
   },
+  // Free play on a touch screen: once the court is open, only the joystick and the shoot button play.
+  padOff: (e) => e.pointerType !== "mouse" && controlsShown() && !waiting(),
   // Escape does what the button at the top left of the screen does: back, or close.
   escape() {
     if (!screens.help.hidden) closeHelp();

@@ -5,13 +5,14 @@
 import { opening, shutBox } from "../play/fold.js";
 import { sound } from "../audio.js";
 import { BALL_BADGES } from "../content/looks.js";
-import { COURT_PX, EU, EV, PX_PER_M, RIM, RIM_R, ROOM_U, ROOM_V, isThreePointSpot, project } from "../engine/court.js";
+import { COURT_PX, EU, EV, PX_PER_M, RIM, RIM_R, ROOM_U, ROOM_V, isThreePointSpot, project, unprojectFloor } from "../engine/court.js";
 import { GRAVITY, stepBall as physicsStep, stepFixed } from "../engine/physics.js";
 import { save } from "../engine/storage.js";
 import { startToken } from "../leaderboard.js";
-import { canJog, faceHoop, faceToward, frameCount, hasMove, jumpLift, loopFps, releaseOffset, sheet, shoePoints } from "../play/players.js";
+import { canJog, faceHoop, faceToward, frameCount, hasMove, jumpLift, loopFps, named, releaseOffset, sheet, shoePoints } from "../play/players.js";
 import { BUZZER_CELEBRATION, addPopup, announce, fireLevel, newStats, nextBallKind, pixelFx, recordMiss, timingWindow, zoneCenter } from "../play/react.js";
 import { recordMade, recordShot, updateReplay } from "../play/replay.js";
+import { setShootLabel } from "../play/controls.js";
 import { updateHud } from "../play/scene.js";
 import { ANIM_FPS, JOG_MAX_TIME, JOG_SPEED, JUMP_FRAME_TIME, LAUNCH_ANGLE, canShoot, hints, mode, player, random, resetRandom, setAnim, setPhase, state, steering } from "../play/state.js";
 import { showScreen } from "../screens/base.js";
@@ -145,9 +146,9 @@ export function shoot(timing) {
 }
 
 // A ball leaving his hands (a shot or a dunk): it joins the balls in play, goes in the shot log, and
-// he plays his release while it flies. `shot`: whether it's a 3, and his move, its time and the green
+// he plays his release while it flies (unless `keepMove`). `shot`: whether it's a 3, and his move, its time and the green
 // when he let go (for the instant replay).
-function launchBall(at, timing, shot) {
+function launchBall(at, timing, shot, keepMove = false) {
   const { three, releaseAnim, releaseT, green } = shot;
   const { u, v, z } = at;
   const ball = {
@@ -176,33 +177,73 @@ function launchBall(at, timing, shot) {
     ball.replay = recordShot(ball, releaseAnim, releaseT, green); // for the instant replay (play/replay.js)
   }
   player.activeBall = ball;
+  if (keepMove) return; // (a drawn dunk carries on with its own move)
   player.airT = player.anim === "jump" ? player.t : Infinity; // let go from a gather: not in the air
   setAnim("release");
 }
 
 // ---------- Dunking ----------
 
-// Free play: close to the hoop, a shot is a dunk. He gathers, leaps in toward the rim and up till his
-// hands are over it, slams the ball down through, and drops back to land in front of the hoop.
-const DUNK_RANGE = 2.0; // metres from the hoop
-const DUNK_RISE = 0.4; // seconds from leaving the floor to the slam
-const DUNK_FALL = 0.35; // seconds back down
-const DUNK_REACH = 0.55; // how far in front of the hoop his body is at the slam
-const DUNK_LAND = 1.15; // and where he lands
+// Free play: close to the hoop, the button is a dunk, not a shot (and from further out if he's running at it).
+// A kid baked from 3D has the move drawn (tools/art3d/bake_kid.py: `dunk`, `hang`, `land`): he sinks, leaps to
+// the rim, throws the ball down through it and hangs on by his hand, swinging, for as long as the button is
+// held; then he drops and lands in front of the hoop. Nothing to time and it never misses. The leap is in
+// his frames, so the game only moves where he is on the floor: to the spot that puts his hand on the near
+// edge of the rim (`dunk.grip` in his sprites.json says where his hand is), and back out to land.
+// Any other sheet (Orson's own art, the drawn bodies) has no such frames: he does his jump shot, lifted
+// till his hands are over the rim, and the ball is slammed down from there (the stand-in, below).
+const DUNK_RANGE = 2.2; // metres from the hoop, standing or dribbling
+const DUNK_RUN_RANGE = 3.4; // and running at it
+const DUNK_LAND = 1.2; // where he lands, from the hoop
+const HANG_MAX = 2.4; // seconds he'll hang on while the button's held
+const CALM = matchMedia("(prefers-reduced-motion: reduce)");
 
-export function canDunk() {
-  return !!mode().freeMove && Math.hypot(RIM.u - player.u, RIM.v - player.v) <= DUNK_RANGE;
+const fromRim = () => Math.hypot(RIM.u - player.u, RIM.v - player.v);
+// Running towards the hoop: being steered, and more at it than across it (on screen, where they steer).
+function runningAtHoop() {
+  if (!player.steered) return false;
+  const s = steering();
+  const p = project(player.u, player.v);
+  const h = project(RIM.u, RIM.v);
+  const d = Math.hypot(h.x - p.x, h.y - p.y) || 1;
+  return (s.x * (h.x - p.x) + s.y * (h.y - p.y)) / (d * (Math.hypot(s.x, s.y) || 1)) > 0.5;
 }
 
+/** Whether pressing the button now would be a dunk. */
+export function canDunk() {
+  return !!mode().freeMove && fromRim() <= (runningAtHoop() ? DUNK_RUN_RANGE : DUNK_RANGE);
+}
+
+// Call before he's turned to the hoop for a shot: it needs to know if he was running.
 export function startDunk() {
+  const running = runningAtHoop();
+  player.steered = false;
+  faceHoop();
   const du = player.u - RIM.u;
   const dv = player.v - RIM.v;
   const d = Math.hypot(du, dv) || 1;
   const toward = (r) => ({ u: RIM.u + (du / d) * r, v: RIM.v + (dv / d) * r });
-  // How high he has to leap for his hands (where the ball leaves them in his shot) to be over the rim.
+  const from = { u: player.u, v: player.v };
+  const drawn = sheet.sprites.dunk;
+  if (drawn && hasMove("dunk") && hasMove("hang") && hasMove("land")) {
+    // Where to be so his hand is on the rim, on the side of it he's coming from.
+    const grip = drawn.grip[dunkSide()];
+    const edge = project(RIM.u + (du / d) * RIM_R, RIM.v + (dv / d) * RIM_R, RIM.z);
+    const spot = unprojectFloor(edge.x - grip[0], edge.y - grip[1]);
+    player.dunk = { drawn, from, spot, land: { u: toward(DUNK_LAND).u, v: Math.max(RIM.v + 0.4, toward(DUNK_LAND).v) }, running, slammed: false, landed: false, front: from.u + from.v > RIM.u + RIM.v };
+    player.lift = 0;
+    setAnim("dunk");
+    sound.squeak();
+    return;
+  }
+  // The stand-in: how high he has to leap for his hands (where the ball leaves them in his shot) to be over the rim.
   const hands = (-releaseOffset()[1] / (sheet.sprites.fullRes ?? sheet.sprites.res)) / PX_PER_M; // (as worked out for the full-detail sheet)
-  player.dunk = { from: { u: player.u, v: player.v }, peak: toward(DUNK_REACH), land: toward(DUNK_LAND), lift: Math.max(0.4, RIM.z + 0.25 - hands) };
+  player.dunk = { from, peak: toward(DUNK_REACH), land: toward(DUNK_LAND), lift: Math.max(0.4, RIM.z + 0.25 - hands) };
+  setAnim("gather");
 }
+
+// The side his dunk is drawn from for the way he's facing (the nearest one it's drawn for).
+const dunkSide = () => named("dunk").split("-")[1];
 
 function endDunk() {
   player.dunk = null;
@@ -210,27 +251,77 @@ function endDunk() {
 }
 
 const ease = (k) => 1 - (1 - k) * (1 - k);
+const easeBoth = (k) => k * k * (3 - 2 * k);
 function moveAlong(a, b, k) {
   player.u = a.u + (b.u - a.u) * k;
   player.v = a.v + (b.v - a.v) * k;
 }
 
-// Up toward the rim; at the top, the slam.
+// The ball thrown down through the rim, and everything that goes with it.
+function slam(keep) {
+  if (!CALM.matches) {
+    state.shake = 1;
+    state.flash = Math.max(state.flash, 0.25);
+  }
+  sound.rim(5);
+  sound.board(4);
+  const p = project(RIM.u, RIM.v, RIM.z);
+  addPopup("SLAM DUNK", "#ffffff", p.x, p.y - 140);
+  pixelFx.spark(p.x, p.y, { floorDrop: project(RIM.u, RIM.v, 0).y - p.y });
+  const shot = { three: false, releaseAnim: player.anim, releaseT: player.t, green: { center: zoneCenter(), window: timingWindow() } };
+  launchBall({ u: RIM.u, v: RIM.v + 0.05, z: RIM.z + 0.3, vu: 0, vv: 0, vz: -6 }, 0, shot, keep);
+}
+
+// The drawn dunk, one frame of the game: `dunk` (to the rim and the slam), `hang` (while they hold on), `land`.
+function updateDunk() {
+  const d = player.dunk;
+  const { leave, slam: slamFrame, touch } = d.drawn;
+  if (player.anim === "dunk") {
+    const f = player.t * ANIM_FPS.dunk;
+    // He goes to the rim while he's in the air (from a run he's already moving, so from the start).
+    const start = d.running ? 0 : leave - 1;
+    moveAlong(d.from, d.spot, (d.running ? ease : easeBoth)(clamp((f - start) / (slamFrame - 1 - start), 0, 1)));
+    if (f >= slamFrame && !d.slammed) {
+      d.slammed = true;
+      slam(true);
+    }
+    if (f >= frameCount("dunk")) setAnim(state.pressed ? "hang" : "land");
+  } else if (player.anim === "hang") {
+    // He lets go at the end of a swing (where `land` starts), once the button's up or he's hung on long enough.
+    const swing = frameCount("hang") / loopFps("hang");
+    const swings = Math.floor(player.t / swing);
+    if (swings > (d.swings ?? 0)) {
+      d.swings = swings;
+      if (!state.pressed || player.t >= HANG_MAX) setAnim("land");
+      else sound.rim(0.9); // the rim creaks under him
+    }
+  } else if (player.anim === "land") {
+    const f = player.t * ANIM_FPS.land;
+    moveAlong(d.spot, d.land, easeBoth(clamp(f / touch, 0, 1))); // (out from under the rim as he swings back and drops)
+    if (f >= touch && !d.landed) {
+      d.landed = true;
+      sound.step();
+      sound.squeak();
+    }
+    if (f < frameCount("land")) return;
+    // Back on the floor with the ball, ready to move or shoot again. (A button still held does nothing more.)
+    endDunk();
+    player.activeBall = null;
+    faceHoop();
+    setAnim(dribbleAgain());
+  }
+}
+
+// The stand-in. Up toward the rim; at the top, the slam.
+const DUNK_RISE = 0.4; // seconds from leaving the floor to the slam
+const DUNK_FALL = 0.35; // seconds back down
+const DUNK_REACH = 0.55; // how far in front of the hoop his body is at the slam
 function dunkRise() {
   const { from, peak, lift } = player.dunk;
   const k = Math.min(1, player.t / DUNK_RISE);
   moveAlong(from, peak, ease(k));
   player.lift = lift * Math.sin((k * Math.PI) / 2);
-  if (k < 1) return;
-  // The ball, just over the rim, slammed straight down through it.
-  state.shake = 1;
-  state.flash = Math.max(state.flash, 0.25);
-  sound.rim(5);
-  const p = project(RIM.u, RIM.v, RIM.z);
-  addPopup("SLAM DUNK", "#ffffff", p.x, p.y - 140);
-  pixelFx.spark(p.x, p.y, { floorDrop: project(RIM.u, RIM.v, 0).y - p.y });
-  const shot = { three: false, releaseAnim: player.anim, releaseT: player.t, green: { center: zoneCenter(), window: timingWindow() } };
-  launchBall({ u: RIM.u, v: RIM.v + 0.05, z: RIM.z + 0.3, vu: 0, vv: 0, vz: -6 }, 0, shot);
+  if (k >= 1) slam(false);
 }
 
 // Back down to the floor in front of the hoop.
@@ -414,6 +505,19 @@ function steerPlayer(dt) {
   }
 }
 
+// Free play: the shoot button says DUNK while pressing it would be one, and moving into range says so on the court.
+let dunkShown = false;
+function dunkSign() {
+  const on = canDunk() && player.anim !== "idle" && STEERABLE.includes(player.anim); // (standing at the start, the button turns him to the hoop)
+  if (on === dunkShown) return;
+  dunkShown = on;
+  setShootLabel(on);
+  if (on && player.steered) {
+    const p = project(player.u, player.v);
+    addPopup("DUNK!", "#ffe066", p.x, p.y - 500);
+  }
+}
+
 function updatePlayer(dt) {
   player.t += dt;
   if (state.phase === "replay") {
@@ -476,9 +580,17 @@ function updatePlayer(dt) {
     return;
   }
   if (player.fade < 1) player.fade = Math.min(1, player.fade + dt * 6);
-  if (mode().freeMove && state.phase === "playing") steerPlayer(dt);
+  if (mode().freeMove && state.phase === "playing") {
+    steerPlayer(dt);
+    dunkSign();
+  }
 
   switch (player.anim) {
+    case "dunk":
+    case "hang":
+    case "land":
+      updateDunk();
+      break;
     case "turn":
       if (player.t >= frameCount("turn") / ANIM_FPS.turn) {
         sound.step(); // his feet set as he finishes turning to the hoop

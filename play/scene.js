@@ -656,11 +656,14 @@ function drawBallBadge() {
 }
 
 // The very first shot: what to do next, in a bubble over the player.
+// (Free play on a touch screen: a tap on the court does nothing, only the SHOOT button plays: play/controls.js.)
+const TOUCH_SCREEN = matchMedia("(pointer: coarse)");
 function drawHint() {
   if (hints.learned || state.phase !== "playing" || player.moving || player.fade < 1) return;
+  const button = !!mode().freeMove && TOUCH_SCREEN.matches;
   const text =
-    player.anim === "idle" ? howTo("Tap to face the hoop", "Press Space to face the hoop", "Tap or press Space to face the hoop")
-    : player.anim === "turn" || player.anim === "start" || player.anim === "dribble" ? howTo("Hold to jump", "Hold Space to jump", "Hold (or hold Space) to jump")
+    player.anim === "idle" ? (button ? "Tap SHOOT to face the hoop" : howTo("Tap to face the hoop", "Press Space to face the hoop", "Tap or press Space to face the hoop"))
+    : player.anim === "turn" || player.anim === "start" || player.anim === "dribble" ? (button ? "Hold SHOOT to jump" : howTo("Hold to jump", "Hold Space to jump", "Hold (or hold Space) to jump"))
     : player.anim === "gather" || player.anim === "jump" ? "Let go at the top!"
     : "";
   if (!text) return;
@@ -705,8 +708,10 @@ export function render() {
   pixelFx.draw(ctx, "under"); // fire trails behind the balls, floor flames behind the player
 
   // Back to front by isometric depth (u + v).
-  const items = [{ depth: player.u + player.v, draw: drawPlayer }];
-  items.push({ depth: RIM.u + RIM.v + RIM_R * 0.7, draw: () => ctx.drawImage(art.hoopFront, HOOP_FRONT_AT.x, HOOP_FRONT_AT.y) });
+  const hoopDepth = RIM.u + RIM.v + RIM_R * 0.7;
+  // (dunking from in front, he's drawn over the front of the hoop all the way: the spot that puts his hand on the rim can be just behind it)
+  const items = [{ depth: player.dunk?.front ? Math.max(player.u + player.v, hoopDepth + 0.01) : player.u + player.v, draw: drawPlayer }];
+  items.push({ depth: hoopDepth, draw: () => ctx.drawImage(art.hoopFront, HOOP_FRONT_AT.x, HOOP_FRONT_AT.y) });
   for (const b of state.balls) items.push({ depth: b.u + b.v, draw: () => drawBall(b) });
   items.sort((a, b) => a.depth - b.depth);
   for (const item of items) item.draw();
