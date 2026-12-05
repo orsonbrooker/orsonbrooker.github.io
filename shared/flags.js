@@ -17,6 +17,11 @@ export const FLAGS = Object.freeze([
     name: "Baked kids",
     hides: "The kids baked from our own 3D model (tools/art3d/), in pixel art: Orson, and every body in the builder, who can then wear gear. Off, everyone keeps their drawn art.",
   },
+  {
+    key: "christmas",
+    name: "Christmas",
+    hides: "The gym's decorations, snow outside, and the limited-edition balls and Santa hat in the shop. Off, kids keep what they bought.",
+  },
   { key: "freeplay", name: "Free play", hides: "Free play (move around and shoot from anywhere): its card on Choose a game.", modes: ["free"] },
 ]);
 
@@ -29,12 +34,15 @@ export const flagForMode = (mode) => FLAGS.find((f) => f.modes?.includes(mode))?
 export const flagForBody = (base) => FLAGS.find((f) => f.bodies?.includes(base))?.key;
 
 /**
- * Which flags `?flags=` turns on: a comma list of keys, or "all". Unknown keys are left out.
+ * The flags a `?flags=` list leaves on. It changes only what it names: a key is switched on and `-key` off, over
+ * what's on without it (`on`). `all` starts from every flag instead and `none` from nothing, so `none,gear` is
+ * gear alone. Unknown keys are left out.
  * @param {string | null} param
+ * @param {(key: string) => boolean} on
  * @returns {string[]}
  */
-export function parseFlagList(param) {
-  if (!param) return [];
-  const asked = param.split(",").map((s) => s.trim().toLowerCase());
-  return asked.includes("all") ? [...FLAG_KEYS] : FLAG_KEYS.filter((k) => asked.includes(k));
+export function applyFlagList(param, on) {
+  const asked = (param ?? "").split(",").map((s) => s.trim().toLowerCase());
+  const has = (/** @type {string} */ word) => asked.includes(word);
+  return FLAG_KEYS.filter((k) => !has(`-${k}`) && (has(k) || has("all") || (!has("none") && on(k))));
 }

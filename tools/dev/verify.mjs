@@ -387,7 +387,7 @@ async function perf() {
     const b = await openTab(chrome.port);
     await b.send("Page.addScriptToEvaluateOnNewDocument", { source: FRAME_TIMER });
     await b.viewport(vp.width, vp.height, vp);
-    await b.goto(`${srv.base}/games/shootaround/players/?flags=baked,gear`, 4000);
+    await b.goto(`${srv.base}/games/shootaround/players/?flags=none,baked,gear`, 4000);
     await b.run(`document.querySelector('.character-card[aria-label="Spiky"]')?.click(); return 1;`);
     await wait(8000);
     await b.throttle(4);
@@ -412,7 +412,7 @@ async function perf() {
     await k.send("Page.bringToFront");
     await k.send("Page.addScriptToEvaluateOnNewDocument", { source: LONG_TASKS });
     await k.viewport(vp.width, vp.height, vp);
-    await k.goto(`${srv.base}/games/shootaround/players/?flags=baked,gear`, 9000);
+    await k.goto(`${srv.base}/games/shootaround/players/?flags=none,baked,gear`, 9000);
     await k.throttle(4);
     const timed = async (step, mark, ms = 9000) => {
       const t0 = await k.run(`window.__long.length = 0; performance.clearMarks(${JSON.stringify(mark)}); ${step} return performance.now();`);
@@ -606,8 +606,8 @@ const KEY_SCREENS = {
   "builder-team-editor": { path: "/games/shootaround/players/", steps: [click("#tab-team"), click(".make-team")] },
   "builder-gear": { path: "/games/shootaround/players/", steps: [click("#tab-gear")] },
   // with gear out (its flag): the kids baked from 3D wear it, and it's sold here and in the game's shop
-  "builder-gear-on": { path: "/games/shootaround/players/?flags=baked,gear", steps: [click("#tab-gear"), SETTLE] },
-  "shop-gear": { path: "/games/shootaround/?flags=baked,gear", steps: [click("#shop-button"), SETTLE] },
+  "builder-gear-on": { path: "/games/shootaround/players/?flags=none,baked,gear", steps: [click("#tab-gear"), SETTLE] },
+  "shop-gear": { path: "/games/shootaround/?flags=none,baked,gear", steps: [click("#shop-button"), SETTLE] },
   // Done, with a team picked so it opens its sheet
   "builder-done": { path: "/games/shootaround/players/", steps: [click("#tab-team"), click(".team-pick"), click("#tab-character")] },
   "choose-player": { path: "/games/shootaround/", keys: [" ", "Enter"] },

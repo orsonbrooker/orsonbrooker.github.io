@@ -16,7 +16,7 @@ import { flagOn } from "../flags.js";
 import { markField, say } from "../ui/form.js";
 import { fillIcons, icon } from "../ui/icons.js";
 import { ballFrame, ballPicture, makeBallSprites } from "../engine/draw.js";
-import { buyBall, buyGear, hasProgress, onProgress, owns, progress, progressKey, refreshProgress, useBall } from "../progress.js";
+import { buyBall, buyGear, hasProgress, inShop, limitedNow, onProgress, owns, progress, progressKey, refreshProgress, useBall } from "../progress.js";
 import { BALL_STYLES, DEFAULT_BALL, ballStyle, gearItem } from "../shared/shop.js";
 import { regionFaceLayersSteps } from "../players/pixelkit.js";
 import { kitOf, prepareBuilt } from "../players/built.js";
@@ -447,12 +447,12 @@ async function paintWear() {
     ...layers.filter(Boolean).flatMap((layer) => {
       // its price until it's theirs (shared/shop.js); bought once, it's for every player they make
       const mine = has(layer.id), price = gearItem(layer.id)?.price;
-      if (!mine && !price) return []; // (not for sale yet)
+      if (!mine && (!price || !inShop(layer.id))) return []; // (not for sale yet, or a limited-edition item that's gone again)
       const tag = el("span", { className: mine ? "ball-price owned" : "ball-price" });
       if (mine) tag.innerHTML = icon("check");
       else tag.innerHTML = icon("coins");
       tag.append(mine ? (gear[wearSlot] === layer.id ? "Wearing" : "Yours") : String(price));
-      const b = button({ className: "ball-card", ariaPressed: String(gear[wearSlot] === layer.id), ariaLabel: GEAR[layer.id].name }, itemArt(layer, colours, 96, (rect) => recolor(current, colours, rect), current.meta), el("span", { className: "ball-name" }, GEAR[layer.id].name), tag);
+      const b = button({ className: "ball-card", ariaPressed: String(gear[wearSlot] === layer.id), ariaLabel: GEAR[layer.id].name }, ...limitedTag(layer.id), itemArt(layer, colours, 96, (rect) => recolor(current, colours, rect), current.meta), el("span", { className: "ball-name" }, GEAR[layer.id].name), tag);
       b.addEventListener("click", () => (mine ? wear(wearSlot, layer.id) : tryGear(wearSlot, layer)));
       return [b];
     }),
@@ -508,6 +508,8 @@ function paintCoins(box) {
 // ---------- Balls: the shop's ball styles, tried on here and bought with coins ----------
 
 const coinText = (n) => `${n} ${n === 1 ? "coin" : "coins"}`;
+// A limited-edition thing's label (shared/shop.js LIMITED), until it's theirs.
+const limitedTag = (id) => (limitedNow(id) ? [el("span", { className: "limited-tag" }, "Limited")] : []);
 const ballPictures = new Map(); // style id -> its still picture, made once
 const ballPictureOf = (style) => ballPictures.get(style.id) ?? ballPictures.set(style.id, ballPicture(style.look)).get(style.id);
 const ballArt = (style, size) => {
@@ -520,12 +522,12 @@ let ballBusy = false;
 function paintBalls() {
   paintCoins($("coins"));
   $("balls").replaceChildren(
-    ...BALL_STYLES.map((style) => {
+    ...BALL_STYLES.filter((style) => inShop(style.id)).map((style) => {
       const using = ballStyle(progress.ball)?.id === style.id || (!ballStyle(progress.ball) && style.id === DEFAULT_BALL);
       const tag = el("span", { className: owns(style.id) ? "ball-price owned" : "ball-price" });
       if (owns(style.id)) tag.innerHTML = `${icon("check")}${using ? "Using" : "Yours"}`;
       else tag.innerHTML = `${icon("coins")}${style.price}`;
-      const b = button({ className: "ball-card", ariaPressed: String(using), ariaLabel: style.name }, ballArt(style, 48), el("span", { className: "ball-name" }, style.name), tag);
+      const b = button({ className: "ball-card", ariaPressed: String(using), ariaLabel: style.name }, ...limitedTag(style.id), ballArt(style, 48), el("span", { className: "ball-name" }, style.name), tag);
       b.addEventListener("click", () => pickBall(style));
       return b;
     }),

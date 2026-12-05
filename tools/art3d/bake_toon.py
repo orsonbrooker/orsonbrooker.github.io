@@ -588,7 +588,7 @@ def update_list(path, change):
     return data
 
 
-TWO_COLOURS = {"beanie", "socks", "hightops", "sleeve", "goggles", "flames", "hoodie"}
+TWO_COLOURS = {"santa", "beanie", "socks", "hightops", "sleeve", "goggles", "flames", "hoodie"}
 HELD_BALL = 16  # the ball in his hands, in art pixels across: PIXEL_BALL in play/scene.js, the size the game draws it for a pixel sheet
 STAMPED = {"glasses", "paint"}  # gear drawn by stamp_face rather than baked on him: its layer needs no bake of its own
 FACE_SIDE = 42  # his picture for pickers, in art pixels: his head (hair to chin) fills about 0.63 of it, as a drawn body's does
@@ -734,6 +734,52 @@ def pack(src, out, cid="baked", *gear):
     Image.fromarray(sheet).save(os.path.join(src, "..", "sheet-preview.png"))
 
 
+def layer(src, worn_src, cid, item):
+    """One item's gear layer over a kid's sheet as it's already packed (assets/characters/<cid>), without packing
+    him again: for an item added later (a Santa hat) when his sheet mustn't change. `src`: his own moves,
+    `worn_src`: the same moves baked wearing the item. Frames his packed sheet doesn't have are left out. Stops
+    if his own frames aren't the packed sheet's pixels (he's been changed since: pack him instead), or if the
+    item reaches outside a frame's cell (no room for it: pack him with it)."""
+    kid, w = Kid(src), Kid(worn_src, stamps={item: "gear1"} if item in STAMPED else None)
+    packed = json.load(open(os.path.join(REPO, "assets", "characters", cid, "sprites.json")))
+    sheet = np.asarray(Image.open(os.path.join(REPO, "assets", "characters", cid, "sprites.webp")).convert("RGBA"))
+    fx, fy = kid.meta["foot"]
+    spins = [d for d in kid.meta["dirs"] if f"spin-{d}-0" in kid.meta["frames"]]
+    ball_ids = [i for i, (n, _r, _c) in kid.mats.items() if n in ("ball", "line")]
+    placed, differ, tight = {}, 0, 0
+    for move, info in kid.meta["moves"].items():
+        for d in kid.meta["dirs"]:
+            for f in range(info["n"]):
+                name = f"{move}-{d}-{f}"
+                if name not in kid.meta["frames"] or name not in w.meta["frames"]:
+                    continue
+                key = {"idle-f": "idle", "idle-fl": "card"}.get(f"{move}-{d}", f"{move}-{d}")
+                cell = packed["frames"]["spin"][spins.index(d)] if move == "spin" and d in spins and f == 0 else (packed["frames"].get(key) or [])[f:f + 1]
+                cell = cell[0] if cell and isinstance(cell[0], list) else cell
+                if not cell:
+                    continue
+                x, y, cw, ch, dx, dy = cell
+                l, t = dx + fx, dy + fy
+                rgba, _region, owner = kid.frame(name)
+                rgba = rgba.copy()
+                if kid.meta["frames"][name].get("ball"):
+                    rgba[np.isin(owner, ball_ids)] = 0
+                mine = rgba[t:t + ch, l:l + cw]
+                there = sheet[y:y + ch, x:x + cw]
+                seen = (mine[..., 3] > 0) | (there[..., 3] > 0)
+                differ += int(((mine != there).any(axis=2) & seen).sum())
+                ys, xs = np.nonzero((kid.frame(name)[0] != w.frame(name)[0]).any(axis=2))  # what the item changes
+                if len(ys):
+                    tight += int(xs.min() < l or ys.min() < t or xs.max() >= l + cw or ys.max() >= t + ch)
+                placed[name] = (x, y, l, t)
+    print(f"layer {item} on {cid}: {len(placed)} frames, {differ} pixels of him differ from his packed sheet, {tight} frames where the item reaches outside its cell")
+    if differ or tight:
+        raise SystemExit("not written: pack him with the item instead (bake.sh gear)")
+    bases = json.load(open(os.path.join(REPO, "assets", "characters", "baked.json")))
+    wearer = next((b.get("as", cid) for b in bases if b["id"] == cid), cid)
+    gear_layer(kid, w, placed, os.path.join(REPO, "assets", "characters", "gear"), item, wearer)
+
+
 def gifs(src, out, dirs="fl,br,bl"):
     """Each move playing, at 4x, to see how it moves (and whether pixels crawl between frames)."""
     os.makedirs(out, exist_ok=True)
@@ -806,4 +852,4 @@ def beside(reference, sheet, out):
 
 if __name__ == "__main__":
     cmd, args = sys.argv[1], sys.argv[2:]
-    {"rigsheet": rigsheet, "check": check, "pack": pack, "gifs": gifs, "heads": heads, "beside": beside, "sheet": sheet}[cmd](*args)
+    {"rigsheet": rigsheet, "check": check, "pack": pack, "layer": layer, "gifs": gifs, "heads": heads, "beside": beside, "sheet": sheet}[cmd](*args)

@@ -61,7 +61,7 @@ Local URLs below are on whatever `verify` (or `serve`) prints. In `?debug` the g
 - **Player builder** `/games/shootaround/players/`: tabs Character (`#tab-character`: colour chips, swatches, the wall of
   `.character-card` bodies), Team, Gear; on a phone
   the preview canvas (`#preview`) is covered on the Character tab, so open Team to see it. Done (`#done-open`) asks for a
-  nickname and a robot check (Turnstile), which needs the local Worker. `?debug&gear=cap` tries gear (test mode only; on Spiky).
+  nickname and a robot check (Turnstile), which needs the local Worker. `?debug&gear=cap` tries gear (test mode only; on Spiky), and `?debug&ball=snowball` a ball style.
 - **Ideas board** `/ideas/`: filter buttons (All, New games, Shootaround, The website), columns Ideas,
   Planned, Done; "Got an idea?" opens the feedback sheet (rude-word filter, Turnstile). Reads
   `/api/ideas`, so it's empty without the local Worker.

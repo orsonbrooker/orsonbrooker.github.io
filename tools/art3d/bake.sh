@@ -8,7 +8,7 @@
 #   sh tools/art3d/bake.sh capcheck <work-dir>                     how close his hands, arms and the ball come to the cap in
 #                                                                  every frame (art pixels; below 0 they pass through it)
 #   sh tools/art3d/bake.sh gear <work-dir> [character id] [items]  after `all`: bakes him again in each item (default cap; any of
-#                                                                  cap backcap beanie headband shades goggles wrist sleeve socks
+#                                                                  cap backcap beanie santa headband shades goggles wrist sleeve socks
 #                                                                  hightops flames stripes bolt hoodie; glasses and paint are drawn) and packs every item baked so far as a gear layer
 #                                                                  over his sheet (assets/characters/gear/<item>/<id>.*)
 #   sh tools/art3d/bake.sh bake <work-dir> <character id> [items]  Blender's part of `all` and `gear` only (several kids can bake

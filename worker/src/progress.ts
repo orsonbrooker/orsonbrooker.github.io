@@ -16,8 +16,8 @@
 
 import { HORSE_MATCH, MODES, coinsFor, modeOf } from "../../shared/rules.js";
 import { mergeSaves, sameSave, tidySave } from "../../shared/save.js";
-import { BALL_STYLES, DEFAULT_BALL, GEAR_PRICES, ballStyle, gearItem } from "../../shared/shop.js";
-import { requireFlag, requireModeOut } from "./flags.ts";
+import { BALL_STYLES, DEFAULT_BALL, GEAR_PRICES, ballStyle, gearItem, onSale } from "../../shared/shop.js";
+import { readFlags, requireFlag, requireModeOut } from "./flags.ts";
 import { HttpError } from "./http.ts";
 import { forget } from "./cache.ts";
 import { checkGameToken } from "./scores.ts";
@@ -231,6 +231,10 @@ export async function buy(request: Request, env: Env): Promise<Response> {
 	const style = ball ?? gearItem(body.item);
 	if (!style || style.price < 1) throw new HttpError(400, "That's not in the shop.");
 	if (!ball) await requireFlag(env, "gear"); // gear isn't out until its flag is on
+	// A limited-edition thing is only sold while its flag is on and its last day isn't over (LIMITED in
+	// shared/shop.js). One already bought is never taken away: nothing else here looks at this.
+	const flags = await readFlags(env);
+	if (!onSale(style.id, (key) => flags[key] === true)) throw new HttpError(400, "That one isn't in the shop right now.");
 	const poor = () => new HttpError(400, "You need more coins for that one. Keep shooting!");
 	const owned = () => new HttpError(400, "You've already got that one.");
 	if (await env.DB.prepare("SELECT 1 FROM progress_items WHERE progress_id = ? AND item = ?").bind(p.id, style.id).first()) throw owned();

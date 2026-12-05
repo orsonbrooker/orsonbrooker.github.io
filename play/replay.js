@@ -14,6 +14,7 @@ import { stepBall } from "../engine/physics.js";
 import { pickPhrase } from "../phrases.js";
 import { characters, faceHoop, frameCount, hasMove, useCharacter } from "../play/players.js";
 import { addPopup, confettiBurst, pixelFx } from "../play/react.js";
+import { progress as saved } from "../progress.js";
 import { ANIM_FPS, player, setAnim, setPhase, state } from "../play/state.js";
 import { $, howTo, showScreen } from "../screens/base.js";
 import { ballPoints } from "../shared/rules.js";
@@ -22,6 +23,16 @@ import { usingKeys } from "../ui/keys.js";
 const REPLAY_SPEED = 0.4; // game speed during a replay
 const HOLD_AFTER = 1.6; // seconds to stay on the court after the shot is decided
 const CALM = matchMedia("(prefers-reduced-motion: reduce)");
+
+/**
+ * What streams off a ball as it flies, from where it is on the court (p): fire while they're on fire, or what
+ * their ball style sheds (snow off the Snowball; not with reduced motion). Null for nothing.
+ */
+export function ballTrail(ball, p) {
+  if (ball.fire) return pixelFx.fireTrail(p.x, p.y, ball.fire.fx);
+  if (!ball.kind && saved.ball === "snowball" && !CALM.matches) return pixelFx.snowTrail(p.x, p.y);
+  return null;
+}
 
 // ---------- Recording ----------
 
@@ -146,11 +157,8 @@ function release(shot) {
     prevZ: shot.start.z,
   };
   state.balls.push(ball);
-  if (ball.fire) {
-    sound.fireWhoosh();
-    const p = project(ball.u, ball.v, ball.z);
-    ball.trail = pixelFx.fireTrail(p.x, p.y, ball.fire.fx);
-  }
+  if (ball.fire) sound.fireWhoosh();
+  ball.trail = ballTrail(ball, project(ball.u, ball.v, ball.z));
   player.activeBall = ball;
   replay.ball = ball;
   setAnim("release");

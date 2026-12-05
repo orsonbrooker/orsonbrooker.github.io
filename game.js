@@ -33,7 +33,8 @@ import { closeBoard, closeHelp, openBoard, toggleBoard, toggleHelp, wireBoardTab
 import { closeMenu, wireMenu } from "./screens/menu.js";
 import { openPause, pauseOpen, resumeGame, wirePause } from "./screens/pause.js";
 import { closeShop, wireShop } from "./screens/shop.js";
-import { ballLook, onProgress, onSave, refreshProgress } from "./progress.js";
+import { ballLook, onProgress, onSave, progress, refreshProgress } from "./progress.js";
+import { ballStyle } from "./shared/shop.js";
 import { keepForLater } from "./offline.js";
 import { confirmDialog } from "./ui/confirm.js";
 import { fillIcons } from "./ui/icons.js";
@@ -181,6 +182,14 @@ listenForInput({
 
 // ---------- Boot ----------
 
+
+// Their ball's look. In test mode (?debug, where scores can't be sent) &ball=snowball tries a ball style on
+// (shared/shop.js), as &gear= tries gear; anywhere else it would be a ball for free.
+function theirBall() {
+  const test = DEBUG && new URLSearchParams(location.search).get("ball");
+  if (test && ballStyle(test)) progress.ball = test;
+  return ballLook();
+}
 async function boot() {
   loadVoiceClips();
   loadSoundClips();
@@ -198,7 +207,7 @@ async function boot() {
       useCourt((DEBUG && COURTS[new URLSearchParams(location.search).get("court")]?.id) || undefined),
       document.fonts?.load('48px "Press Start 2P"').catch(() => {}),
     ]);
-    art.ballSprites = makeBallSprites(ballLook()); // their ball style from the shop
+    art.ballSprites = makeBallSprites(theirBall()); // their ball style from the shop
     warmRollFrames(art.ballSprites); // its frames for every way it can fly, before a game needs them
   } catch (err) {
     tapToPlay.textContent = "Oops! The game could not load. Try refreshing the page.";
@@ -214,7 +223,7 @@ async function boot() {
   new ResizeObserver(resize).observe(stage);
   state.mode = load("orson-hoops-mode", "timed");
   // A new ball style (bought here or on another device) shows from the next shot.
-  onProgress(() => warmRollFrames((art.ballSprites = makeBallSprites(ballLook()))));
+  onProgress(() => warmRollFrames((art.ballSprites = makeBallSprites(theirBall()))));
   // Players made on their other devices (saved progress) join the picker.
   onSave(() => reloadMyPlayers().then(refreshPicker));
   onSave(() => dressInTeam()); // the team chosen on another device (screens/team.js)

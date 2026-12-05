@@ -7,13 +7,16 @@
 // and every device asks the server at most once every few minutes (each ask is a Worker request,
 // which the free tier counts; the answer itself comes from the edge cache, not the database).
 //
-// For testing: ?flags=threepoint,freeplay (or ?flags=all, or ?flags=none) shows exactly those in this
-// tab, whatever the server has on (?flags=server ends it), and ?debug turns them all on (unless it has a ?flags= of its own). Turned on that way, a flag is only for looking: what it sends (scores, players) is still
-// refused by the server until the flag is really on, so the game doesn't try (released()).
+// For testing, a ?flags= list changes only the flags it names, in this tab: ?flags=christmas adds one to what
+// the server has on, ?flags=-freeplay takes one off, and they mix (?flags=christmas,-freeplay). ?flags=all is
+// every flag and ?flags=none is none (so ?flags=none,gear is gear alone); ?flags=server ends it. ?debug turns
+// them all on, and a list with it changes that (?debug&flags=none is test mode with everything off). Turned on
+// that way, a flag is only for looking: what it sends (scores, players) is still refused by the server until
+// the flag is really on, so the game doesn't try (released()).
 
 import { API } from "./api.js";
 import { load, save } from "./engine/storage.js";
-import { FLAG_KEYS, parseFlagList } from "./shared/flags.js";
+import { applyFlagList } from "./shared/flags.js";
 import { flagPreview } from "./ui/flag-preview.js";
 
 const KEPT = "orson-flags"; // { flags, at }: the server's answer and when it came
@@ -23,8 +26,6 @@ const FRESH_FOR = 10 * 60_000; // ms a kept copy is used without asking again
 const params = new URLSearchParams(location.search);
 // A ?flags= list stays for the rest of this tab (ui/flag-preview.js).
 const preview = flagPreview();
-// An explicit ?flags= wins over ?debug, so ?debug&flags=none plays test mode with everything off.
-const forced = preview !== null ? parseFlagList(preview) : params.has("debug") ? [...FLAG_KEYS] : [];
 
 /** @returns {Promise<Record<string, boolean> | null>} */
 async function fetchFlags() {
@@ -56,6 +57,8 @@ const server = keptFlags ?? (await refresh()) ?? {};
 /** Whether `key` is out for everyone (switched on on the admin page). */
 export const released = (key) => server[key] === true;
 
-/** Whether to show what `key` hides: it's out, or turned on for testing with ?debug. A ?flags= list
- * shows exactly those flags, so ?flags=none previews the site with everything off. */
-export const flagOn = (key) => (preview !== null ? forced.includes(key) : released(key) || forced.includes(key));
+// What shows without a list (it's out, or ?debug), then what the list makes of that (shared/flags.js applyFlagList).
+const shown = applyFlagList(preview, (key) => params.has("debug") || released(key));
+
+/** Whether to show what `key` hides: it's out, or turned on for testing with ?debug or a ?flags= list. */
+export const flagOn = (key) => shown.includes(key);

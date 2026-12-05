@@ -395,6 +395,12 @@ header p {
   pointer-events: none;
 }
 
+/* Snow on the street (effects/snow.js): one canvas pixel for each art pixel, placed by the script */
+.snow-layer {
+  inset: auto;
+  image-rendering: pixelated;
+}
+
 .box-start {
   position: fixed;
   padding: 0;
@@ -2624,6 +2630,17 @@ a.tile-go:active {
 
 .ball-card.locked {
   opacity: 0.6;
+}
+
+/* A limited-edition thing in the shop (shared/shop.js LIMITED) */
+.limited-tag {
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: #c8322f;
+  color: #fff;
+  font-family: var(--pixel);
+  font-size: 6px;
+  text-transform: uppercase;
 }
 
 .ball-card[aria-pressed="true"],

@@ -42,7 +42,7 @@ KID = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "k
 os.makedirs(OUT, exist_ok=True)
 WEARS = KID.get("WEARS") or {}  # {item: (its two materials)}: what's part of this body, in the body's own colours
 WORN = {**WEARS, **({WEAR: ("gear1", "gear2")} if WEAR else {})}
-HATS = {"cap": 74.2, "backcap": 74.2, "beanie": 72.6}  # each hat's rim: the height it comes down to
+HATS = {"cap": 74.2, "backcap": 74.2, "beanie": 72.6, "santa": 72.6}  # each hat's rim: the height it comes down to
 CAP = next((i for i in WORN if i in HATS), None)  # the hat he has on, if any (with flat hat hair under it)
 BACKCAP = CAP == "backcap"
 
@@ -606,6 +606,17 @@ for item, (m1, m2) in WORN.items():
         cap_b.add(loft([(rim, 10.9, 12.9, 0.8), (76.4, 11.1, 13.1, 0.8), (81.0, 10.9, 12.8, 0.8), (84.6, 9.9, 11.4, 0.9), (87.2, 7.6, 8.6, 1.0), (88.7, 4.2, 4.8, 1.0)], seg=36),
                   lambda p, m1=m1, m2=m2, rim=rim: m2 if p.z < rim + 4.2 else m1, "cap", "head")
         cap_b.add(ellipsoid((0, 1.0, 90.6), (2.7, 2.7, 2.5), seg=12, rings=6), m2, "cap", "head")
+    if item == "santa":
+        # A Santa hat (Christmas, limited: shared/shop.js LIMITED): the beanie's dome with a deep fur cuff in the
+        # second colour, its point flopped over to his left (away from his shooting hand) and a bobble on the end.
+        # Red and white on everyone (content/gear.json `fixed`), whatever the player's colours.
+        rim = HATS["santa"]
+        cap_b.add(loft([(rim, 11.3, 13.3, 0.8), (77.2, 11.4, 13.4, 0.8), (77.3, 10.3, 12.2, 0.8), (81.5, 9.4, 11.0, 0.8), (85.0, 7.2, 8.4, 0.9), (87.6, 4.6, 5.2, 1.0)], seg=36),
+                  lambda p, m1=m1, m2=m2, rim=rim: m2 if p.z < rim + 4.7 else m1, "cap", "head")
+        # (kept inside the room each kid's packed frames have for the beanie, so his sheet needn't be packed again)
+        cap_b.add(capsule((0.8, 1.0, 85.6), (7.6, 1.5, 87.7), 3.9, 2.3, seg=12), m1, "cap", "head")
+        cap_b.add(capsule((7.6, 1.5, 87.7), (10.6, 1.8, 84.6), 2.3, 1.6, seg=10), m1, "cap", "head")
+        cap_b.add(ellipsoid((10.9, 2.0, 82.0), (2.6, 2.6, 2.5), seg=12, rings=6), m2, "cap", "head")
     if item == "headband":
         # A sweatband round his head, over his hair: across his forehead above the brows, level round the back.
         # (a kid who always wears one can have his own: BAND = (bottom, top, how far off his hair) in his file)
