@@ -14,6 +14,7 @@
 //                      centre of the tube) and tube thickness, in metres
 //   board              the backboard: how far in front of the wall the rim sticks out (rimOut, so the
 //                      board is that far behind the rim), its left and right (u0, u1) and bottom and top (z0, z1)
+//   key                the painted key (the blue box under the hoop), as the floor it covers: u and v ranges
 //   threePointLine     distance from the hoop to the painted 3-point line every 10 degrees, from along
 //                      the baseline (0) round to the other baseline (180)
 //   defaultSpot        where he stands when nothing else says
@@ -82,6 +83,7 @@ const GYM = {
   board: { rimOut: 0.62, u0: 3.65, u1: 5.85, z0: 2.85, z1: 4.15 },
   threePointLine: OLD_GYM.threePointLine,
   defaultSpot: { u: 4.6, v: 5.27 },
+  key: { u: [3.5, 6.0], v: [0.75, 4.25] }, // the blue box under the hoop: Free play dunks from inside it
   physics: { gravity: 9.81, wind: null },
   horseMap: { x: 240, y: 760, size: 1600 },
   panels: "assets/courts/gym/panels.json", // its folding panels (play/fold.js, tools/pixelart/iso_export.py)

@@ -38,6 +38,7 @@ export function scorePoints(b, celebrateRun = () => false) {
   else sound.cheer(b.three || state.streak === FIRE_LEVELS[0].streak - 1 ? 1.4 : 1);
 
   if (levelUp >= 0) announce(fire.phrase, fire.color);
+  else if (b.dunk) announce("dunk", "#ffe066");
   else if (state.streak === FIRE_LEVELS[0].streak - 1) announce("heatingUp", "#ffb86b");
   else if (fire && Math.random() < 0.5) announce(fire.stillPhrase, fire.color);
   else if (b.three) announce("three", "#ffe066");

@@ -52,6 +52,19 @@ export const PHRASES = {
     "Bang!",
   ],
 
+  // A slam dunk (Free play).
+  dunk: [
+    "Slam dunk!",
+    "Slam jam!",
+    "Monster jam!",
+    "Rim rocker!",
+    "Thunder dunk!",
+    "With authority!",
+    "Sky high!",
+    "He threw it down!",
+    "He's got hops!",
+  ],
+
   // Two in a row.
   heatingUp: ["He's heating up!", "Somebody's warming up!", "He's getting cooking!", "Two in a row!", "Stay hot!"],
 
@@ -141,6 +154,8 @@ export const SHE = {
   "He's cooking!": "She's cooking!",
   "Ice in his veins!": "Ice in her veins!",
   "He's dialing long distance!": "She's dialing long distance!",
+  "He threw it down!": "She threw it down!",
+  "He's got hops!": "She's got hops!",
   "He's heating up!": "She's heating up!",
   "He's getting cooking!": "She's getting cooking!",
   "He's on fire!": "She's on fire!",

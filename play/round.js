@@ -5,7 +5,7 @@
 import { opening, shutBox } from "../play/fold.js";
 import { sound } from "../audio.js";
 import { BALL_BADGES } from "../content/looks.js";
-import { COURT_PX, EU, EV, PX_PER_M, RIM, RIM_R, ROOM_U, ROOM_V, isThreePointSpot, project, unprojectFloor } from "../engine/court.js";
+import { COURT_PX, EU, EV, PX_PER_M, RIM, RIM_R, ROOM_U, ROOM_V, court, isThreePointSpot, project, unprojectFloor } from "../engine/court.js";
 import { GRAVITY, stepBall as physicsStep, stepFixed } from "../engine/physics.js";
 import { save } from "../engine/storage.js";
 import { startToken } from "../leaderboard.js";
@@ -161,6 +161,7 @@ function launchBall(at, timing, shot, keepMove = false) {
     decided: false,
     bounces: 0,
     three,
+    dunk: !!shot.dunk, // thrown down in a slam dunk: it gets a dunk call (modes/points.js)
     fire: fireLevel(),
     kind: nextBallKind(),
     prevZ: z,
@@ -181,7 +182,7 @@ function launchBall(at, timing, shot, keepMove = false) {
 
 // ---------- Dunking ----------
 
-// Free play: close to the hoop, the button is a dunk, not a shot (and from further out if he's running at it).
+// Free play: inside the key (the blue box under the hoop), the button is a dunk, not a shot.
 // A kid baked from 3D has the move drawn (tools/art3d/bake_kid.py: `dunk`, `hang`, `land`): he sinks, leaps to
 // the rim, throws the ball down through it and hangs on by his hand, swinging, for as long as the button is
 // held; then he drops and lands in front of the hoop. Nothing to time and it never misses. The leap is in
@@ -189,8 +190,7 @@ function launchBall(at, timing, shot, keepMove = false) {
 // edge of the rim (`dunk.grip` in his sprites.json says where his hand is), and back out to land.
 // Any other sheet (Orson's own art, the drawn bodies) has no such frames: he does his jump shot, lifted
 // till his hands are over the rim, and the ball is slammed down from there (the stand-in, below).
-const DUNK_RANGE = 2.2; // metres from the hoop, standing or dribbling
-const DUNK_RUN_RANGE = 3.4; // and running at it
+const DUNK_RANGE = 2.2; // metres from the hoop, on a court with no key painted
 const DUNK_LAND = 1.2; // where he lands, from the hoop
 const HANG_MAX = 2.4; // seconds he'll hang on while the button's held
 const CALM = matchMedia("(prefers-reduced-motion: reduce)");
@@ -206,9 +206,12 @@ function runningAtHoop() {
   return (s.x * (h.x - p.x) + s.y * (h.y - p.y)) / (d * (Math.hypot(s.x, s.y) || 1)) > 0.5;
 }
 
-/** Whether pressing the button now would be a dunk. */
+// Free play: he dunks from inside the key (the blue box under the hoop), standing or on the run.
 export function canDunk() {
-  return !!mode().freeMove && fromRim() <= (runningAtHoop() ? DUNK_RUN_RANGE : DUNK_RANGE);
+  if (!mode().freeMove) return false;
+  const key = court.key;
+  if (!key) return fromRim() <= DUNK_RANGE;
+  return player.u >= key.u[0] && player.u <= key.u[1] && player.v >= key.v[0] && player.v <= key.v[1];
 }
 
 // Call before he's turned to the hoop for a shot: it needs to know if he was running.
@@ -265,7 +268,7 @@ function slam(keep) {
   const p = project(RIM.u, RIM.v, RIM.z);
   addPopup("SLAM DUNK", "#ffffff", p.x, p.y - 140);
   pixelFx.spark(p.x, p.y, { floorDrop: project(RIM.u, RIM.v, 0).y - p.y });
-  const shot = { three: false, releaseAnim: player.anim, releaseT: player.t, green: { center: zoneCenter(), window: timingWindow() } };
+  const shot = { three: false, dunk: true, releaseAnim: player.anim, releaseT: player.t, green: { center: zoneCenter(), window: timingWindow() } };
   launchBall({ u: RIM.u, v: RIM.v + 0.05, z: RIM.z + 0.3, vu: 0, vv: 0, vz: -6 }, 0, shot, keep);
 }
 
@@ -502,17 +505,13 @@ function steerPlayer(dt) {
   }
 }
 
-// Free play: the shoot button says DUNK while pressing it would be one, and moving into range says so on the court.
+// Free play: the shoot button says DUNK while pressing it would be one.
 let dunkShown = false;
 function dunkSign() {
   const on = canDunk() && player.anim !== "idle" && STEERABLE.includes(player.anim); // (standing at the start, the button turns him to the hoop)
   if (on === dunkShown) return;
   dunkShown = on;
   setShootLabel(on);
-  if (on && player.steered) {
-    const p = project(player.u, player.v);
-    addPopup("DUNK!", "#ffe066", p.x, p.y - 500);
-  }
 }
 
 function updatePlayer(dt) {
