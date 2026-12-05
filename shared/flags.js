@@ -20,7 +20,7 @@ export const FLAGS = Object.freeze([
   {
     key: "christmas",
     name: "Christmas",
-    hides: "Christmas on the gym (lights, a wreath, tinsel, a tree, snow outside) and the limited-edition things in the shop (the Snowball and Candy cane balls, the Santa hat). Switch it off after Christmas: what kids bought stays theirs.",
+    hides: "The gym's decorations, snow outside, and the limited-edition balls and Santa hat in the shop. Off, kids keep what they bought.",
   },
   { key: "freeplay", name: "Free play", hides: "Free play (move around and shoot from anywhere): its card on Choose a game.", modes: ["free"] },
 ]);
