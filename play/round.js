@@ -507,17 +507,13 @@ function steerPlayer(dt) {
   }
 }
 
-// Free play: the shoot button says DUNK while pressing it would be one, and moving into range says so on the court.
+// Free play: the shoot button says DUNK while pressing it would be one.
 let dunkShown = false;
 function dunkSign() {
   const on = canDunk() && player.anim !== "idle" && STEERABLE.includes(player.anim); // (standing at the start, the button turns him to the hoop)
   if (on === dunkShown) return;
   dunkShown = on;
   setShootLabel(on);
-  if (on && player.steered) {
-    const p = project(player.u, player.v);
-    addPopup("DUNK!", "#ffe066", p.x, p.y - 500);
-  }
 }
 
 function updatePlayer(dt) {
