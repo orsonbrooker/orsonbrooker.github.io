@@ -161,6 +161,7 @@ function launchBall(at, timing, shot, keepMove = false) {
     decided: false,
     bounces: 0,
     three,
+    dunk: !!shot.dunk, // thrown down in a slam dunk: it gets a dunk call (modes/points.js)
     fire: fireLevel(),
     kind: nextBallKind(),
     prevZ: z,
@@ -270,7 +271,7 @@ function slam(keep) {
   const p = project(RIM.u, RIM.v, RIM.z);
   addPopup("SLAM DUNK", "#ffffff", p.x, p.y - 140);
   pixelFx.spark(p.x, p.y, { floorDrop: project(RIM.u, RIM.v, 0).y - p.y });
-  const shot = { three: false, releaseAnim: player.anim, releaseT: player.t, green: { center: zoneCenter(), window: timingWindow() } };
+  const shot = { three: false, dunk: true, releaseAnim: player.anim, releaseT: player.t, green: { center: zoneCenter(), window: timingWindow() } };
   launchBall({ u: RIM.u, v: RIM.v + 0.05, z: RIM.z + 0.3, vu: 0, vv: 0, vz: -6 }, 0, shot, keep);
 }
 
