@@ -677,10 +677,13 @@ Kids upvote ideas on `/ideas/` (one vote per idea per device). The admin can mov
 app, and edit any of its fields.
 
 Ideas for the Shootaround app (the paid game on iPhone and iPad, built outside this repo) are their own
-category, `shootaround-app`, apart from the game on the website (`basketball`). The app doesn't link to the
-board: kids reach it from the website. On the board, Got an idea? starts on the category its filter buttons
-are showing (Shootaround while they show All), so an idea sent while looking at the app's ideas is filed
-under the app.
+category, `shootaround-app`, apart from the game on the website (`basketball`). Kids see one Shootaround
+with a second choice under it (`feedback/places.js`): on the board, picking Shootaround shows Both, Website
+and App; in Got an idea?, picking Shootaround shows Website and App. The admin lists the two as separate
+categories, and moves an idea by changing its game. The app doesn't link to the board: kids reach it from
+the website. On the board, Got an idea? starts on what its filter buttons are showing (Shootaround on the
+website while they show All or Both), so an idea sent while looking at the app's ideas is filed under the
+app.
 
 ## The game's screens
 

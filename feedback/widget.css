@@ -66,6 +66,66 @@
   text-shadow: none;
 }
 
+/* Under Shootaround: the website or the app. On the board a second row of filter buttons; in the form
+   two switches, lit the same way. */
+.fb-places[hidden] {
+  display: none;
+}
+
+.fb-tabs:has(+ .fb-places:not([hidden])) {
+  margin-bottom: 8px;
+}
+
+.fb-tabs.fb-places {
+  margin-top: 0;
+}
+
+.fb-dialog .fb-places {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.fb-dialog .fb-places[hidden] {
+  display: none;
+}
+
+.fb-dialog .fb-places label {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: #e8fff9;
+  font-size: 11px;
+}
+
+/* the real radio button stays for the keyboard and screen readers, unseen */
+.fb-dialog .fb-places input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.fb-dialog .fb-places label:has(input:checked) {
+  border-color: var(--pick);
+  background: var(--pick);
+  box-shadow: var(--glow-pick), var(--drop);
+  color: var(--ink-line);
+  text-shadow: none;
+}
+
+.fb-dialog .fb-places label:has(input:focus-visible) {
+  box-shadow: 0 0 0 3px var(--ink-line), 0 0 14px rgba(255, 224, 102, 0.55);
+}
+
 .fb-button:focus-visible,
 .fb-vote:focus-visible {
   outline: none;

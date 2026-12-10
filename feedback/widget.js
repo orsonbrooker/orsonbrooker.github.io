@@ -6,6 +6,7 @@
 //   <div data-feedback="basketball"></div>   "Got an idea?" button plus a link to the board
 //   <div data-feedback="" data-default-app="basketball"></div>   lets them pick the game, starting on this one
 //                                            (on the ideas board: on the game or app its filter buttons show)
+// Shootaround has two rows in the apps table, the website's game and the app: see places.js.
 //   <div data-ideas-board></div>             the full voting board (used on /ideas/)
 //
 // The value of data-feedback is the game or app the idea is about. New games need a row in
@@ -14,6 +15,7 @@
 import { API, IN_APP } from "../api.js";
 import { markField, say } from "../ui/form.js";
 import { icon } from "../ui/icons.js";
+import { choices } from "./places.js";
 
 const STATUSES = [
 	["idea", "Ideas"],
@@ -76,10 +78,12 @@ function openForm(app, defaultApp) {
 	const nickname = el("input", { type: "text", maxLength: 20, placeholder: "Optional", autocomplete: "off" });
 	// With no game set (e.g. on the ideas board), let them pick which game it's for.
 	const picker = app ? null : el("select", { className: "fb-select" });
+	// Under a game with more than one place to play it (Shootaround), which one the idea is for.
+	const places = picker ? el("div", { className: "fb-places", role: "radiogroup", ariaLabel: "Website or app?", hidden: true }) : null;
+	const chosen = () => app || places?.querySelector("input:checked")?.value || picker.value;
 	const setPrompt = () => {
-		text.placeholder = PROMPTS[app || picker?.value] ?? "What would make it more fun?";
+		text.placeholder = PROMPTS[chosen()] ?? "What would make it more fun?";
 	};
-	picker?.addEventListener("change", setPrompt);
 	const check = el("div", { className: "fb-check" });
 	const message = el("p", { className: "fb-message", role: "status" });
 	const send = el("button", { type: "submit", className: "fb-button fb-primary", textContent: "Send idea" });
@@ -95,6 +99,7 @@ function openForm(app, defaultApp) {
 			el("h2", { textContent: "Got an idea?" }),
 			picker ? el("label", { textContent: "What's it for?" }) : null,
 			picker,
+			places,
 			el("label", { textContent: "Your idea" }),
 			text,
 			el("label", { textContent: "Nickname" }),
@@ -148,7 +153,7 @@ function openForm(app, defaultApp) {
 			const res = await fetch(`${API}/submit`, {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ app: app || picker.value, text: text.value, nickname: nickname.value, turnstileToken: token }),
+				body: JSON.stringify({ app: chosen(), text: text.value, nickname: nickname.value, turnstileToken: token }),
 			});
 			const out = await res.json();
 			if (!res.ok) throw new Error(out.error);
@@ -174,13 +179,29 @@ function openForm(app, defaultApp) {
 	Promise.all([getConfig(), loadTurnstile()])
 		.then(([{ turnstileSiteKey, apps }, turnstile]) => {
 			// Ideas for a game that doesn't exist yet go last, as their own choice.
-			const sorted = [...apps.filter((a) => a.slug !== NEW_GAME), ...apps.filter((a) => a.slug === NEW_GAME)];
+			const { top, under, headOf } = choices(apps);
+			const sorted = [...top.filter((a) => a.slug !== NEW_GAME), ...top.filter((a) => a.slug === NEW_GAME)];
 			// It starts on the first of these the board knows.
 			const start = [].concat(defaultApp).find((slug) => apps.some((a) => a.slug === slug));
+			const startTop = headOf(start) ?? start;
 			picker?.append(
-				...sorted.map((a) => el("option", { value: a.slug, textContent: a.slug === NEW_GAME ? "A new game!" : a.name, selected: a.slug === start })),
+				...sorted.map((a) => el("option", { value: a.slug, textContent: a.slug === NEW_GAME ? "A new game!" : a.name, selected: a.slug === startTop })),
 			);
-			setPrompt();
+			// The website or the app, as two switches under the game. It starts on the one they were looking at.
+			const setPlaces = (pick) => {
+				const list = under[picker.value] ?? [];
+				places.hidden = !list.length;
+				places.replaceChildren(
+					...list.map(([slug, name], n) =>
+						el("label", { className: "fb-button" }, el("input", { type: "radio", name: "fb-place", value: slug, checked: pick ? slug === pick : n === 0 }), el("span", { textContent: name })),
+					),
+				);
+				setPrompt();
+			};
+			picker?.addEventListener("change", () => setPlaces());
+			places?.addEventListener("change", setPrompt);
+			if (picker) setPlaces(start);
+			else setPrompt();
 			widgetId = turnstile.render(check, {
 				sitekey: turnstileSiteKey,
 				theme: "dark",
@@ -220,30 +241,41 @@ async function mountBoard(node) {
 	const appName = (slug) => apps.find((a) => a.slug === slug)?.name ?? slug;
 	const DONE_SHOWN = 4; // the Done list gets long, so only the latest few show until asked
 	let showAllDone = false;
-	let filter = boardApp || "all";
+	const { top, under, headOf } = choices(apps);
+	// The filter button that's lit, and under Shootaround the website or the app (empty for both).
+	let filter = headOf(boardApp) ?? (boardApp || "all");
+	let place = filter !== boardApp ? boardApp : null;
 
 	const tabs = el("div", { className: "fb-tabs", role: "tablist" });
+	const placeTabs = el("div", { className: "fb-tabs fb-places", role: "tablist" });
 	const columns = el("div", { className: "fb-columns" });
-	node.replaceChildren(tabs, columns);
+	node.replaceChildren(tabs, placeTabs, columns);
+
+	const tab = (name, selected, onclick) => el("button", { type: "button", role: "tab", className: "fb-button", textContent: name, ariaSelected: String(selected), onclick });
 
 	function render() {
-		boardApp = filter === "all" ? null : filter;
+		const places = under[filter] ?? [];
+		boardApp = filter === "all" ? null : (place ?? filter);
 		tabs.replaceChildren(
-			...[{ slug: "all", name: "All" }, ...apps].map((a) =>
-				el("button", {
-					type: "button",
-					role: "tab",
-					className: "fb-button",
-					textContent: a.name,
-					ariaSelected: String(a.slug === filter),
-					onclick: () => {
-						filter = a.slug;
-						render();
-					},
+			...[{ slug: "all", name: "All" }, ...top].map((a) =>
+				tab(a.name, a.slug === filter, () => {
+					filter = a.slug;
+					place = null;
+					render();
 				}),
 			),
 		);
-		const shown = ideas.filter((i) => filter === "all" || i.app === filter);
+		placeTabs.hidden = !places.length;
+		placeTabs.replaceChildren(
+			...(places.length ? [[null, "Both"], ...places] : []).map(([slug, name]) =>
+				tab(name, slug === place, () => {
+					place = slug;
+					render();
+				}),
+			),
+		);
+		const inFilter = (slug) => (place ? slug === place : places.length ? places.some(([s]) => s === slug) : slug === filter);
+		const shown = ideas.filter((i) => filter === "all" || inFilter(i.app));
 		columns.replaceChildren(
 			...STATUSES.map(([status, label]) => {
 				// Things being built are rare, so they sit with Planned rather than in a column of their own.
@@ -300,6 +332,8 @@ async function mountBoard(node) {
 				// Built, and coming out soon (the server says so while its feature flag is off).
 				idea.coming_soon ? el("span", { className: "fb-chip fb-soon-chip", textContent: "Coming soon" }) : null,
 				filter === "all" ? el("span", { className: "fb-chip", textContent: appName(idea.app) }) : null,
+				// Under Shootaround with both showing: which one it's for.
+				filter !== "all" && !place && under[filter] ? el("span", { className: "fb-chip", textContent: under[filter].find(([s]) => s === idea.app)?.[1] ?? "" }) : null,
 				el("h3", { textContent: idea.title }),
 				idea.description && idea.description !== idea.title ? el("p", { textContent: idea.description }) : null,
 				// Nicknames are typed by visitors: set as text, never HTML.
