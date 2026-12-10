@@ -196,26 +196,29 @@
   resize: vertical;
 }
 
-/* A short screen (a small phone with the browser's bars showing): closer together, so Close and Send idea
-   stay on the sheet with the website-or-app switches there too. */
+/* A short screen (a small phone with the browser's bars showing): the form with the website-or-app
+   switches sits closer together, so Close and Send idea stay on the sheet with the switches there too.
+   Only that form: the game's own Got an idea? and the leaderboard's cards are .fb-dialog too, and stay
+   as they were. */
 @media (max-height: 620px) {
-  .fb-dialog {
+  .fb-dialog:has(.fb-places) {
     padding: 14px;
   }
 
-  .fb-dialog h2 {
+  .fb-dialog:has(.fb-places) h2 {
     margin-bottom: 6px;
   }
 
-  .fb-dialog label {
+  /* the form's own labels, not the two switches */
+  .fb-dialog:has(.fb-places) form > label {
     margin-top: 8px;
   }
 
-  .fb-dialog textarea {
+  .fb-dialog:has(.fb-places) textarea {
     min-height: 64px;
   }
 
-  .fb-check {
+  .fb-dialog:has(.fb-places) .fb-check {
     margin-top: 8px;
   }
 }
