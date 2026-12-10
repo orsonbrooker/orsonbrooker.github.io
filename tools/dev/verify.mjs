@@ -602,6 +602,8 @@ const KEY_SCREENS = {
   home: { path: "/" },
   lost: { path: "/404.html" },
   ideas: { path: "/ideas/" },
+  // on Shootaround, which shows its second row of filter buttons (Both, Website, App)
+  "ideas-shootaround": { path: "/ideas/?app=basketball" },
   "builder-character": { path: "/games/shootaround/players/" },
   "builder-team": { path: "/games/shootaround/players/", steps: [click("#tab-team")] },
   "builder-team-editor": { path: "/games/shootaround/players/", steps: [click("#tab-team"), click(".make-team")] },

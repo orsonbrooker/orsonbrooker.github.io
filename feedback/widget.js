@@ -6,11 +6,11 @@
 //   <div data-feedback="basketball"></div>   "Got an idea?" button plus a link to the board
 //   <div data-feedback="" data-default-app="basketball"></div>   lets them pick the game, starting on this one
 //                                            (on the ideas board: on the game or app its filter buttons show)
-// Shootaround has two rows in the apps table, the website's game and the app: see places.js.
 //   <div data-ideas-board></div>             the full voting board (used on /ideas/)
 //
 // The value of data-feedback is the game or app the idea is about. New games need a row in
-// the apps table first (see worker/migrations).
+// the apps table first (see worker/migrations). Shootaround has two rows there, the website's game
+// and the app, shown as one choice with the two under it: see places.js.
 
 import { API, IN_APP } from "../api.js";
 import { markField, say } from "../ui/form.js";
