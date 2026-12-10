@@ -5,6 +5,7 @@
 //
 //   <div data-feedback="basketball"></div>   "Got an idea?" button plus a link to the board
 //   <div data-feedback="" data-default-app="basketball"></div>   lets them pick the game, starting on this one
+//                                            (on the ideas board: on the game or app its filter buttons show)
 //   <div data-ideas-board></div>             the full voting board (used on /ideas/)
 //
 // The value of data-feedback is the game or app the idea is about. New games need a row in
