@@ -9,9 +9,6 @@
 //
 // The value of data-feedback is the game or app the idea is about. New games need a row in
 // the apps table first (see worker/migrations).
-//
-// /ideas/?app=<slug> opens the board on one game or app's ideas, with it picked in the form (the
-// Shootaround app links to /ideas/?app=shootaround-app). A slug the board doesn't know shows them all.
 
 import { API, IN_APP } from "../api.js";
 import { markField, say } from "../ui/form.js";
@@ -177,7 +174,7 @@ function openForm(app, defaultApp) {
 		.then(([{ turnstileSiteKey, apps }, turnstile]) => {
 			// Ideas for a game that doesn't exist yet go last, as their own choice.
 			const sorted = [...apps.filter((a) => a.slug !== NEW_GAME), ...apps.filter((a) => a.slug === NEW_GAME)];
-			// It starts on the first of these the board knows (an address can name one it doesn't).
+			// It starts on the first of these the board knows.
 			const start = [].concat(defaultApp).find((slug) => apps.some((a) => a.slug === slug));
 			picker?.append(
 				...sorted.map((a) => el("option", { value: a.slug, textContent: a.slug === NEW_GAME ? "A new game!" : a.name, selected: a.slug === start })),
@@ -222,7 +219,7 @@ async function mountBoard(node) {
 	const appName = (slug) => apps.find((a) => a.slug === slug)?.name ?? slug;
 	const DONE_SHOWN = 4; // the Done list gets long, so only the latest few show until asked
 	let showAllDone = false;
-	let filter = apps.some((a) => a.slug === boardApp) ? boardApp : "all";
+	let filter = boardApp || "all";
 
 	const tabs = el("div", { className: "fb-tabs", role: "tablist" });
 	const columns = el("div", { className: "fb-columns" });

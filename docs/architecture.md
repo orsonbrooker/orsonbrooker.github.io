@@ -677,11 +677,10 @@ Kids upvote ideas on `/ideas/` (one vote per idea per device). The admin can mov
 app, and edit any of its fields.
 
 Ideas for the Shootaround app (the paid game on iPhone and iPad, built outside this repo) are their own
-category, `shootaround-app`, apart from the game on the website (`basketball`). `/ideas/?app=<slug>` opens
-the board on one category with it picked in the Got an idea? sheet, and the sheet follows the filter buttons
-after that; the app's game-over screen links to `/ideas/?app=shootaround-app`. A slug the board doesn't
-know shows every idea, so a link can go out before its category does. The address carries the category
-and nothing else.
+category, `shootaround-app`, apart from the game on the website (`basketball`). The app doesn't link to the
+board: kids reach it from the website. On the board, Got an idea? starts on the category its filter buttons
+are showing (Shootaround while they show All), so an idea sent while looking at the app's ideas is filed
+under the app.
 
 ## The game's screens
 
