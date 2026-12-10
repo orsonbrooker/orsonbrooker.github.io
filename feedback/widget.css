@@ -196,6 +196,30 @@
   resize: vertical;
 }
 
+/* A short screen (a small phone with the browser's bars showing): closer together, so Close and Send idea
+   stay on the sheet with the website-or-app switches there too. */
+@media (max-height: 620px) {
+  .fb-dialog {
+    padding: 14px;
+  }
+
+  .fb-dialog h2 {
+    margin-bottom: 6px;
+  }
+
+  .fb-dialog label {
+    margin-top: 8px;
+  }
+
+  .fb-dialog textarea {
+    min-height: 64px;
+  }
+
+  .fb-check {
+    margin-top: 8px;
+  }
+}
+
 .fb-hint {
   font-size: 13px;
   opacity: 0.8;
