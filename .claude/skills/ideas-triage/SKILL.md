@@ -24,7 +24,7 @@ Only `SELECT`s here. The answer is JSON after some log lines: the rows are in `[
 
 - New ideas: `SELECT id, app, text, nickname, date(created_at) AS day, title, description, note, merge_into FROM submissions WHERE status = 'new' ORDER BY id`
 - The board, for duplicates: `SELECT id, app, title, description, status, votes FROM ideas WHERE status != 'hidden' ORDER BY app, votes DESC`
-- Categories: `SELECT slug, name FROM apps` (`basketball` = Shootaround, `new-game`, `website`)
+- Categories: `SELECT slug, name FROM apps` (`basketball` = Shootaround on the website, `shootaround-app` = the paid app on iPhone and iPad, `new-game`, `website`)
 - Player requests: `SELECT id, name, base, number, team_name, pronoun, date(created_at) AS day FROM players WHERE status = 'new' ORDER BY id`
 
 Working offline or want to try writes first? `python3 tools/dev/copy_live_db.py` copies the live inbox

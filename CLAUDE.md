@@ -203,8 +203,8 @@ main checkout.
   players and the art lab were retired on 2 Dec 2026; their art and tools are in git history only.
 - **Picker order** comes from `assets/characters/index.json` (Orson first); rebuilding a
   character can move it, so check.
-- **Ideas board data:** the `apps` table holds categories (`basketball` = Shootaround, `new-game`,
-  `website`). `done_at` is set when an idea is first marked done; the Done column sorts by it.
+- **Ideas board data:** the `apps` table holds categories (`basketball` = Shootaround on the website,
+  `shootaround-app` = the paid app, `new-game`, `website`); `/ideas/?app=<slug>` opens the board on one. `done_at` is set when an idea is first marked done; the Done column sorts by it.
 
 ## Product notes
 

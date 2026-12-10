@@ -1,7 +1,7 @@
 # innerHTML lines that were reviewed and only use constant text or icon(). tools/dev/check.mjs fails
 # on any other innerHTML line. Format: <file><TAB><the line, trimmed>. Plainly constant ones
 # (innerHTML = "..." or icon("name")) pass without being listed. User text only via textContent.
-feedback/widget.js	el("button", { type: "button", className: "fb-button fb-primary", innerHTML: `${icon("idea")}<span>Got an idea?</span>`, onclick: () => openForm(app, node.dataset.defaultApp) }),
+feedback/widget.js	el("button", { type: "button", className: "fb-button fb-primary", innerHTML: `${icon("idea")}<span>Got an idea?</span>`, onclick: () => openForm(app, [boardApp, node.dataset.defaultApp]) }),
 feedback/widget.js	if (!onBoard && !IN_APP) node.append(el("a", { className: "fb-button", href: "/ideas/", innerHTML: `<span>Ideas board</span>${icon("next")}` }));
 feedback/widget.js	innerHTML: voteLabel(idea.votes),
 feedback/widget.js	isTop ? el("span", { className: "fb-chip fb-top-chip", innerHTML: `${icon("trophy")}<span>Top pick</span>` }) : null,

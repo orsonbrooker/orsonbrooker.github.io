@@ -134,8 +134,8 @@ erDiagram
   progress ||--o{ pair_codes : "joined with"
 
   apps {
-    text slug PK "basketball, new-game, website"
-    text name "Shootaround, New games, The website"
+    text slug PK "basketball, shootaround-app, new-game, website"
+    text name "Shootaround, Shootaround app, New games, The website"
   }
   submissions {
     int id PK
@@ -675,6 +675,13 @@ stateDiagram-v2
 
 Kids upvote ideas on `/ideas/` (one vote per idea per device). The admin can move an idea to another game or
 app, and edit any of its fields.
+
+Ideas for the Shootaround app (the paid game on iPhone and iPad, built outside this repo) are their own
+category, `shootaround-app`, apart from the game on the website (`basketball`). `/ideas/?app=<slug>` opens
+the board on one category with it picked in the Got an idea? sheet, and the sheet follows the filter buttons
+after that; the app's game-over screen links to `/ideas/?app=shootaround-app`. A slug the board doesn't
+know shows every idea, so a link can go out before its category does. The address carries the category
+and nothing else.
 
 ## The game's screens
 

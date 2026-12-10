@@ -9,6 +9,9 @@
 //
 // The value of data-feedback is the game or app the idea is about. New games need a row in
 // the apps table first (see worker/migrations).
+//
+// /ideas/?app=<slug> opens the board on one game or app's ideas, with it picked in the form (the
+// Shootaround app links to /ideas/?app=shootaround-app). A slug the board doesn't know shows them all.
 
 import { API, IN_APP } from "../api.js";
 import { markField, say } from "../ui/form.js";
@@ -22,6 +25,15 @@ const STATUSES = [
 
 let config;
 const NEW_GAME = "new-game"; // the apps row for ideas about games that don't exist yet
+// What the form asks, by what the idea is for.
+const PROMPTS = {
+	[NEW_GAME]: "What game should Orson make next?",
+	website: "What would make the website better?",
+	"shootaround-app": "What would make the app more fun?",
+};
+// The game or app the ideas board is showing (from its address, then its filter buttons), so the form
+// starts on it. Empty while it shows them all.
+let boardApp = location.pathname.startsWith("/ideas") ? new URLSearchParams(location.search).get("app") : null;
 function getConfig() {
 	config ??= fetch(`${API}/config`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("offline"))));
 	return config;
@@ -67,8 +79,7 @@ function openForm(app, defaultApp) {
 	// With no game set (e.g. on the ideas board), let them pick which game it's for.
 	const picker = app ? null : el("select", { className: "fb-select" });
 	const setPrompt = () => {
-		const slug = app || picker?.value;
-		text.placeholder = slug === NEW_GAME ? "What game should Orson make next?" : slug === "website" ? "What would make the website better?" : "What would make it more fun?";
+		text.placeholder = PROMPTS[app || picker?.value] ?? "What would make it more fun?";
 	};
 	picker?.addEventListener("change", setPrompt);
 	const check = el("div", { className: "fb-check" });
@@ -166,8 +177,10 @@ function openForm(app, defaultApp) {
 		.then(([{ turnstileSiteKey, apps }, turnstile]) => {
 			// Ideas for a game that doesn't exist yet go last, as their own choice.
 			const sorted = [...apps.filter((a) => a.slug !== NEW_GAME), ...apps.filter((a) => a.slug === NEW_GAME)];
+			// It starts on the first of these the board knows (an address can name one it doesn't).
+			const start = [].concat(defaultApp).find((slug) => apps.some((a) => a.slug === slug));
 			picker?.append(
-				...sorted.map((a) => el("option", { value: a.slug, textContent: a.slug === NEW_GAME ? "A new game!" : a.name, selected: a.slug === defaultApp })),
+				...sorted.map((a) => el("option", { value: a.slug, textContent: a.slug === NEW_GAME ? "A new game!" : a.name, selected: a.slug === start })),
 			);
 			setPrompt();
 			widgetId = turnstile.render(check, {
@@ -185,7 +198,7 @@ function mountFeedback(node) {
 	const onBoard = location.pathname.startsWith("/ideas");
 	node.classList.add("fb-bar");
 	node.replaceChildren(
-		el("button", { type: "button", className: "fb-button fb-primary", innerHTML: `${icon("idea")}<span>Got an idea?</span>`, onclick: () => openForm(app, node.dataset.defaultApp) }),
+		el("button", { type: "button", className: "fb-button fb-primary", innerHTML: `${icon("idea")}<span>Got an idea?</span>`, onclick: () => openForm(app, [boardApp, node.dataset.defaultApp]) }),
 	);
 	// The ideas board is a website page, not in the iOS app.
 	if (!onBoard && !IN_APP) node.append(el("a", { className: "fb-button", href: "/ideas/", innerHTML: `<span>Ideas board</span>${icon("next")}` }));
@@ -209,13 +222,14 @@ async function mountBoard(node) {
 	const appName = (slug) => apps.find((a) => a.slug === slug)?.name ?? slug;
 	const DONE_SHOWN = 4; // the Done list gets long, so only the latest few show until asked
 	let showAllDone = false;
-	let filter = new URLSearchParams(location.search).get("app") || "all";
+	let filter = apps.some((a) => a.slug === boardApp) ? boardApp : "all";
 
 	const tabs = el("div", { className: "fb-tabs", role: "tablist" });
 	const columns = el("div", { className: "fb-columns" });
 	node.replaceChildren(tabs, columns);
 
 	function render() {
+		boardApp = filter === "all" ? null : filter;
 		tabs.replaceChildren(
 			...[{ slug: "all", name: "All" }, ...apps].map((a) =>
 				el("button", {
