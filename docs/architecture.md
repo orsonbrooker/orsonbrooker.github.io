@@ -134,8 +134,8 @@ erDiagram
   progress ||--o{ pair_codes : "joined with"
 
   apps {
-    text slug PK "basketball, shootaround-app, new-game, website"
-    text name "Shootaround, Shootaround app, New games, The website"
+    text slug PK "basketball, shootaround-app, shootaround-both, new-game, website"
+    text name "Shootaround, Shootaround app, Shootaround website and app, New games, The website"
   }
   submissions {
     int id PK
@@ -680,7 +680,9 @@ Ideas for the Shootaround app (the paid game on iPhone and iPad, built outside t
 category, `shootaround-app`, apart from the game on the website (`basketball`). Kids see one Shootaround
 with a second choice under it (`feedback/places.js`): on the board, picking Shootaround shows Both, Website
 and App; in Got an idea?, picking Shootaround shows Website and App. The admin lists the two as separate
-categories, and moves an idea by changing its game. The app doesn't link to the board: kids reach it from
+categories, and moves an idea by changing its game. A third category, `shootaround-both`, is for an idea
+that is in the website's game and the app alike: only the admin files an idea there, it shows under Website
+and under App with a "Website and app" label, and Got an idea? never offers it. The app doesn't link to the board: kids reach it from
 the website. On the board, Got an idea? starts on what its filter buttons are showing (Shootaround on the
 website while they show All or Both), so an idea sent while looking at the app's ideas is filed under the
 app.

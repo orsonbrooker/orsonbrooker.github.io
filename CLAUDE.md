@@ -204,7 +204,7 @@ main checkout.
 - **Picker order** comes from `assets/characters/index.json` (Orson first); rebuilding a
   character can move it, so check.
 - **Ideas board data:** the `apps` table holds categories (`basketball` = Shootaround on the website,
-  `shootaround-app` = the paid app, `new-game`, `website`). `done_at` is set when an idea is first marked done; the Done column sorts by it.
+  `shootaround-app` = the paid app, `shootaround-both` = in both, `new-game`, `website`). `done_at` is set when an idea is first marked done; the Done column sorts by it.
 
 ## Product notes
 

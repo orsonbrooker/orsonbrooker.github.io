@@ -583,13 +583,14 @@ const FAKE_IDEAS = `(() => {
   const ok = (body) => Promise.resolve(new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } }));
   window.fetch = (u, o) => {
     const url = String(u);
-    if (url.endsWith("/api/config")) return ok({ apps: [{ slug: "new-game", name: "New games" }, { slug: "basketball", name: "Shootaround" }, { slug: "shootaround-app", name: "Shootaround app" }, { slug: "website", name: "The website" }] });
+    if (url.endsWith("/api/config")) return ok({ apps: [{ slug: "new-game", name: "New games" }, { slug: "basketball", name: "Shootaround" }, { slug: "shootaround-app", name: "Shootaround app" }, { slug: "shootaround-both", name: "Shootaround website and app" }, { slug: "website", name: "The website" }] });
     if (url.endsWith("/api/ideas")) return ok({ ideas: [
       { id: 1, app: "basketball", status: "idea", title: "Moni as a player", votes: 9 },
       { id: 2, app: "new-game", status: "idea", title: "A city to explore", votes: 2, credit: "Zoom" },
       { id: 3, app: "basketball", status: "planned", title: "New courts", votes: 5 },
       { id: 4, app: "basketball", status: "done", title: "Fire at 3 in a row", votes: 12 },
       { id: 5, app: "shootaround-app", status: "idea", title: "A park court", votes: 3 },
+      { id: 6, app: "shootaround-both", status: "done", title: "Sudden death", votes: 2 },
     ], voted: [2] });
     return real(u, o);
   };

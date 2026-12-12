@@ -190,10 +190,11 @@ function openForm(app, defaultApp) {
 			// The website or the app, as two switches under the game. It starts on the one they were looking at.
 			const setPlaces = (pick) => {
 				const list = under[picker.value] ?? [];
+				const picked = list.some(([slug]) => slug === pick) ? pick : list[0]?.[0];
 				places.hidden = !list.length;
 				places.replaceChildren(
-					...list.map(([slug, name], n) =>
-						el("label", { className: "fb-button" }, el("input", { type: "radio", name: "fb-place", value: slug, checked: pick ? slug === pick : n === 0 }), el("span", { textContent: name })),
+					...list.map(([slug, name]) =>
+						el("label", { className: "fb-button" }, el("input", { type: "radio", name: "fb-place", value: slug, checked: slug === picked }), el("span", { textContent: name })),
 					),
 				);
 				setPrompt();
@@ -241,10 +242,10 @@ async function mountBoard(node) {
 	const appName = (slug) => apps.find((a) => a.slug === slug)?.name ?? slug;
 	const DONE_SHOWN = 4; // the Done list gets long, so only the latest few show until asked
 	let showAllDone = false;
-	const { top, under, headOf } = choices(apps);
+	const { top, under, headOf, shows, label } = choices(apps);
 	// The filter button that's lit, and under Shootaround the website or the app (empty for both).
 	let filter = headOf(boardApp) ?? (boardApp || "all");
-	let place = filter !== boardApp ? boardApp : null;
+	let place = boardApp !== filter && under[filter]?.some(([slug]) => slug === boardApp) ? boardApp : null;
 
 	const tabs = el("div", { className: "fb-tabs", role: "tablist" });
 	const placeTabs = el("div", { className: "fb-tabs fb-places", role: "tablist" });
@@ -274,7 +275,7 @@ async function mountBoard(node) {
 				}),
 			),
 		);
-		const inFilter = (slug) => (place ? slug === place : places.length ? places.some(([s]) => s === slug) : slug === filter);
+		const inFilter = (slug) => (places.length ? shows(filter, place, slug) : slug === filter);
 		const shown = ideas.filter((i) => filter === "all" || inFilter(i.app));
 		columns.replaceChildren(
 			...STATUSES.map(([status, label]) => {
@@ -332,8 +333,8 @@ async function mountBoard(node) {
 				// Built, and coming out soon (the server says so while its feature flag is off).
 				idea.coming_soon ? el("span", { className: "fb-chip fb-soon-chip", textContent: "Coming soon" }) : null,
 				filter === "all" ? el("span", { className: "fb-chip", textContent: appName(idea.app) }) : null,
-				// Under Shootaround with both showing: which one it's for.
-				filter !== "all" && !place && under[filter] ? el("span", { className: "fb-chip", textContent: under[filter].find(([s]) => s === idea.app)?.[1] ?? "" }) : null,
+				// Under Shootaround: which one it's for, unless it's only the one the buttons are showing.
+				under[filter] && idea.app !== place ? el("span", { className: "fb-chip", textContent: label(filter, idea.app) }) : null,
 				el("h3", { textContent: idea.title }),
 				idea.description && idea.description !== idea.title ? el("p", { textContent: idea.description }) : null,
 				// Nicknames are typed by visitors: set as text, never HTML.
