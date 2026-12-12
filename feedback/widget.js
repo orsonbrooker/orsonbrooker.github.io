@@ -9,8 +9,8 @@
 //   <div data-ideas-board></div>             the full voting board (used on /ideas/)
 //
 // The value of data-feedback is the game or app the idea is about. New games need a row in
-// the apps table first (see worker/migrations). Shootaround has two rows there, the website's game
-// and the app, shown as one choice with the two under it: see places.js.
+// the apps table first (see worker/migrations). Shootaround has three rows there: the website's game
+// and the app, shown as one choice with the two under it, and one for ideas that are in both: see places.js.
 
 import { API, IN_APP } from "../api.js";
 import { markField, say } from "../ui/form.js";
